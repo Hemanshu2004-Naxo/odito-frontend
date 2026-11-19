@@ -12,7 +12,11 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 
-export function ThemeToggle() {
+/**
+ * @param {{ className?: string }} props  className overrides the trigger's look
+ *   (the dashboard header passes the design reference's 42px square control).
+ */
+export function ThemeToggle({ className } = {}) {
   const [mounted, setMounted] = useState(false)
   const { theme, setTheme } = useTheme()
 
@@ -23,7 +27,7 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full border border-border/40 text-muted-foreground/60 sm:h-11 sm:w-11">
+      <Button variant="ghost" size="icon" className={cn("h-9 w-9 shrink-0 rounded-full border border-border/40 text-muted-foreground/60 sm:h-11 sm:w-11", className)}>
         <Sun className="h-5 w-5" />
         <span className="sr-only">Toggle theme</span>
       </Button>
@@ -45,7 +49,7 @@ export function ThemeToggle() {
         <Button 
           variant="ghost" 
           size="icon" 
-          className="tap-target h-9 w-9 shrink-0 rounded-full border border-border/40 text-foreground/80 hover:text-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring transition-all cursor-pointer sm:h-11 sm:w-11"
+          className={cn("tap-target h-9 w-9 shrink-0 rounded-full border border-border/40 text-foreground/80 hover:text-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring transition-all cursor-pointer sm:h-11 sm:w-11", className)}
         >
           <CurrentIcon className="h-5 w-5" />
           <span className="sr-only">Toggle theme</span>

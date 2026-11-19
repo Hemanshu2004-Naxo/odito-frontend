@@ -2,6 +2,9 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+// Card from the odito.ai design reference: white, 1px line, 22px radius,
+// 22px padding, 14px between rows, flat (no shadow) at rest.
+
 function Card({
   className,
   ...props
@@ -10,7 +13,7 @@ function Card({
     <div
       data-slot="card"
       className={cn(
-        "bg-card/80 text-card-foreground flex flex-col gap-6 rounded-2xl border border-border/50 backdrop-blur-sm py-6 shadow-lg shadow-black/10 ring-1 ring-white/5",
+        "bg-card text-card-foreground flex min-w-0 flex-col gap-3.5 rounded-card border border-line py-[22px]",
         className
       )}
       {...props} />
@@ -25,7 +28,7 @@ function CardHeader({
     <div
       data-slot="card-header"
       className={cn(
-        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6",
+        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-0.5 px-[22px] has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-[22px]",
         className
       )}
       {...props} />
@@ -39,7 +42,7 @@ function CardTitle({
   return (
     <div
       data-slot="card-title"
-      className={cn("leading-none font-semibold", className)}
+      className={cn("text-xl leading-tight font-extrabold tracking-[-0.025em]", className)}
       {...props} />
   );
 }
@@ -75,7 +78,7 @@ function CardContent({
   className,
   ...props
 }) {
-  return (<div data-slot="card-content" className={cn("px-6", className)} {...props} />);
+  return (<div data-slot="card-content" className={cn("px-[22px]", className)} {...props} />);
 }
 
 function CardFooter({
@@ -85,7 +88,7 @@ function CardFooter({
   return (
     <div
       data-slot="card-footer"
-      className={cn("flex items-center px-6 [.border-t]:pt-6", className)}
+      className={cn("flex items-center px-[22px] [.border-t]:pt-[22px]", className)}
       {...props} />
   );
 }

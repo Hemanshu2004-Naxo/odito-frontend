@@ -21,15 +21,19 @@ function DarkRestorer() {
  * Isolated ThemeProvider for dashboard routes only.
  *
  * - Uses storageKey "dashboard-theme" so it never touches the landing theme.
- * - Defaults to dark; respects user's stored dashboard preference.
+ * - Defaults to `defaultTheme` (dark unless the layout says otherwise; the
+ *   /app/* shell passes "light" because the odito.ai design reference is a
+ *   light design); a stored dashboard preference always wins.
  * - On unmount (leaving dashboard), DarkRestorer adds "dark" back to <html>
  *   so landing pages are always restored to their intended dark appearance.
+ *
+ * @param {{ children: React.ReactNode, defaultTheme?: "light" | "dark" | "system" }} props
  */
-export function DashboardThemeProvider({ children }) {
+export function DashboardThemeProvider({ children, defaultTheme = "dark" }) {
   return (
     <ThemeProvider
       attribute="class"
-      defaultTheme="dark"
+      defaultTheme={defaultTheme}
       enableSystem
       storageKey="dashboard-theme"
       disableTransitionOnChange

@@ -1,16 +1,19 @@
 "use client"
 
 import { useState } from "react"
-import { Separator } from "@/components/ui/separator"
+import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { IconDownload, IconLogout } from "@tabler/icons-react"
-import { Menu, Plus, User, Settings, CreditCard } from "lucide-react"
+import { IconLogout } from "@tabler/icons-react"
+import { Menu, Plus, User, Settings, CreditCard, Download } from "lucide-react"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
 import { useExportPDF } from "@/hooks/useExportPDF"
 import { useProject } from "@/contexts/ProjectContext"
 import { useAuth } from "@/contexts/AuthContext"
 import { useSidebarStore } from "@/components/sidebar/sidebar-store"
+import { sidebarSections } from "@/components/sidebar/sidebar-config"
 import { useIsCompactNav } from "@/hooks/use-mobile"
+import { usePageHeaderConfig } from "@/components/layout/page-header-context"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,35 +26,83 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { CreditLimitDialog } from "@/components/dashboard/CreditLimitDialog"
 import { getRemainingCredits, getRemainingPages } from "@/lib/subscription"
 
-export function SiteHeader({ user, onLogout }) {
+// Sidebar sections that sit under "SEO" in the design reference's breadcrumb
+// ("Dashboard / SEO / Rankings & traffic").
+const SEO_SECTION_IDS = new Set(["site-audit", "domain-overview", "off-page", "ai-search", "google-data"])
+
+// Titles for routes the sidebar does not list.
+const FALLBACK_TITLES = {
+  "/": "Dashboard",
+  "/app/dashboard": "Dashboard",
+  "/projects": "Projects",
+  "/app/settings": "Settings",
+  "/app/settings/profile": "Profile",
+  "/app/settings/subscription": "Subscription",
+  "/app/deleted-projects": "Deleted projects",
+  "/app/pre-audit": "Pre-audit",
+}
+
+/**
+ * Title + breadcrumb for a route, from the sidebar config (whose labels are
+ * the design reference's page names). Exact matches win; otherwise the
+ * deepest item whose href is a prefix of the path (e.g. a detail page).
+ *
+ * @param {string} pathname
+ * @returns {{ title: string, breadcrumb: { label: string, href?: string }[] }}
+ */
+export function getDefaultPageHeader(pathname) {
+  if (!pathname || pathname === "/app/dashboard" || pathname === "/") {
+    return { title: "Dashboard", breadcrumb: [] }
+  }
+  let best = null
+  for (const section of sidebarSections) {
+    for (const item of section.items) {
+      const candidates = [...(item.children ?? []).map((c) => ({ ...c, isChild: true })), item]
+      for (const c of candidates) {
+        if (!c.href || c.href === "/app/dashboard") continue
+        const exact = pathname === c.href
+        const prefix = pathname.startsWith(`${c.href}/`)
+        if (!exact && !prefix) continue
+        const score = (exact ? 10000 : 0) + c.href.length + (c.isChild ? 1 : 0)
+        if (!best || score > best.score) best = { score, label: c.label, section }
+      }
+    }
+  }
+  if (!best) return { title: FALLBACK_TITLES[pathname] ?? "Dashboard", breadcrumb: [] }
+
+  const crumbs = [{ label: "Dashboard", href: "/app/dashboard" }]
+  if (SEO_SECTION_IDS.has(best.section.id)) crumbs.push({ label: "SEO" })
+  if (best.section.label) crumbs.push({ label: best.section.label, href: best.section.items[0]?.href })
+  return { title: best.label, breadcrumb: crumbs }
+}
+
+function initialsOf(user) {
+  return `${user?.firstName?.charAt(0) || ""}${user?.lastName?.charAt(0) || ""}`.toUpperCase() || "U"
+}
+
+/**
+ * The page header from the odito.ai design reference: white bar, 1px bottom
+ * line, 16px × 28px padding. Left: breadcrumb (13px) over the h1 (24px; 22px
+ * with a subtitle on Dashboard). Right: the page's meta note and actions,
+ * then the shell's own actions (kept from the previous header: Add project,
+ * Export PDF, theme, account) as 42px controls.
+ */
+export function SiteHeader({ user }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { exportPDF, loading, error, progress } = useExportPDF()
+  const { exportPDF, loading, error } = useExportPDF()
   const { activeProjectId } = useProject()
   const { logout } = useAuth()
   const toggleMobile = useSidebarStore((s) => s.toggleMobile)
   // Hamburger shows whenever the sidebar is an overlay drawer (< 1024px)
   const isMobile = useIsCompactNav()
   const [showCreditDialog, setShowCreditDialog] = useState(false)
+  const page = usePageHeaderConfig()
 
-  const getPageTitle = () => {
-    if (pathname === "/") return "Dashboard"
-    if (pathname === "/app/dashboard") return "Dashboard"
-    if (pathname === "/projects") return "Projects"
-    if (pathname === "/app/analytics") return "Analytics"
-    if (pathname === "/app/onpage") return "On-Page Issues"
-    if (pathname === "/app/accessibility") return "Accessibility Issues"
-    if (pathname === "/app/technicalchecks") return "Technical Checks"
-    if (pathname === "/app/pagespeed") return "PageSpeed Insights"
-    if (pathname === "/app/keywords") return "Keywords"
-    if (pathname === "/app/domain-overview") return "Domain Overview"
-    if (pathname === "/app/traffic-history") return "Traffic History"
-    if (pathname === "/app/organic-keywords") return "Organic Keywords"
-    if (pathname === "/app/competitors") return "Competitors"
-    if (pathname === "/app/referring-domains") return "Referring Domains"
-    if (pathname === "/off-page-links") return "Off-Page & Links"
-    return "Dashboard"
-  }
+  const defaults = getDefaultPageHeader(pathname)
+  const title = page?.title ?? defaults.title
+  const breadcrumb = page?.breadcrumb === null ? [] : (page?.breadcrumb ?? defaults.breadcrumb)
+  const isDashboardSize = page?.size === "dashboard" || (!page?.size && title === "Dashboard")
 
   const handleExport = async () => {
     if (!activeProjectId) {
@@ -83,156 +134,168 @@ export function SiteHeader({ user, onLogout }) {
   };
 
   return (
-    <header
-      className="bg-card/95 text-foreground flex h-14 shrink-0 items-center gap-2 border-b border-border/40 backdrop-blur transition-[width,height] ease-linear">
-      <div className="flex w-full items-center justify-between gap-2 px-3 sm:px-4 lg:gap-2 lg:px-6">
-        {/* min-w-0 lets the title shrink/truncate instead of forcing the action cluster out */}
-        <div className="flex min-w-0 items-center gap-1">
-          {/* Mobile menu trigger */}
-          {isMobile && (
+    <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-b border-line bg-card px-7 py-4 text-foreground">
+      {/* Mobile menu trigger (the sidebar is a drawer below 1024px) */}
+      {isMobile && (
+        <button
+          type="button"
+          onClick={toggleMobile}
+          className="tap-target -ml-1 flex size-[42px] shrink-0 items-center justify-center rounded-control border border-line bg-card text-text-faint transition-colors hover:border-line-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
+          aria-label="Open navigation menu"
+        >
+          <Menu className="size-[18px]" aria-hidden="true" />
+        </button>
+      )}
+
+      <div className="flex min-w-[200px] flex-1 flex-col gap-0.5">
+        {breadcrumb.length > 0 && (
+          <nav aria-label="Breadcrumb" className="text-[13px] text-text-faint">
+            {breadcrumb.map((c, i) => (
+              <span key={`${c.label}-${i}`}>
+                {i > 0 && " / "}
+                {c.href ? (
+                  <Link href={c.href} className="text-text-faint hover:text-foreground hover:underline underline-offset-2">
+                    {c.label}
+                  </Link>
+                ) : (
+                  c.label
+                )}
+              </span>
+            ))}
+          </nav>
+        )}
+        <h1
+          className={isDashboardSize ? "m-0 text-[22px] leading-tight tracking-[-0.02em]" : "m-0 text-[24px] leading-tight"}
+          title={title}
+        >
+          {title}
+        </h1>
+        {page?.subtitle && <span className="text-[13px] text-text-faint">{page.subtitle}</span>}
+      </div>
+
+      {page?.meta && (
+        <div className="flex flex-col gap-px text-right text-[12px] text-text-faint">{page.meta}</div>
+      )}
+
+      {page?.actions}
+
+      <Button
+        variant="outline"
+        size="lg"
+        className="tap-target"
+        onClick={() => {
+          if (getRemainingCredits(user) <= 0) {
+            setShowCreditDialog(true);
+          } else {
+            router.push("/onboarding");
+          }
+        }}
+      >
+        <Plus strokeWidth={2.5} aria-hidden="true" />
+        <span className="hidden sm:inline">Add project</span>
+        <span className="sr-only sm:hidden">Add project</span>
+      </Button>
+
+      <Button
+        variant="outline"
+        size="lg"
+        className="tap-target"
+        onClick={handleExport}
+        disabled={loading || !activeProjectId}
+      >
+        <Download aria-hidden="true" />
+        <span className="hidden sm:inline">{loading ? "Generating PDF…" : "Export PDF"}</span>
+        <span className="sr-only sm:hidden">{loading ? "Generating PDF…" : "Export PDF"}</span>
+      </Button>
+
+      {error && (
+        <span role="alert" className="hidden text-xs text-poor-ink sm:inline">
+          {error}
+        </span>
+      )}
+
+      <ThemeToggle className="tap-target size-[42px] sm:size-[42px] rounded-control border border-line bg-card text-text-faint hover:border-line-hover hover:bg-card hover:text-foreground" />
+
+      {user && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <button
-              onClick={toggleMobile}
-              className="tap-target -ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-              aria-label="Open navigation menu"
+              type="button"
+              className="tap-target shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
+              aria-label="Open account menu"
             >
-              <Menu className="h-5 w-5" />
+              <Avatar className="size-[42px] rounded-full">
+                <AvatarImage src={user.avatar || undefined} alt="" />
+                <AvatarFallback className="rounded-full bg-ink text-[13px] font-extrabold text-mint">
+                  {initialsOf(user)}
+                </AvatarFallback>
+              </Avatar>
             </button>
-          )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-72 rounded-control border border-line bg-popover p-2 text-popover-foreground shadow-popover">
+            <DropdownMenuLabel className="p-0 font-normal">
+              <div className="flex items-center gap-3 px-2.5 py-2.5">
+                <Avatar className="size-12 rounded-full">
+                  <AvatarImage src={user.avatar || undefined} alt="" />
+                  <AvatarFallback className="rounded-full bg-ink text-base font-extrabold text-mint">
+                    {initialsOf(user)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex min-w-0 flex-col text-left">
+                  <span className="truncate text-[15px] font-bold leading-tight text-foreground">
+                    {`${user.firstName || ''} ${user.lastName || ''}`.trim() || 'User'}
+                  </span>
+                  <span className="mt-0.5 truncate text-[13px] text-text-faint">
+                    {user.email || 'user@example.com'}
+                  </span>
+                </div>
+              </div>
+            </DropdownMenuLabel>
 
-          <Separator orientation="vertical" className="mx-1 shrink-0 sm:mx-2 data-[orientation=vertical]:h-4" />
-
-          <h1 className="min-w-0 truncate text-sm font-medium sm:text-base" title={getPageTitle()}>{getPageTitle()}</h1>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <button
-                onClick={() => {
-                  if (getRemainingCredits(user) <= 0) {
-                    setShowCreditDialog(true);
-                  } else {
-                    router.push("/onboarding");
-                  }
-                }}
-                className="tap-target flex items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 py-2 text-sm font-bold text-foreground transition-colors hover:bg-accent hover:text-accent-foreground sm:px-4 sm:py-2.5"
-                style={{ fontFamily: "'DM Sans',sans-serif", whiteSpace: "nowrap" }}
-              >
-                <Plus size={18} strokeWidth={2.5} />
-                <span className="hidden sm:inline">Add project</span>
-              </button>
-
-              <button
-                onClick={handleExport}
-                disabled={loading || !activeProjectId}
-                className="tap-target px-2.5 py-2 sm:px-4"
-                style={{
-                  background: loading ? '#94a3b8' : 'linear-gradient(135deg,#7c3aed,#00e5ff)',
-                  border: 'none',
-                  borderRadius: 9,
-                  color: '#fff',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: loading || !activeProjectId ? 'not-allowed' : 'pointer',
-                  fontFamily: "'DM Sans',sans-serif",
-                  whiteSpace: 'nowrap',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  opacity: loading || !activeProjectId ? 0.7 : 1
-                }}
-              >
-                <IconDownload size={16} />
-                <span className="hidden sm:inline">
-                  {loading ? "Generating PDF..." : "Export"}
-                </span>
-              </button>
-
-              {error && (
-                <span className="text-red-500 text-xs hidden sm:inline">
-                  {error}
-                </span>
-              )}
+            <div className="space-y-1.5 px-2 py-1.5">
+              <div className="flex items-center justify-between rounded-control border border-line bg-surface-subtle px-3.5 py-2.5 text-[13px]">
+                <span className="font-semibold text-text-soft">Credits Remaining</span>
+                <span className="font-extrabold tabular-nums text-foreground">{getRemainingCredits(user)}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-control border border-line bg-surface-subtle px-3.5 py-2.5 text-[13px]">
+                <span className="font-semibold text-text-soft">Pages Remaining</span>
+                <span className="font-extrabold tabular-nums text-foreground">{getRemainingPages(user)}</span>
+              </div>
             </div>
 
-            <ThemeToggle />
+            <DropdownMenuSeparator className="my-1.5" />
 
-            {user && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button className="tap-target shrink-0 cursor-pointer outline-none" aria-label="Open account menu">
-                    <Avatar className="h-9 w-9 rounded-full hover:opacity-80 transition-opacity border border-border sm:h-12 sm:w-12">
-                      <AvatarImage src={user.avatar || undefined} alt="" />
-                      <AvatarFallback className="rounded-full text-base font-semibold bg-accent/40 text-foreground">
-                        {`${user.firstName?.charAt(0) || ''}${user.lastName?.charAt(0) || ''}`.toUpperCase() || 'U'}
-                      </AvatarFallback>
-                    </Avatar>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-72 p-2 bg-popover border border-border text-popover-foreground">
-                  <DropdownMenuLabel className="p-0 font-normal">
-                    <div className="flex items-center gap-3 px-2.5 py-2.5">
-                      <Avatar className="h-14 w-14 rounded-full border border-border">
-                        <AvatarImage src={user.avatar || undefined} alt="" />
-                        <AvatarFallback className="rounded-full text-lg font-bold bg-accent/40 text-foreground">
-                          {`${user.firstName?.charAt(0) || ''}${user.lastName?.charAt(0) || ''}`.toUpperCase() || 'U'}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex flex-col text-left min-w-0">
-                        <span className="text-base font-semibold text-foreground leading-tight truncate">
-                          {`${user.firstName || ''} ${user.lastName || ''}`.trim() || 'User'}
-                        </span>
-                        <span className="text-sm text-muted-foreground mt-0.5 truncate">
-                          {user.email || 'user@example.com'}
-                        </span>
-                      </div>
-                    </div>
-                  </DropdownMenuLabel>
+            <DropdownMenuItem className="flex cursor-pointer items-center gap-3 rounded-[9px] px-3.5 py-2.5 text-[14px] font-semibold text-foreground focus:bg-nav-hover focus:text-foreground">
+              <User size={18} className="text-text-faint" aria-hidden="true" />
+              Profile
+            </DropdownMenuItem>
 
-                  <div className="px-2 py-1.5 space-y-1.5">
-                    <div className="flex items-center justify-between px-3.5 py-2.5 text-sm bg-muted border border-border/40 rounded-lg">
-                      <span className="text-muted-foreground font-medium">Credits Remaining</span>
-                      <span className="font-bold text-primary font-mono">{getRemainingCredits(user)}</span>
-                    </div>
-                    <div className="flex items-center justify-between px-3.5 py-2.5 text-sm bg-muted border border-border/40 rounded-lg">
-                      <span className="text-muted-foreground font-medium">Pages Remaining</span>
-                      <span className="font-bold text-primary font-mono">{getRemainingPages(user)}</span>
-                    </div>
-                  </div>
+            <DropdownMenuItem
+              onClick={() => router.push("/app/settings")}
+              className="flex cursor-pointer items-center gap-3 rounded-[9px] px-3.5 py-2.5 text-[14px] font-semibold text-foreground focus:bg-nav-hover focus:text-foreground"
+            >
+              <Settings size={18} className="text-text-faint" aria-hidden="true" />
+              Settings
+            </DropdownMenuItem>
 
-                  <DropdownMenuSeparator className="my-1.5" />
+            <DropdownMenuItem
+              onClick={() => router.push("/app/settings/subscription")}
+              className="flex cursor-pointer items-center gap-3 rounded-[9px] px-3.5 py-2.5 text-[14px] font-semibold text-foreground focus:bg-nav-hover focus:text-foreground"
+            >
+              <CreditCard size={18} className="text-text-faint" aria-hidden="true" />
+              Billing
+            </DropdownMenuItem>
 
-                  <DropdownMenuItem className="flex items-center gap-3 py-2.5 px-3.5 rounded-lg text-base text-foreground/90 hover:text-foreground cursor-pointer transition-colors focus:bg-accent/40 focus:text-foreground">
-                    <User size={18} className="text-muted-foreground" />
-                    Profile
-                  </DropdownMenuItem>
+            <DropdownMenuSeparator className="my-1.5" />
 
-                  <DropdownMenuItem
-                    onClick={() => router.push("/app/settings")}
-                    className="flex items-center gap-3 py-2.5 px-3.5 rounded-lg text-base text-foreground/90 hover:text-foreground cursor-pointer transition-colors focus:bg-accent/40 focus:text-foreground"
-                  >
-                    <Settings size={18} className="text-muted-foreground" />
-                    Settings
-                  </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleLogout} className="flex cursor-pointer items-center gap-3 rounded-[9px] px-3.5 py-2.5 text-[14px] font-semibold text-poor-ink focus:bg-poor-surface-soft focus:text-poor-ink">
+              <IconLogout size={18} aria-hidden="true" />
+              Logout
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
 
-                  <DropdownMenuItem
-                    onClick={() => router.push("/app/settings/subscription")}
-                    className="flex items-center gap-3 py-2.5 px-3.5 rounded-lg text-base text-foreground/90 hover:text-foreground cursor-pointer transition-colors focus:bg-accent/40 focus:text-foreground"
-                  >
-                    <CreditCard size={18} className="text-muted-foreground" />
-                    Billing
-                  </DropdownMenuItem>
-
-                  <DropdownMenuSeparator className="my-1.5" />
-
-                  <DropdownMenuItem onClick={handleLogout} className="flex items-center gap-3 py-2.5 px-3.5 rounded-lg text-base text-red-400 hover:text-red-500 hover:bg-red-500/10 focus:bg-red-500/10 focus:text-red-400 cursor-pointer transition-colors">
-                    <IconLogout size={18} />
-                    Logout
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </div>
-      </div>
       <CreditLimitDialog
         open={showCreditDialog}
         onClose={() => setShowCreditDialog(false)}

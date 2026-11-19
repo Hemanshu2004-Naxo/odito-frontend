@@ -17,11 +17,12 @@ import { SidebarHeader } from "./SidebarHeader"
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher"
 import { SidebarNav } from "./SidebarNav"
 import { SidebarFooter } from "./SidebarFooter"
-import { sidebarSections } from "./sidebar-config"
+import { getSidebarGroups, getPrimaryNavItems } from "./sidebar-config"
 import { useIsCompactNav } from "@/hooks/use-mobile"
 import { useProject } from "@/contexts/ProjectContext"
 
-const SIDEBAR_WIDTH = 260
+// Design reference: the sidebar is 236px wide.
+const SIDEBAR_WIDTH = 236
 const SIDEBAR_COLLAPSED_WIDTH = 64
 
 export function ElevenSidebar({ user }) {
@@ -38,15 +39,17 @@ export function ElevenSidebar({ user }) {
     setMobileOpen(false)
   }, [pathname, setMobileOpen])
 
-  // A section marked `hidden` in sidebar-config.js is not shown at all (its pages and routes are untouched).
-  const visibleSections = sidebarSections
-    .filter((section) => !section.hidden)
-    .map((section) => ({
+  // Entries marked `hidden` in sidebar-config.js are not shown at all (their pages and routes are untouched).
+  const primaryItems = getPrimaryNavItems()
+  const groups = getSidebarGroups().map((group) => ({
+    ...group,
+    sections: group.sections.map((section) => ({
       ...section,
       items: section.items.filter((item) =>
         item.id === "pre-audit" ? !!activeProject?.pre_audit_id : true
       ),
-    }))
+    })),
+  }))
 
   // Keyboard shortcut: Ctrl/Cmd + B to toggle
   const handleKeyDown = useCallback(
@@ -68,28 +71,25 @@ export function ElevenSidebar({ user }) {
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [handleKeyDown])
 
+  const collapsed = !isMobile && isCollapsed
+
+  // Design reference: 20px × 14px padding, 18px between logo row, project card, links and footer.
   const sidebarContent = (
-    <div className="flex h-full flex-col">
+    <div className={`flex h-full flex-col gap-[18px] py-5 ${collapsed ? "px-0" : "px-3.5"}`}>
       {/* Sticky top: Header + Workspace Switcher */}
-      <div className="shrink-0">
-        <SidebarHeader isCollapsed={!isMobile && isCollapsed} />
-        <WorkspaceSwitcher isCollapsed={!isMobile && isCollapsed} />
+      <div className="flex shrink-0 flex-col gap-[18px]">
+        <SidebarHeader isCollapsed={collapsed} showToggle={!isMobile} />
+        <WorkspaceSwitcher isCollapsed={collapsed} />
       </div>
 
       {/* Scrollable middle: Navigation */}
-      <div className="eleven-sidebar-scroll scrollbar-hidden flex-1 overflow-y-auto overflow-x-hidden">
-        <SidebarNav
-          sections={visibleSections}
-          isCollapsed={!isMobile && isCollapsed}
-        />
+      <div className="eleven-sidebar-scroll scrollbar-hidden -mx-1 flex-1 overflow-y-auto overflow-x-hidden px-1">
+        <SidebarNav primaryItems={primaryItems} groups={groups} isCollapsed={collapsed} />
       </div>
 
       {/* Sticky bottom: Footer */}
       <div className="shrink-0">
-        <SidebarFooter
-          isCollapsed={!isMobile && isCollapsed}
-          user={user}
-        />
+        <SidebarFooter isCollapsed={collapsed} user={user} />
       </div>
     </div>
   )

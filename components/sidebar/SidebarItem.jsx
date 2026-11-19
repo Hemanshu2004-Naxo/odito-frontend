@@ -2,104 +2,68 @@
 
 import { usePathname } from "next/navigation"
 import Link from "next/link"
-import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { matchesHref } from "./active-route"
 
-export function SidebarItem({ item, isCollapsed = false }) {
+/**
+ * Top-level sidebar link from the odito.ai design reference (Dashboard,
+ * AI Agent, Settings): 42px, 12px radius, 18px icon, 14px / 600 ink label;
+ * current = ink fill, white, 700. Hover = #EEF1FB.
+ *
+ * Also the collapsed icon rail's link (icon only, label in a tooltip).
+ *
+ * @param {Object} props
+ * @param {{ label: string, href: string, icon: React.ComponentType<any>, badge?: string }} props.item
+ * @param {boolean} [props.isCollapsed]
+ * @param {boolean} [props.exact]   only the exact path counts as current (default: path prefix too)
+ * @param {"default" | "muted"} [props.tone]  muted = the footer's grey Settings link (40px)
+ */
+export function SidebarItem({ item, isCollapsed = false, exact = false, tone = "default" }) {
   const pathname = usePathname()
-  const isActive = pathname === item.href
+  const isActive = exact ? pathname === item.href : matchesHref(pathname, item.href)
+  const Icon = item.icon
 
   const content = (
     <Link
       href={item.href}
       className={cn(
-        "group/item relative flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-medium transition-all duration-200 ease-out",
-        "outline-none focus-visible:ring-2 focus-visible:ring-sidebar-accent",
+        "flex items-center gap-3 rounded-control px-3 text-[14px] transition-colors duration-200",
+        "outline-none focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/40",
+        tone === "muted" ? "h-10" : "h-[42px]",
         isActive
-          ? "bg-sidebar-active text-sidebar-active-foreground shadow-sidebar-active"
-          : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-hover-foreground",
-        isCollapsed && "justify-center px-2"
+          ? "bg-sidebar-active font-bold text-sidebar-active-foreground"
+          : cn(
+              "font-semibold hover:bg-sidebar-hover hover:text-sidebar-hover-foreground",
+              tone === "muted" ? "text-sidebar-muted" : "text-sidebar-foreground"
+            ),
+        isCollapsed && "justify-center px-0"
       )}
       aria-current={isActive ? "page" : undefined}
+      aria-label={isCollapsed ? item.label : undefined}
     >
-      {/* Active indicator bar */}
-      <AnimatePresence>
-        {isActive && !isCollapsed && (
-          <motion.div
-            layoutId="sidebar-active-indicator"
-            className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-current"
-            initial={{ opacity: 0, scaleY: 0 }}
-            animate={{ opacity: 1, scaleY: 1 }}
-            exit={{ opacity: 0, scaleY: 0 }}
-            transition={{ type: "spring", stiffness: 350, damping: 30 }}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Icon */}
-      <item.icon
-        className={cn(
-          "h-[18px] w-[18px] shrink-0 transition-colors duration-200",
-          isActive
-            ? "text-sidebar-active-foreground"
-            : "text-sidebar-icon group-hover/item:text-sidebar-hover-foreground"
-        )}
-        strokeWidth={isActive ? 2.2 : 1.8}
-      />
-
-      {/* Label */}
-      {!isCollapsed && (
-        <motion.span
-          initial={false}
-          animate={{ opacity: 1, x: 0 }}
-          className="truncate"
-        >
-          {item.label}
-        </motion.span>
-      )}
-
-      {/* Action button (e.g. + for Voices) */}
-      {!isCollapsed && item.action === "add" && (
-        <button
-          className="ml-auto rounded-md p-0.5 text-sidebar-icon opacity-0 transition-opacity duration-200 hover:bg-sidebar-hover hover:text-sidebar-hover-foreground group-hover/item:opacity-100"
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-          }}
-          aria-label={`Add ${item.label}`}
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-            <line x1="7" y1="3" x2="7" y2="11" />
-            <line x1="3" y1="7" x2="11" y2="7" />
-          </svg>
-        </button>
+      <Icon className="size-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
+      {!isCollapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+      {!isCollapsed && item.badge && (
+        <span className="rounded-full bg-mint px-[7px] py-0.5 text-[10px] font-extrabold text-on-mint">
+          {item.badge}
+        </span>
       )}
     </Link>
   )
 
-  // When collapsed, wrap in tooltip
-  if (isCollapsed) {
-    return (
-      <Tooltip delayDuration={0}>
-        <TooltipTrigger asChild>
-          {content}
-        </TooltipTrigger>
-        <TooltipContent
-          side="right"
-          align="center"
-          className="bg-popover text-popover-foreground border border-border shadow-lg text-xs font-medium"
-          sideOffset={8}
-        >
-          {item.label}
-        </TooltipContent>
-      </Tooltip>
-    )
-  }
+  if (!isCollapsed) return content
 
-  return content
+  return (
+    <Tooltip delayDuration={0}>
+      <TooltipTrigger asChild>{content}</TooltipTrigger>
+      <TooltipContent side="right" align="center" sideOffset={8} className="text-xs font-semibold">
+        {item.label}
+      </TooltipContent>
+    </Tooltip>
+  )
 }

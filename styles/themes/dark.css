@@ -14,8 +14,8 @@
   --card-foreground: #eef0f8;
   --popover: #0c0e18;
   --popover-foreground: #eef0f8;
-  --primary: #06b6d4;
-  --primary-foreground: #07080f;
+  --primary: var(--ink);
+  --primary-foreground: #ffffff;
   --secondary: #8b5cf6;
   --secondary-foreground: #07080f;
   --muted: #111525;
@@ -25,7 +25,7 @@
   --destructive: #ef4444;
   --border: #1c2138;
   --input: #252b42;
-  --ring: #06b6d4;
+  --ring: var(--indigo);
   --surface: #161b2e;
   --subtle-foreground: #555f7e;
   --disabled-foreground: #2e3450;
@@ -39,19 +39,20 @@
   --sidebar: rgba(10, 10, 15, 0.6);
   --sidebar-blur: 16px;
   --sidebar-foreground: #eef0f8;
-  --sidebar-primary: #06b6d4;
-  --sidebar-primary-foreground: #07080f;
+  --sidebar-primary: var(--ink);
+  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: rgba(255, 255, 255, 0.06);
   --sidebar-accent-foreground: #eef0f8;
   --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: #06b6d4;
+  --sidebar-ring: var(--indigo);
   --sidebar-hover: rgba(255, 255, 255, 0.06);
   --sidebar-hover-foreground: #eef2ff;
-  --sidebar-active: rgba(255, 255, 255, 0.09);
-  --sidebar-active-foreground: #00e5ff;
+  --sidebar-active: var(--ink);
+  --sidebar-active-foreground: #ffffff;
   --sidebar-muted: #8494b0;
   --sidebar-label: #4e5f7a;
   --sidebar-icon: #8494b0;
+  --sidebar-rule: rgba(255, 255, 255, 0.06);
 }
 
 /* ── Dark Intelligence Theme Variant ───────────────────────────

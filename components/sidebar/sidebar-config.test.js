@@ -1,36 +1,71 @@
 import { describe, it, expect } from 'vitest'
-import { sidebarSections } from './sidebar-config'
+import { sidebarSections, primaryNavItems, getSidebarGroups, getPrimaryNavItems, weeklyVideoCard, bottomNavItems } from './sidebar-config'
 
 const section = (id) => sidebarSections.find((s) => s.id === id)
 const flat = (s) => s.items.map((i) => [i.label, i.href])
 
-describe('sidebar config: the SEO flow', () => {
-  it('has the groups in order, with an "SEO" parent heading on the first', () => {
-    expect(sidebarSections.slice(0, 5).map((s) => s.label)).toEqual([
-      'Site audit', 'Rankings & traffic', 'Off-page', 'AI search', 'Google data',
+describe('sidebar config: top level (design reference)', () => {
+  it('Dashboard first; AI Agent is configured but hidden until /app/agent exists', () => {
+    expect(primaryNavItems.map((i) => [i.label, i.href])).toEqual([
+      ['Dashboard', '/app/dashboard'],
+      ['AI Agent', '/app/agent'],
     ])
-    expect(sidebarSections[0].parentLabel).toBe('SEO')
+    expect(primaryNavItems[1]).toMatchObject({ badge: 'New', hidden: true })
+    expect(getPrimaryNavItems().map((i) => i.label)).toEqual(['Dashboard'])
   })
 
-  it('Site audit: Overview, On-Page, Technical, Accessibility, Performance, Keywords', () => {
+  it('groups in order: SEO, then Report and History; Leads and Social Media stay hidden', () => {
+    expect(getSidebarGroups().map((g) => g.label)).toEqual(['SEO', 'Report', 'History'])
+    expect(section('leads')?.hidden).toBe(true)
+    expect(section('social-media')?.hidden).toBe(true)
+  })
+
+  it('SEO holds the five groups in reference order', () => {
+    const seo = getSidebarGroups().find((g) => g.id === 'seo')
+    expect(seo.sections.map((s) => s.label)).toEqual([
+      'Site audit', 'Rankings & traffic', 'Off-page', 'AI search', 'Google data',
+    ])
+  })
+
+  it('a standalone group keeps its items but drops the duplicate inner label', () => {
+    const history = getSidebarGroups().find((g) => g.id === 'history')
+    expect(history.sections).toHaveLength(1)
+    expect(history.sections[0].label).toBeNull()
+    expect(flat(history.sections[0])).toEqual([
+      ['Optimization Center', '/app/history-logs'],
+      ['Audit Analytics', '/app/analytics'],
+      ['Audit Comparison', '/app/comparison'],
+    ])
+  })
+
+  it('bottom: the weekly video card links to the AI Video Report; Settings stays', () => {
+    expect(weeklyVideoCard.href).toBe('/app/ai-video')
+    expect(bottomNavItems.find((i) => i.id === 'settings').href).toBe('/app/settings')
+  })
+})
+
+describe('sidebar config: the SEO groups', () => {
+  it('Site audit: On-Page, Technical, Accessibility, Performance', () => {
     expect(flat(section('site-audit'))).toEqual([
-      ['Overview', '/app/dashboard'],
       ['On-Page', '/app/onpage'],
       ['Technical', '/app/technicalchecks'],
       ['Accessibility', '/app/accessibility'],
       ['Performance', '/app/pagespeed'],
-      ['Keywords', '/app/keywords'],
     ])
   })
 
-  it('Rankings & traffic: Domain overview, Traffic, Keyword ranking > All keywords, Competitors', () => {
-    const items = section('domain-overview').items
-    expect(items.map((i) => i.label)).toEqual(['Domain overview', 'Traffic', 'Keyword ranking', 'Competitors'])
-    expect(items[0].href).toBe('/app/domain-overview')
-    expect(items[2].children.map((c) => [c.label, c.href])).toEqual([['All keywords', '/app/organic-keywords']])
+  it('Rankings & traffic: Keyword ranking is /app/keywords, All keywords is its own item', () => {
+    expect(flat(section('domain-overview'))).toEqual([
+      ['Domain overview', '/app/domain-overview'],
+      ['Traffic', '/app/traffic-history'],
+      ['Keyword ranking', '/app/keywords'],
+      ['All keywords', '/app/organic-keywords'],
+      ['Competitors', '/app/competitors'],
+    ])
   })
 
-  it('Off-page: five backlink pages on their unchanged routes', () => {
+  it('Off-page: five backlink pages on their unchanged routes, flagged New', () => {
+    expect(section('off-page').isNew).toBe(true)
     expect(flat(section('off-page'))).toEqual([
       ['Backlink overview', '/app/backlinks/overview'],
       ['Backlinks', '/app/backlinks/list'],
@@ -40,7 +75,7 @@ describe('sidebar config: the SEO flow', () => {
     ])
   })
 
-  it('AI search: AI Visibility (dropdown of the Google AI Overview pages), AEO, AISO, GEO', () => {
+  it('AI search: AI Visibility (its sub-pages indented under it), AEO, AISO, GEO', () => {
     const items = section('ai-search').items
     expect(items.map((i) => [i.label, i.href])).toEqual([
       ['AI Visibility', '/app/google-ai-overview'],
@@ -49,32 +84,28 @@ describe('sidebar config: the SEO flow', () => {
       ['GEO', '/app/geo-hub'],
     ])
     expect(items[0].children.map((c) => [c.label, c.href])).toEqual([
-      ['Overview', '/app/google-ai-overview'],
       ['Questions', '/app/google-ai-overview/questions'],
       ['Answers & citations', '/app/google-ai-overview/results'],
       ['History', '/app/google-ai-overview/history'],
     ])
   })
 
-  it('Google data: Search Console, Analytics, Business Profile (with its sub-pages)', () => {
+  it('Google data: Search Console, Analytics, Business Profile › Reviews, Posts', () => {
     const items = section('google-data').items
     expect(items.map((i) => i.label)).toEqual(['Search Console', 'Analytics', 'Business Profile'])
-    expect(items[2].children.map((c) => c.label)).toEqual(['Overview', 'Reviews', 'Posts'])
+    expect(items[2].children.map((c) => [c.label, c.href])).toEqual([
+      ['Reviews', '/app/google-visibility/business-profile/reviews'],
+      ['Posts', '/app/google-visibility/business-profile/posts'],
+    ])
   })
 
-  it('every item has an icon, and ids and hrefs are unique', () => {
-    const items = sidebarSections.flatMap((s) => s.items)
+  it('every item has an icon (for the collapsed rail), and ids and hrefs are unique', () => {
+    const items = [...primaryNavItems, ...sidebarSections.flatMap((s) => s.items)]
     for (const i of items) expect(i.icon, i.id).toBeTruthy()
     const sids = sidebarSections.map((s) => s.id)
     expect(new Set(sids).size).toBe(sids.length)
-    const ids = sidebarSections.flatMap((s) => s.items.flatMap((i) => [i.id, ...(i.children ?? []).map((c) => c.id)]))
-    expect(new Set(ids).size).toBe(ids.length)
-  })
-})
-
-describe('hidden sections', () => {
-  it('Leads and Social Media are marked hidden', () => {
-    expect(section('leads')?.hidden).toBe(true)
-    expect(section('social-media')?.hidden).toBe(true)
+    const all = items.flatMap((i) => [i, ...(i.children ?? [])])
+    expect(new Set(all.map((i) => i.id)).size).toBe(all.length)
+    expect(new Set(all.map((i) => i.href)).size).toBe(all.length)
   })
 })

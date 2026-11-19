@@ -1,4 +1,5 @@
 import localFont from "next/font/local";
+import { Manrope } from "next/font/google";
 
 import "./globals.css";
 
@@ -66,6 +67,16 @@ const dmSans = localFont({
   variable: "--font-dm-sans",
 });
 
+// Dashboard typeface from the odito.ai design reference (Manrope 400–800).
+// Only exposed as a variable here; styles/tokens/typography.css applies it
+// inside .odito-app so the marketing pages keep Inter / DM Sans.
+const manrope = Manrope({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-manrope",
+  display: "swap",
+});
+
 export const metadata = {
   // Resolves every relative `alternates.canonical` (and relative OG/Twitter
   // image/url) set by any page or layout in the app into an absolute URL
@@ -98,7 +109,7 @@ export default function RootLayout({ children }) {
         
       </head>
 
-      <body className={`${inter.variable} ${dmSans.variable} antialiased`}>
+      <body className={`${inter.variable} ${dmSans.variable} ${manrope.variable} antialiased`}>
         <WebVitals />
 
         <QueryProvider>

@@ -76,6 +76,82 @@
   --color-text-muted-token: var(--text-muted);
   --color-hover-bg: var(--hover-bg);
 
+  /* Design-reference palette (styles/tokens/colors.css) → bg-ink, text-good-ink, border-line-row … */
+  --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-body-text: var(--body-text);
+  --color-on-ink: var(--on-ink);
+  --color-on-ink-muted: var(--on-ink-muted);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-zebra: var(--zebra);
+  --color-row-hover: var(--row-hover);
+  --color-track: var(--track);
+  --color-nav-hover: var(--nav-hover);
+  --color-line: var(--border-primary);
+  --color-line-subtle: var(--border-secondary);
+  --color-line-hover: var(--line-hover);
+  --color-line-row: var(--line-row);
+  --color-line-strong: var(--line-strong);
+  --color-meter-track: var(--meter-track);
+  --color-text-strong: var(--text-primary);
+  --color-text-soft: var(--text-secondary);
+  --color-text-faint: var(--text-muted);
+  --color-mint: var(--mint);
+  --color-on-mint: var(--on-mint);
+  --color-indigo: var(--indigo);
+  --color-indigo-hover: var(--indigo-hover);
+  --color-indigo-surface: var(--indigo-surface);
+  --color-teal: var(--teal);
+  --color-teal-surface: var(--teal-surface);
+  --color-teal-ink: var(--teal-ink);
+  --color-accent-cyan: var(--accent-cyan);
+  --color-accent-violet: var(--accent-violet);
+  --color-accent-violet-light: var(--accent-violet-light);
+  --color-accent-amber: var(--accent-amber);
+  --color-orange-surface: var(--orange-surface);
+  --color-orange-ink: var(--orange-ink);
+  --color-good: var(--good);
+  --color-good-ink: var(--good-ink);
+  --color-good-ink-strong: var(--good-ink-strong);
+  --color-good-surface: var(--good-surface);
+  --color-good-surface-strong: var(--good-surface-strong);
+  --color-good-border: var(--good-border);
+  --color-fair: var(--fair);
+  --color-fair-ink: var(--fair-ink);
+  --color-fair-surface: var(--fair-surface);
+  --color-fair-surface-soft: var(--fair-surface-soft);
+  --color-fair-border: var(--fair-border);
+  --color-poor: var(--poor);
+  --color-poor-ink: var(--poor-ink);
+  --color-poor-surface: var(--poor-surface);
+  --color-poor-surface-soft: var(--poor-surface-soft);
+  --color-poor-border: var(--poor-border);
+  --color-info-surface: var(--info-surface);
+  --color-info-border: var(--info-border);
+
+  /* Reference radius steps (same values as styles/tokens/radius.css; literal here, not var(), so the
+     theme variable never refers to itself) → rounded-chip, rounded-control, rounded-card … */
+  --radius-chip: 7px;
+  --radius-subnav: 9px;
+  --radius-control: 12px;
+  --radius-tile: 16px;
+  --radius-stat: 18px;
+  --radius-section: 20px;
+  --radius-card: 22px;
+  --radius-feature: 24px;
+
+  /* Reference shadows (styles/tokens/shadows.css, --elev-*) → shadow-segment, shadow-lift … */
+  --shadow-segment: var(--elev-segment);
+  --shadow-lift: var(--elev-lift);
+  --shadow-stat-hover: var(--elev-stat-hover);
+  --shadow-tile-hover: var(--elev-tile-hover);
+  --shadow-popover: var(--elev-popover);
+
+  /* Reference type steps (styles/tokens/typography.css, .odito-app) → text-lead, text-page */
+  --text-lead: 15px;
+  --text-page: 22px;
+  --text-stat: 32px;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -95,6 +171,7 @@
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-label: var(--sidebar-label);
   --color-sidebar-icon: var(--sidebar-icon);
+  --color-sidebar-rule: var(--sidebar-rule);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -166,10 +243,13 @@
    --radius-* derived in the @theme bridge above invalid at computed-
    value time in dark mode (border-radius silently resolves to 0). */
 :root {
-  --radius: 0.625rem;
+  /* 12px = the reference control radius; the @theme bridge derives
+     rounded-sm 8 / md 10 / lg 12 / xl 16 / 2xl 20 / 3xl 24 from it. */
+  --radius: 12px;
 }
 
-/* ── ShadCN Light Mode Tokens (default) ────────────────────────── */
+/* ── ShadCN Light Mode Tokens (default) ────────────────────────
+   Values from the odito.ai design reference (see styles/tokens/*). */
 :root:not(.dark) {
   --background: var(--bg-primary);
   --foreground: var(--text-primary);
@@ -177,44 +257,45 @@
   --card-foreground: var(--text-primary);
   --popover: var(--surface-primary);
   --popover-foreground: var(--text-primary);
-  --primary: #111111;
+  --primary: var(--ink);
   --primary-foreground: #ffffff;
-  --secondary: var(--bg-secondary);
+  --secondary: var(--track);
   --secondary-foreground: var(--text-primary);
-  --muted: var(--surface-secondary);
+  --muted: var(--track);
   --muted-foreground: var(--text-muted);
-  --accent: var(--hover-bg);
+  --accent: var(--nav-hover);
   --accent-foreground: var(--text-primary);
-  --destructive: #dc2626;
+  --destructive: var(--poor);
   --border: var(--border-primary);
   --input: var(--border-primary);
-  --ring: var(--text-primary);
+  --ring: var(--indigo);
   --surface: var(--surface-secondary);
   --subtle-foreground: var(--text-secondary);
-  --disabled-foreground: #cccccc;
-  --success: #16a34a;
-  --warning: #d97706;
-  --chart-1: #111111;
-  --chart-2: #666666;
-  --chart-3: #16a34a;
-  --chart-4: #d97706;
-  --chart-5: #dc2626;
-  --sidebar: var(--bg-secondary);
-  --sidebar-blur: 8px;
-  --sidebar-foreground: var(--text-primary);
-  --sidebar-primary: var(--text-primary);
+  --disabled-foreground: #C9CDDA;
+  --success: var(--good);
+  --warning: var(--fair);
+  --chart-1: #4256D6;
+  --chart-2: #0A86A0;
+  --chart-3: #16A34A;
+  --chart-4: #7647D1;
+  --chart-5: #DC2626;
+  --sidebar: var(--surface-primary);
+  --sidebar-blur: 0px;
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--ink);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: var(--hover-bg);
-  --sidebar-accent-foreground: var(--text-primary);
+  --sidebar-accent: var(--nav-hover);
+  --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--border-primary);
-  --sidebar-ring: var(--text-primary);
-  --sidebar-hover: var(--hover-bg);
-  --sidebar-hover-foreground: var(--text-primary);
-  --sidebar-active: var(--hover-bg);
-  --sidebar-active-foreground: var(--text-primary);
-  --sidebar-muted: var(--text-muted);
+  --sidebar-ring: var(--indigo);
+  --sidebar-hover: var(--nav-hover);
+  --sidebar-hover-foreground: var(--ink);
+  --sidebar-active: var(--ink);
+  --sidebar-active-foreground: #ffffff;
+  --sidebar-muted: var(--text-secondary);
   --sidebar-label: var(--text-muted);
-  --sidebar-icon: var(--text-secondary);
+  --sidebar-icon: var(--text-muted);
+  --sidebar-rule: var(--border-secondary);
 }
 
 /* ── Base Layer ────────────────────────────────────────────────── */

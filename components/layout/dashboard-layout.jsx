@@ -5,6 +5,7 @@ import { ElevenSidebar } from "@/components/sidebar/ElevenSidebar"
 import SocialMediaSidebar from "@/components/social-media/SocialMediaSidebar"
 import { SocialMediaHeader } from "@/components/social-media/SocialMediaHeader"
 import { SiteHeader } from "@/components/site-header"
+import { PageHeaderProvider } from "@/components/layout/page-header-context"
 import { useAuth } from '@/contexts/AuthContext'
 import { useProject } from '@/contexts/ProjectContext'
 
@@ -62,19 +63,25 @@ export function DashboardLayout({
         </div>
       )}
 
-      <div className={`flex min-h-screen w-full ${isSocialMediaModule ? 'bg-[#f7f7fb]' : ''}`}>
+      {/* odito-app: the design-reference scope (Manrope + type scale, styles/tokens/typography.css),
+          on this root for the server render; OditoAppScope adds it to <body> for portals. */}
+      <div className={`flex min-h-screen w-full ${isSocialMediaModule ? 'bg-[#f7f7fb]' : 'odito-app bg-background text-foreground'}`}>
         {isSocialMediaModule ? (
           <SocialMediaSidebar />
         ) : (
           <ElevenSidebar user={currentUser} />
         )}
 
-        <div className="flex flex-1 flex-col min-w-0">
-          {showHeader && (isSocialMediaModule ? <SocialMediaHeader /> : <SiteHeader user={currentUser} {...headerProps} />)}
-          <div className="flex flex-1 flex-col gap-4 p-2 pt-0 sm:p-4 sm:pt-0">
-            {children}
+        <PageHeaderProvider>
+          <div className="flex flex-1 flex-col min-w-0">
+            {showHeader && (isSocialMediaModule ? <SocialMediaHeader /> : <SiteHeader user={currentUser} {...headerProps} />)}
+            {/* The reference content frame (padding, max width) lives in AppMain; the
+                Social Media module keeps the gutter it was built against. */}
+            <div className={`flex flex-1 flex-col ${isSocialMediaModule ? 'gap-4 p-2 pt-0 sm:p-4 sm:pt-0' : ''}`}>
+              {children}
+            </div>
           </div>
-        </div>
+        </PageHeaderProvider>
       </div>
     </>
   )

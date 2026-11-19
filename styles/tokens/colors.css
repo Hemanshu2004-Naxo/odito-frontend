@@ -13,21 +13,72 @@
    ═══════════════════════════════════════════════════════════════ */
 
 :root:not(.dark) {
-   /* ── Core Grayscale Theme Tokens (ElevenLabs/Linear Style) ──── */
-   --bg-primary: #F7F7F7;
-   --bg-secondary: #F3F3F3;
+   /* ── Core Theme Tokens (values from the odito.ai design reference) ── */
+   --bg-primary: #F3F4F8;
+   --bg-secondary: #F1F2F7;
 
    --surface-primary: #FFFFFF;
-   --surface-secondary: #FAFAFA;
+   --surface-secondary: #FAFAFC;
 
-   --border-primary: #E7E7E7;
-   --border-secondary: #EFEFEF;
+   --border-primary: #E7E8EF;
+   --border-secondary: #ECEDF3;
 
-   --text-primary: #111111;
-   --text-secondary: #666666;
-   --text-muted: #888888;
+   --text-primary: #0B1E4B;
+   --text-secondary: #4A5064;
+   --text-muted: #5F6578;
 
-   --hover-bg: #EFEFEF;
+   --hover-bg: #EEF1FB;
+
+   /* ── Reference palette (design reference: ink, accents, states) ── */
+   --ink: #0B1E4B;                 /* text, primary button, active nav */
+   --ink-hover: #13306F;
+   --body-text: #2B3044;           /* long-form paragraph text */
+   --on-ink: #B9BCCB;         /* secondary text on an ink surface */
+   --on-ink-muted: #9FB0E8;
+   --surface-subtle: #FAFAFC;
+   --zebra: #F7F8FB;
+   --row-hover: #FAFBFD;
+   --track: #F1F2F7;               /* segmented-control track, chips */
+   --nav-hover: #EEF1FB;
+   --line-hover: #D3D9F7;
+   --line-row: #F0F1F5;
+   --line-strong: #C9CDDA;        /* checkbox / strong outline */
+   --meter-track: #EEF0F5;
+
+   --mint: #2EDB98;         /* CTA, "New" badge */
+   --on-mint: #0B1E4B;      /* label on a mint fill (navy in both themes) */
+   --indigo: #4256D6;       /* links, info */
+   --indigo-hover: #2C3DA8;
+   --indigo-surface: #ECEFFE;
+   --teal: #0A86A0;
+   --teal-surface: #E3F4FA;
+   --teal-ink: #0B5F7D;
+   --accent-cyan: #1FBFD6;
+   --accent-violet: #7647D1;
+   --accent-violet-light: #8B7FFF;
+   --accent-amber: #CA8A04;
+   --orange-surface: #FFF0E6;
+   --orange-ink: #A63A0A;
+
+   /* Score states: >= 70 good, 50-69 fair, < 50 poor */
+   --good: #16A34A;
+   --good-ink: #0E7A54;
+   --good-ink-strong: #15803D;
+   --good-surface: #E5F7EF;
+   --good-surface-strong: #DCFCE7;
+   --good-border: #DDF2E8;
+   --fair: #EAB308;
+   --fair-ink: #854D0E;
+   --fair-surface: #FEF9C3;
+   --fair-surface-soft: #FEFCE8;
+   --fair-border: #FDE68A;
+   --poor: #DC2626;
+   --poor-ink: #B91C1C;
+   --poor-surface: #FEE2E2;
+   --poor-surface-soft: #FEF2F2;
+   --poor-border: #FECACA;
+   --info-surface: #EFF6FF;
+   --info-border: #BFDBFE;
 
    /* ── Background Layers (Light Mode mapping) ────────────────── */
    --color-bg-base: var(--bg-primary);
@@ -40,12 +91,12 @@
    --color-surface-hover: var(--hover-bg);
    --color-surface-active: var(--border-primary);
    --color-glass-card-bg: rgba(255, 255, 255, 0.85);
-   --color-score-ring-track: rgba(17, 17, 17, 0.06);
+   --color-score-ring-track: #EEF0F5;
 
    /* ── Borders ─────────────────────────────────────────────────── */
    --color-border-subtle: var(--border-secondary);
    --color-border-default: var(--border-primary);
-   --color-border-strong: #DCDCDC;
+   --color-border-strong: #C9CDDA;
 
    /* ── Text ────────────────────────────────────────────────────── */
    --color-text-primary: var(--text-primary);
@@ -53,44 +104,44 @@
    --color-text-tertiary: var(--text-muted);
    --color-text-inverted: #ffffff;
 
-   /* ── Brand Colors (Neutralized/Calmed slightly for Light Mode) ── */
-   --color-brand-cyan: #0d9488;
-   --color-brand-violet: #6d28d9;
-   --color-brand-purple: #7c3aed;
-   --color-brand-purple-light: #9333ea;
-   --color-brand-teal: #0f766e;
-   --color-brand-pink: #be185d;
+   /* ── Brand Colors (mapped onto the reference accents) ─────────── */
+   --color-brand-cyan: #0A86A0;
+   --color-brand-violet: #7647D1;
+   --color-brand-purple: #7647D1;
+   --color-brand-purple-light: #8B7FFF;
+   --color-brand-teal: #0A86A0;
+   --color-brand-pink: #be185d;          /* not in the reference; kept for existing uses */
 
-   /* ── Status Colors (Calm and premium, not overly harsh) ─────── */
-   --color-status-success: #16a34a;
-   --color-status-warning: #d97706;
-   --color-status-error: #dc2626;
-   --color-status-info: #2563eb;
+   /* ── Status Colors (reference good / fair / poor) ────────────── */
+   --color-status-success: #16A34A;
+   --color-status-warning: #EAB308;
+   --color-status-error: #DC2626;
+   --color-status-info: #4256D6;
 
-   /* ── Gradients ───────────────────────────────────────────────── */
-   --gradient-brand: linear-gradient(135deg, #6d28d9, #0d9488);
-   --gradient-accent: linear-gradient(135deg, #7c3aed, #be185d);
-   --gradient-success: linear-gradient(135deg, #16a34a, #0d9488);
-   --gradient-danger: linear-gradient(135deg, #dc2626, #d97706);
-   --gradient-teal: linear-gradient(135deg, #0d9488, #0f766e);
+   /* ── Gradients (the reference uses none; kept on-palette for existing uses) ── */
+   --gradient-brand: linear-gradient(135deg, #0B1E4B, #4256D6);
+   --gradient-accent: linear-gradient(135deg, #4256D6, #7647D1);
+   --gradient-success: linear-gradient(135deg, #16A34A, #0A86A0);
+   --gradient-danger: linear-gradient(135deg, #DC2626, #EAB308);
+   --gradient-teal: linear-gradient(135deg, #0A86A0, #1FBFD6);
 
-   /* ── Status Surfaces (Light Mode solid tints) ───────────────── */
-   --color-status-success-surface: #f0fdf4;
-   --color-status-success-border: #dcfce7;
-   --color-status-warning-surface: #fffbeb;
-   --color-status-warning-border: #fef3c7;
-   --color-status-error-surface: #fef2f2;
-   --color-status-error-border: #fee2e2;
-   --color-status-info-surface: #eff6ff;
-   --color-status-info-border: #dbeafe;
+   /* ── Status Surfaces (reference tints) ──────────────────────── */
+   --color-status-success-surface: #E5F7EF;
+   --color-status-success-border: #DDF2E8;
+   --color-status-warning-surface: #FEF9C3;
+   --color-status-warning-border: #FDE68A;
+   --color-status-error-surface: #FEF2F2;
+   --color-status-error-border: #FECACA;
+   --color-status-info-surface: #EFF6FF;
+   --color-status-info-border: #BFDBFE;
 
-   /* ── Brand Surfaces (Light Mode solid tints) ────────────────── */
-   --color-brand-cyan-surface: #f0fdfa;
-   --color-brand-cyan-border: #ccfbf1;
-   --color-brand-violet-surface: #f5f3ff;
-   --color-brand-violet-border: #ede9fe;
-   --color-brand-purple-surface: #faf5ff;
-   --color-brand-purple-border: #f3e8ff;
+   /* ── Brand Surfaces (reference tints) ───────────────────────── */
+   --color-brand-cyan-surface: #E3F4FA;
+   --color-brand-cyan-border: #C9E9F3;
+   --color-brand-violet-surface: #F1ECFB;
+   --color-brand-violet-border: #E1D6F6;
+   --color-brand-purple-surface: #F1ECFB;
+   --color-brand-purple-border: #E1D6F6;
 }
 
 :root,
@@ -220,4 +271,56 @@
    --gradient-success: linear-gradient(135deg, #00f5a0, #0d9488);
    --gradient-danger:  linear-gradient(135deg, #ff3860, #ffb703);
    --gradient-teal:    linear-gradient(135deg, #00dfff, #0d9488);
+
+   /* ── Reference palette, dark counterparts ──────────────────────
+      The design reference is light-only; these are derived so the
+      reference-named tokens still resolve when the user picks dark. */
+   --ink: #4256D6;
+   --ink-hover: #5A6CE0;
+   --body-text: #c9d1e6;
+   --on-ink: #dfe3f7;
+   --on-ink-muted: #b7c2ec;
+   --surface-subtle: rgba(255, 255, 255, 0.03);
+   --zebra: rgba(255, 255, 255, 0.025);
+   --row-hover: rgba(255, 255, 255, 0.05);
+   --track: rgba(255, 255, 255, 0.06);
+   --nav-hover: rgba(255, 255, 255, 0.06);
+   --line-hover: rgba(255, 255, 255, 0.18);
+   --line-row: rgba(255, 255, 255, 0.06);
+   --line-strong: rgba(255, 255, 255, 0.22);
+   --meter-track: rgba(255, 255, 255, 0.08);
+
+   --mint: #2EDB98;
+   --on-mint: #0B1E4B;
+   --indigo: #8C9BFF;
+   --indigo-hover: #AEB8FF;
+   --indigo-surface: rgba(140, 155, 255, 0.14);
+   --teal: #38BDD8;
+   --teal-surface: rgba(56, 189, 216, 0.14);
+   --teal-ink: #7DD8EA;
+   --accent-cyan: #1FBFD6;
+   --accent-violet: #A585F0;
+   --accent-violet-light: #B4AAFF;
+   --accent-amber: #FACC15;
+   --orange-surface: rgba(251, 146, 60, 0.14);
+   --orange-ink: #FDBA74;
+
+   --good: #22C55E;
+   --good-ink: #4ADE80;
+   --good-ink-strong: #4ADE80;
+   --good-surface: rgba(34, 197, 94, 0.12);
+   --good-surface-strong: rgba(34, 197, 94, 0.18);
+   --good-border: rgba(34, 197, 94, 0.25);
+   --fair: #EAB308;
+   --fair-ink: #FACC15;
+   --fair-surface: rgba(234, 179, 8, 0.14);
+   --fair-surface-soft: rgba(234, 179, 8, 0.08);
+   --fair-border: rgba(234, 179, 8, 0.28);
+   --poor: #EF4444;
+   --poor-ink: #F87171;
+   --poor-surface: rgba(239, 68, 68, 0.14);
+   --poor-surface-soft: rgba(239, 68, 68, 0.08);
+   --poor-border: rgba(239, 68, 68, 0.28);
+   --info-surface: rgba(66, 86, 214, 0.12);
+   --info-border: rgba(140, 155, 255, 0.28);
 }
