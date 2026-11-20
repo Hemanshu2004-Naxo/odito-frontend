@@ -15,6 +15,7 @@ vi.mock('@/hooks/useDashboardQueries', () => ({
 }))
 
 import PageSpeedPageContent from './PageSpeedPageContent'
+import { withPageHeader } from '@/test-utils/pageHeader'
 
 beforeEach(() => {
   response = { success: true, data: { mobile: device, desktop: null, domain: 'asgeyehospital.com' } }
@@ -65,3 +66,34 @@ describe('PageSpeedPageContent explainer', () => {
     expect(screen.getByRole('heading', { name: /Why your mobile score is/ })).toBeTruthy()
   })
 })
+
+describe('PageSpeedPageContent reference layout', () => {
+  it('title, breadcrumb, the "home page" note and Re-test go to the shell header', () => {
+    render(withPageHeader(<PageSpeedPageContent />))
+    expect(screen.getByRole('heading', { level: 1, name: 'Performance' })).toBeTruthy()
+    expect(screen.getByTestId('page-header-breadcrumb').textContent).toBe('Dashboard / SEO / Site audit')
+    expect(screen.getByTestId('ps-meta').textContent).toMatch(/^Google PageSpeed \(Lighthouse\) · home page/)
+    expect(screen.getByTestId('ps-retest').textContent).toBe('Re-test')
+  })
+
+  it('five key-number boxes: both device scores (the chosen one is "Showing"), both LCPs and the Core Web Vitals verdict; a device with no scan is N/A', () => {
+    render(withPageHeader(<PageSpeedPageContent />))
+    expect(screen.getByTestId('ps-kpis').children).toHaveLength(5)
+    const mob = screen.getByTestId('ps-kpi-mobile')
+    expect(mob.textContent).toContain(String(Math.round(device.performance_score)))
+    expect(mob.getAttribute('aria-pressed')).toBe('true')
+    expect(mob.textContent).toContain('Showing')
+    expect(screen.getByTestId('ps-kpi-desktop').textContent).toMatch(/Desktop scoreN\/ANot scanned/)
+    expect(screen.getByTestId('ps-kpi-lcp-desktop').textContent).toMatch(/N\/A/)
+    expect(screen.getByTestId('ps-kpi-cwv').textContent).toMatch(/Core Web Vitals(Passed|Failed|N\/A)Mobile/)
+  })
+
+  it('Core Web Vitals meters and the mobile-vs-desktop table read the stored scan', () => {
+    render(withPageHeader(<PageSpeedPageContent />))
+    for (const k of ['lcp', 'tbt', 'cls']) expect(screen.getByTestId(`ps-cwv-${k}`)).toBeTruthy()
+    expect(screen.getByTestId('ps-cwv-verdict').textContent).toMatch(/Passed|Not passed|Not enough data/)
+    expect(screen.getByTestId('ps-cmp-lcp-mobile').textContent).toMatch(/\d/)
+    expect(screen.getByTestId('ps-cmp-lcp-desktop').textContent).toBe('N/A') // never 0
+  })
+})
+

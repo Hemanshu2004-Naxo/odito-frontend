@@ -4,8 +4,9 @@ import { useProject } from "@/contexts/ProjectContext"
 import { useQueryClient } from "@tanstack/react-query"
 import { usePageSpeedData, usePageSpeedStatus, usePageSpeedRescan } from '@/hooks/useDashboardQueries'
 import { PageSpeedSkeleton } from "@/components/skeletons/pagespeed"
-import DeviceTabs from "@/components/dashboard/pagespeed/DeviceTabs"
-import PerformanceRing from "@/components/dashboard/pagespeed/PerformanceRing"
+import { PerfKpis, CwvMeters, MobileVsDesktop } from "@/components/dashboard/pagespeed/PerformanceOverview"
+import { usePageHeader } from "@/components/layout/page-header-context"
+import { Button } from "@/components/ui/button"
 import CoreMetricsExplained from "@/components/dashboard/pagespeed/CoreMetricsExplained"
 import ScoreBreakdown from "@/components/dashboard/pagespeed/ScoreBreakdown"
 import ScoreSummary from "@/components/dashboard/pagespeed/ScoreSummary"
@@ -14,14 +15,6 @@ import PageWeightCard from "@/components/dashboard/pagespeed/PageWeightCard"
 import FixPlan from "@/components/dashboard/pagespeed/FixPlan"
 import { buildScoreBreakdown, buildFieldSummary, describeLab } from "@/lib/pagespeed/metrics"
 import { buildActionPlan, buildPageWeight } from "@/lib/pagespeed/actionPlan"
-
-// Get performance score color
-const getScoreColor = (score) => {
-  if (score >= 90) return { color: '#10ffa0', color2: '#00e5ff', status: 'good' }
-  if (score >= 50) return { color: '#ffbb33', color2: '#ff8c1a', status: 'needs_improvement' }
-  return { color: '#ff4560', color2: '#ff1744', status: 'poor' }
-}
-
 
 // ---------------------------------------------------------------------------
 // Shared button style helpers
@@ -244,6 +237,28 @@ export default function PageSpeedPageContent() {
     rescanMutation.mutate()
   }
 
+  // The title, breadcrumb, "Tested …" note and Re-test live in the shell header (design reference "Site audit — Performance").
+  const rescanRef = useRef(handleRescan)
+  rescanRef.current = handleRescan
+  const testedLabel = pagespeedData?.tested_at ? new Date(pagespeedData.tested_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null
+  const retestDisabled = isRescanning || isRunning
+  const header = useMemo(() => ({
+    title: 'Performance',
+    breadcrumb: [{ label: 'Dashboard', href: '/app/dashboard' }, { label: 'SEO' }, { label: 'Site audit', href: '/app/onpage' }],
+    meta: (
+      <span className="block text-right text-[12px] leading-[1.5] text-text-faint" data-testid="ps-meta">
+        <span className="block">Google PageSpeed (Lighthouse) · home page</span>
+        {testedLabel ? <span className="block">Tested {testedLabel}</span> : null}
+      </span>
+    ),
+    actions: (
+      <Button type="button" variant="outline" onClick={() => rescanRef.current()} disabled={retestDisabled} data-testid="ps-retest">
+        {retestDisabled ? 'Testing…' : 'Re-test'}
+      </Button>
+    ),
+  }), [testedLabel, retestDisabled])
+  usePageHeader(header)
+
   // ── Guards ─────────────────────────────────────────────────────────────────
   if (!activeProjectId) return null
   if (loading) return <PageSpeedSkeleton />
@@ -275,27 +290,15 @@ export default function PageSpeedPageContent() {
     : `No ${device} data available`
 
   const score       = currentDeviceData ? Math.round(currentDeviceData.performance_score || 0) : 0
-  const scoreColors = getScoreColor(score)
   const deviceLabel = device === 'mobile' ? 'mobile' : 'desktop'
   const { breakdown, field, plan, weight } = explained || {}
 
   // Partial-success warning banner (one device failed but we still have data)
   const isPartial = statusData?.scan_status === 'partial_success'
-  const testedAt = pagespeedData?.tested_at ? new Date(pagespeedData.tested_at).toLocaleDateString() : null
 
   return (
-    <div>
-      {/* Header row with device tabs + rescan button */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
-        <div className="section-head" style={{ margin: 0 }}>
-          <div className="section-title">PageSpeed Insights</div>
-          <div className="section-tag">CORE WEB VITALS</div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <DeviceTabs active={device} onChange={setDevice} />
-          <RescanButton onClick={handleRescan} disabled={isRescanning || isRunning} />
-        </div>
-      </div>
+    <div className="flex flex-col gap-[18px]">
+      <PerfKpis data={pagespeedData} device={device} onDevice={setDevice} />
 
       {/* Partial-success warning */}
       {isPartial && (
@@ -322,6 +325,9 @@ export default function PageSpeedPageContent() {
         </div>
       )}
 
+      <CwvMeters device={currentDeviceData} deviceName={device === 'mobile' ? 'Mobile' : 'Desktop'} />
+      <MobileVsDesktop data={pagespeedData} />
+
       {!currentDeviceData ? (
         <div style={{ textAlign: 'center', padding: '64px 24px' }}>
           <div style={{ fontSize: 40, marginBottom: 12 }}>{deviceStatusField === 'failed' ? '❌' : '📊'}</div>
@@ -333,16 +339,6 @@ export default function PageSpeedPageContent() {
       <>
       <div className="two-col">
         <div>
-          <div className="score-card" style={{ marginBottom: 16, "--grad": scoreColors.status === 'good' ? "linear-gradient(90deg,#10ffa0,#00e5ff)" : scoreColors.status === 'needs_improvement' ? "linear-gradient(90deg,#ffbb33,#ff8c1a)" : "linear-gradient(90deg,#ff4560,#ff1744)" }}>
-            <div className="score-label">Performance Score</div>
-            <div style={{ position: "relative", width: 120, height: 120 }}>
-              <PerformanceRing score={score} color={scoreColors.color} color2={scoreColors.color2} label={device} />
-              <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-                <div style={{ fontFamily: "var(--font-display)", fontSize: 32, fontWeight: 800, color: scoreColors.status === 'good' ? "var(--green)" : scoreColors.status === 'needs_improvement' ? "var(--orange)" : "var(--red)" }}>{score}</div>
-              </div>
-            </div>
-            <div className="score-sub">{device === "mobile" ? "📱 Mobile" : "🖥 Desktop"}{testedAt ? ` · tested ${testedAt}` : ''}</div>
-          </div>
           <ScoreSummary score={score} device={deviceLabel} breakdown={breakdown} field={field} plan={plan} />
         </div>
         <CoreMetricsExplained device={currentDeviceData} breakdown={breakdown} plan={plan} onJump={jumpToItem} />
