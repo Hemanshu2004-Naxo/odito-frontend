@@ -1,38 +1,32 @@
 "use client"
 
-import { Globe } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { formatDateTime } from "../referring-domains/format"
+import { useMemo } from "react"
+import { usePageHeader } from "@/components/layout/page-header-context"
+import { formatDate } from "../referring-domains/format"
 import { Skel } from "../domain-overview/SectionState"
 import ExportMenu from "./ExportMenu"
 
 /**
- * Title, domain, market ("India · English"), when the data was fetched, Refresh (skips the server cache for the page on screen and the
- * totals; the server still refuses to re-buy data fetched within the last minute) and Export CSV.
+ * All keywords' header (design reference "Rankings & traffic — All keywords"), rendered by the shell: "Dashboard / SEO / Rankings &
+ * traffic", the title, a two-line note on the right ("Every keyword you rank for in Google <market>" / "Updated <date>") and Export CSV.
+ * Renders nothing itself.
  */
-export default function OrganicKeywordsHeader({ domain, market, updatedAt, onRefresh, refreshing, busy, refreshNote, exportProps }) {
-  return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">Organic Keywords</h1>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground" data-testid="ok-meta">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1 text-foreground">
-            <Globe className="size-3.5 text-muted-foreground" aria-hidden />
-            <span className="sr-only">Domain: </span>
-            <span className="font-medium" data-testid="ok-domain">{domain || "—"}</span>
-          </span>
-          <span data-testid="ok-market">{market ? `${market.location} · ${market.language}` : <Skel className="inline-block h-4 w-28 align-middle" />}</span>
-          <span data-testid="ok-updated">
-            {updatedAt ? <>Last updated <span className="text-foreground">{formatDateTime(updatedAt)}</span></> : <Skel className="inline-block h-4 w-40 align-middle" />}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex shrink-0 flex-col items-start gap-1.5 lg:items-end">
-        <div className="flex flex-wrap items-center gap-2">
-          <ExportMenu {...exportProps} />
-        </div>
-      </div>
-    </div>
-  )
+export default function OrganicKeywordsHeader({ market, updatedAt, exportProps }) {
+  const header = useMemo(() => ({
+    title: "All keywords",
+    breadcrumb: [{ label: "Dashboard", href: "/app/dashboard" }, { label: "SEO" }, { label: "Rankings & traffic", href: "/app/domain-overview" }],
+    meta: (
+      <span className="block text-right text-[12px] leading-[1.5] text-text-faint" data-testid="ok-meta">
+        <span className="block" data-testid="ok-market">
+          {market ? <>Every keyword you rank for in Google {market.location}</> : <Skel className="inline-block h-3.5 w-40 align-middle" />}
+        </span>
+        <span className="block" data-testid="ok-updated">
+          {updatedAt ? <>Updated {formatDate(updatedAt)}</> : <Skel className="inline-block h-3.5 w-28 align-middle" />}
+        </span>
+      </span>
+    ),
+    actions: <ExportMenu {...exportProps} />,
+  }), [market, updatedAt, exportProps])
+  usePageHeader(header)
+  return null
 }

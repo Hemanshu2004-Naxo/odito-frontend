@@ -1,11 +1,12 @@
-import { BRAND_OPTIONS, DEFAULT_PAGE_SIZE, DEFAULT_SORT, EMPTY_FILTERS, INTENTS, MAX_TEXT_LENGTH, MOVEMENT_OPTIONS, PAGE_SIZES, POSITION_OPTIONS, SORTS } from "./constants"
+import { BRAND_OPTIONS, DEFAULT_GROUP, DEFAULT_PAGE_SIZE, GROUP_OPTIONS, DEFAULT_SORT, EMPTY_FILTERS, INTENTS, MAX_TEXT_LENGTH, MOVEMENT_OPTIONS, PAGE_SIZES, POSITION_OPTIONS, SORTS } from "./constants"
 
 /**
  * The page's state <-> the URL query string, so a filtered / sorted / paged view survives a reload and can be shared.
  * Defaults are never written (a clean URL is the unfiltered view), and anything unrecognised is read as the default — a hand-edited
  * or stale link can never put the page in a state it cannot render or send an invalid request.
  *
- * Params: q, x (exclude), pos, vmin, vmax, kdmin, kdmax, intent (comma list), mv, url, brand (non | only), sort, dir, page, size.
+ * Params: q, x (exclude), pos, vmin, vmax, kdmin, kdmax, intent (comma list), mv, url, brand (non | only), sort, dir, page, size,
+ * group (intent | none; how the rows on screen are grouped, never part of the request).
  */
 
 /** @returns {import("./types").PageState} */
@@ -16,6 +17,7 @@ export const defaultPageState = () => ({
   dir: SORTS[DEFAULT_SORT].dir,
   page: 1,
   pageSize: DEFAULT_PAGE_SIZE,
+  group: DEFAULT_GROUP,
 })
 
 const text = (v) => (typeof v === "string" ? v.slice(0, MAX_TEXT_LENGTH) : "")
@@ -44,6 +46,7 @@ export function parseUrlState(params) {
   state.page = page >= 1 ? page : 1
   const size = /^\d{1,3}$/.test(get("size") ?? "") ? Number(get("size")) : DEFAULT_PAGE_SIZE
   state.pageSize = PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE
+  state.group = oneOf(get("group"), GROUP_OPTIONS.map((o) => o.value), DEFAULT_GROUP)
   return state
 }
 
@@ -66,5 +69,6 @@ export function serializeUrlState(state) {
   if (state.dir !== SORTS[state.sort]?.dir) set("dir", state.dir)
   if (state.page > 1) set("page", state.page)
   if (state.pageSize !== DEFAULT_PAGE_SIZE) set("size", state.pageSize)
+  if (state.group && state.group !== DEFAULT_GROUP) set("group", state.group)
   return p.toString()
 }

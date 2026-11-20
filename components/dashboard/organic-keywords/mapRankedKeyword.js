@@ -110,6 +110,10 @@ export function mapSummary(metrics) {
     total: m && isNum(m.count) ? m.count : null,
     top3: m ? sumKnown([m.pos_1, m.pos_2_3]) : null,
     top10: m ? sumKnown([m.pos_1, m.pos_2_3, m.pos_4_10]) : null,
+    // The key-number boxes' bands (design reference): 4–10, 11–20 ("quick wins") and 21–100.
+    rest4to10: m ? sumKnown([m.pos_4_10]) : null,
+    quickWins: m ? sumKnown([m.pos_11_20]) : null,
+    deeper: m ? sumKnown([m.pos_21_30, m.pos_31_40, m.pos_41_50, m.pos_51_60, m.pos_61_70, m.pos_71_80, m.pos_81_90, m.pos_91_100]) : null,
     traffic: m && isNum(m.etv) ? m.etv : null,
     movement: {
       added: m && isNum(m.is_new) ? m.is_new : null,

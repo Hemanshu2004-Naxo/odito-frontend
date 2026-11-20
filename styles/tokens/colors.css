@@ -80,6 +80,19 @@
    --info-surface: #EFF6FF;
    --info-border: #BFDBFE;
 
+   /* Position bands + movement (All keywords): blue = rest of page 1 / "New", strong borders for chips */
+   --blue: #2563EB;
+   --blue-ink: #1D4ED8;
+   --blue-surface: #DBEAFE;
+   --blue-border: #93C5FD;
+   --good-border-strong: #86EFAC;
+   --fair-border-strong: #FDE047;
+   --poor-border-strong: #FCA5A5;
+   --violet-surface: #F1EBFD;
+   --muted-pill: #9AA0B1;
+   --group-open: #F7F9FF;
+   --segment-track: #E9EBF2;
+
    /* ── Background Layers (Light Mode mapping) ────────────────── */
    --color-bg-base: var(--bg-primary);
    --color-bg-elevated: var(--surface-primary);
@@ -323,4 +336,16 @@
    --poor-border: rgba(239, 68, 68, 0.28);
    --info-surface: rgba(66, 86, 214, 0.12);
    --info-border: rgba(140, 155, 255, 0.28);
+
+   --blue: #60A5FA;
+   --blue-ink: #93C5FD;
+   --blue-surface: rgba(96, 165, 250, 0.14);
+   --blue-border: rgba(96, 165, 250, 0.35);
+   --good-border-strong: rgba(34, 197, 94, 0.4);
+   --fair-border-strong: rgba(234, 179, 8, 0.45);
+   --poor-border-strong: rgba(239, 68, 68, 0.45);
+   --violet-surface: rgba(165, 133, 240, 0.16);
+   --muted-pill: #8A90A3;
+   --group-open: rgba(140, 155, 255, 0.06);
+   --segment-track: rgba(255, 255, 255, 0.08);
 }

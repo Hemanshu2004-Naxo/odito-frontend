@@ -128,6 +128,17 @@
   --color-poor-border: var(--poor-border);
   --color-info-surface: var(--info-surface);
   --color-info-border: var(--info-border);
+  --color-blue: var(--blue);
+  --color-blue-ink: var(--blue-ink);
+  --color-blue-surface: var(--blue-surface);
+  --color-blue-border: var(--blue-border);
+  --color-good-border-strong: var(--good-border-strong);
+  --color-fair-border-strong: var(--fair-border-strong);
+  --color-poor-border-strong: var(--poor-border-strong);
+  --color-violet-surface: var(--violet-surface);
+  --color-muted-pill: var(--muted-pill);
+  --color-group-open: var(--group-open);
+  --color-segment-track: var(--segment-track);
 
   /* Reference radius steps (same values as styles/tokens/radius.css; literal here, not var(), so the
      theme variable never refers to itself) → rounded-chip, rounded-control, rounded-card … */

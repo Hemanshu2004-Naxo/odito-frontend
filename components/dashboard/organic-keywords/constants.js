@@ -63,7 +63,29 @@ export const POSITION_OPTIONS = Object.freeze([
   { value: "11-20", label: "11–20", min: 11, max: 20 },
   { value: "21-50", label: "21–50", min: 21, max: 50 },
   { value: "51-100", label: "51–100", min: 51, max: 100 },
+  // The "Deeper" key-number box (design reference): everything past page 2.
+  { value: "21-100", label: "21–100", min: 21, max: 100 },
 ])
+
+/**
+ * The five key-number boxes at the top (design reference "All keywords"). Each one is a position filter: `position` is the
+ * POSITION_OPTIONS value it applies, `count` the summary figure it shows, `accent` the left bar / pressed border.
+ */
+export const POSITION_BOXES = Object.freeze([
+  { position: "all", label: "Ranking keywords", count: "total", accent: "var(--ink)", testId: "ok-card-total" },
+  { position: "top3", label: "Top 3", count: "top3", sub: "Positions 1–3", accent: "var(--good)", valueClassName: "text-good-ink-strong", testId: "ok-card-top3" },
+  { position: "4-10", label: "Rest of page 1", count: "rest4to10", sub: "Positions 4–10", accent: "var(--blue)", testId: "ok-card-rest" },
+  { position: "11-20", label: "Quick wins", count: "quickWins", sub: "Page 2 · positions 11–20", accent: "var(--fair)", testId: "ok-card-quick" },
+  { position: "21-100", label: "Deeper", count: "deeper", sub: "Positions 21–100", accent: "var(--poor)", testId: "ok-card-deeper" },
+])
+
+/** Group by (design reference): the rows on screen grouped by ranking page, by search intent, or not at all. */
+export const GROUP_OPTIONS = Object.freeze([
+  { value: "page", label: "Page" },
+  { value: "intent", label: "Search intent" },
+  { value: "none", label: "No grouping" },
+])
+export const DEFAULT_GROUP = "page"
 
 export const MOVEMENT_OPTIONS = Object.freeze([
   { value: "all", label: "All", field: null },
@@ -74,10 +96,10 @@ export const MOVEMENT_OPTIONS = Object.freeze([
 
 /** Search intents as the provider names them; `letter` is the badge. */
 export const INTENTS = Object.freeze([
-  { value: "informational", letter: "I", label: "Informational", hint: "Looking for information or an answer" },
-  { value: "navigational", letter: "N", label: "Navigational", hint: "Looking for a specific site or brand" },
-  { value: "commercial", letter: "C", label: "Commercial", hint: "Comparing options before a purchase" },
-  { value: "transactional", letter: "T", label: "Transactional", hint: "Ready to buy or take an action" },
+  { value: "informational", letter: "I", label: "Informational", short: "Learn", groupHint: "Learn: people researching a topic", hint: "Looking for information or an answer" },
+  { value: "navigational", letter: "N", label: "Navigational", short: "Find a place", groupHint: "Find a place: people looking for you or a location", hint: "Looking for a specific site or brand" },
+  { value: "commercial", letter: "C", label: "Commercial", short: "Compare", groupHint: "Compare: people choosing between options", hint: "Comparing options before a purchase" },
+  { value: "transactional", letter: "T", label: "Transactional", short: "Buy / book", groupHint: "Buy / book: ready to act", hint: "Ready to buy or take an action" },
 ])
 
 /**
@@ -85,10 +107,10 @@ export const INTENTS = Object.freeze([
  * (the band name is always also text in the tooltip, so colour is never the only signal).
  */
 export const KD_BANDS = Object.freeze([
-  { key: "easy", label: "Easy", min: 0, dot: "bg-emerald-500" },
-  { key: "moderate", label: "Moderate", min: 30, dot: "bg-yellow-400" },
-  { key: "difficult", label: "Difficult", min: 50, dot: "bg-orange-500" },
-  { key: "hard", label: "Hard", min: 70, dot: "bg-red-500" },
+  { key: "easy", label: "Easy", min: 0, dot: "bg-good", pill: "bg-good-surface-strong text-good-ink-strong" },
+  { key: "moderate", label: "Moderate", min: 30, dot: "bg-fair", pill: "bg-fair-surface text-fair-ink" },
+  { key: "difficult", label: "Difficult", min: 50, dot: "bg-orange-ink", pill: "bg-orange-surface text-orange-ink" },
+  { key: "hard", label: "Hard", min: 70, dot: "bg-poor", pill: "bg-poor-surface text-poor-ink" },
 ])
 
 /** Non-organic result types (rank_changes / serp_item.type) -> a short tag next to the position. "organic" is the norm and shows nothing. */

@@ -15,6 +15,22 @@ vi.mock("@/services/domainOverviewService", () => ({
 // The project's saved brand terms (Anchors -> Anchor settings): the Brand / Non-brand split reads them.
 const brandSvc = vi.hoisted(() => ({ get: vi.fn(), data: { saved: false, brand_terms: [], target_keywords: [] } }))
 vi.mock("@/services/anchorSettingsService", () => ({ default: brandSvc, anchorSettingsService: brandSvc }))
+// Track (+ Track ranking) reads the tracked keywords and adds one through the existing add-keyword call: stubbed here.
+const tracked = vi.hoisted(() => ({ keywords: [], add: vi.fn() }))
+vi.mock("@/hooks/useKeywordQueries", () => ({
+  useKeywords: () => ({ isSuccess: true, data: { data: [{ keywords: tracked.keywords.map((keyword) => ({ keyword })) }] } }),
+  useAddKeyword: () => ({ mutate: (kw, opts) => { tracked.add(kw); opts?.onSuccess?.({}, kw); opts?.onSettled?.() } }),
+}))
+// The "More filters" drawer's content is rendered in place (Radix's Dialog portals and needs pointer events jsdom lacks).
+vi.mock("@/components/ui/sheet", () => ({
+  Sheet: ({ children }) => <>{children}</>,
+  SheetTrigger: ({ children }) => children,
+  SheetContent: ({ children }) => <div role="dialog" aria-label="More filters">{children}</div>,
+  SheetHeader: ({ children }) => <div>{children}</div>,
+  SheetTitle: ({ children }) => <h2>{children}</h2>,
+  SheetDescription: ({ children }) => <p>{children}</p>,
+  SheetFooter: ({ children }) => <div>{children}</div>,
+}))
 vi.mock("@/contexts/ProjectContext", () => ({ useProject: () => ({ activeProject: project.current }) }))
 vi.mock("next/link", () => ({ default: ({ href, children, ...p }) => <a href={href} {...p}>{children}</a> }))
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
@@ -28,6 +44,7 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
 
 import OrganicKeywordsDashboard from "./OrganicKeywordsDashboard"
 import { REAL_METRICS, REAL_ROWS, pageEnvelope } from "./testFixtures"
+import { withPageHeader } from "@/test-utils/pageHeader"
 
 const DEFAULT_ORDER = "ranked_serp_element.serp_item.etv,desc"
 const TOTAL = 137
@@ -50,12 +67,13 @@ const lastPageCall = () => pageCalls().at(-1)
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(createElement(QueryClientProvider, { client }, createElement(OrganicKeywordsDashboard)))
+  return render(createElement(QueryClientProvider, { client }, withPageHeader(createElement(OrganicKeywordsDashboard))))
 }
 
 const rowEls = () => screen.getAllByTestId("ok-row")
-const showing = () => screen.getByTestId("ok-showing").textContent
-const field = (name) => screen.getByRole("textbox", { name })
+// "Showing 1–25 of 137 keywords" (the " in N groups" tail only says how the rows on screen are arranged)
+const showing = () => screen.getByTestId("ok-showing").textContent.replace(/ in \d+ groups?$/, "")
+const field = (name) => screen.queryByRole("searchbox", { name }) ?? screen.getByRole("textbox", { name })
 const chip = (group, name) => within(screen.getByTestId(group)).getByRole("button", { name })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // Details regions only: the results <section> is itself a named landmark region.
@@ -78,6 +96,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/app/organic-keywords")
   window.innerWidth = 1280
   project.current = { _id: "p1", main_url: "https://www.asgeyehospital.com" }
+  tracked.keywords = []
   brandSvc.data = { saved: false, brand_terms: [], target_keywords: [] }
   brandSvc.get.mockImplementation(async () => ({ success: true, data: brandSvc.data }))
   serve()
@@ -94,21 +113,21 @@ describe("Organic Keywords: first load", () => {
     expect(c.find((x) => x.query).query).toEqual({ limit: 25, offset: 0, order_by: DEFAULT_ORDER, filters: [] })
   })
 
-  test("the frame is there at once: title, domain from the project, skeleton rows and card skeletons, no spinner page", () => {
+  test("the frame is there at once: title, skeleton rows and box skeletons, no spinner page", () => {
     svc.getSection.mockImplementation(() => new Promise(() => {}))
     renderPage()
-    expect(screen.getByRole("heading", { name: "Organic Keywords" })).toBeTruthy()
-    expect(screen.getByTestId("ok-domain").textContent).toBe("asgeyehospital.com")
+    expect(screen.getByRole("heading", { name: "All keywords" })).toBeTruthy()
+    expect(screen.getByTestId("page-header-breadcrumb").textContent).toBe("Dashboard / SEO / Rankings & traffic")
     expect(screen.getAllByTestId("ok-skeleton-row").length).toBeGreaterThanOrEqual(5)
     expect(document.querySelectorAll(".skeleton-shimmer").length).toBeGreaterThanOrEqual(10)
     expect(screen.queryByRole("alert")).toBeNull()
   })
 
-  test("header: domain, 'India · English', last updated, Refresh and Export CSV", async () => {
+  test("header: 'Every keyword you rank for in Google India', Updated date, and Export CSV", async () => {
     renderPage()
     await screen.findAllByTestId("ok-row")
-    expect(screen.getByTestId("ok-market").textContent).toBe("India · English")
-    expect(screen.getByTestId("ok-updated").textContent).toMatch(/^Last updated .*2026/)
+    expect(screen.getByTestId("ok-market").textContent).toBe("Every keyword you rank for in Google India")
+    expect(screen.getByTestId("ok-updated").textContent).toMatch(/^Updated .*2026/)
     expect(screen.queryByTestId("ok-refresh")).toBeNull() // data is collected and refreshed automatically: no manual button
     expect(screen.getByTestId("ok-export")).toBeTruthy()
   })
@@ -116,24 +135,40 @@ describe("Organic Keywords: first load", () => {
   test("asks for a project when none is selected, and requests nothing", () => {
     project.current = null
     renderPage()
-    expect(screen.getByText("Select a project to see its organic keywords.")).toBeTruthy()
+    expect(screen.getByText("Select a project to see its keywords.")).toBeTruthy()
     expect(svc.getSection).not.toHaveBeenCalled()
   })
 })
 
 describe("Organic Keywords: summary cards (whole domain, from the unfiltered totals)", () => {
-  test("total, top 3, top 10, est. traffic and movement come from metrics.organic (real asgeyehospital.com figures)", async () => {
+  test("the five key-number boxes (ranking keywords, top 3, rest of page 1, quick wins, deeper) and the movement counts come from the unfiltered totals (real asgeyehospital.com figures)", async () => {
     renderPage()
     await screen.findByTestId("ok-card-total")
     await waitFor(() => expect(screen.getByTestId("ok-card-total").textContent).toContain("4.1K"))
     expect(screen.getByTestId("ok-card-top3").textContent).toContain("473")
-    expect(screen.getByTestId("ok-card-top10").textContent).toContain("1.5K")
+    expect(screen.getByTestId("ok-card-rest").textContent).toContain("1K") // positions 4–10
+    expect(screen.getByTestId("ok-card-quick").textContent).toContain("—") // the provider sent no 11–20 figure: unknown, not 0
+    expect(screen.getByTestId("ok-card-deeper").textContent).toContain("—")
     expect(screen.getByTestId("ok-card-traffic").textContent).toContain("100.4K")
-    expect(screen.getByTestId("ok-move-new").textContent).toBe("+2.8K")
-    expect(screen.getByTestId("ok-move-up").textContent).toBe("▲621")
-    expect(screen.getByTestId("ok-move-down").textContent).toBe("▼572")
-    expect(within(screen.getByTestId("ok-card-traffic")).getByRole("button", { name: "About Est. traffic" })).toBeTruthy()
+    const moves = screen.getByRole("group", { name: "Movement" })
+    expect(within(moves).getByRole("button", { name: "New 2.8K" })).toBeTruthy()
+    expect(within(moves).getByRole("button", { name: "Improved 621" })).toBeTruthy()
+    expect(within(moves).getByRole("button", { name: "Declined 572" })).toBeTruthy()
+    expect(within(moves).queryByRole("button", { name: /Lost/ })).toBeNull() // no lost-keyword data exists
     expect(screen.getByTestId("ok-card-total").querySelector("[title]").getAttribute("title")).toBe("4,139")
+  })
+
+  test("a box is a position filter: clicking it applies the range (and 'Showing'), clicking it again goes back to all", async () => {
+    renderPage()
+    await waitFor(() => expect(screen.getByTestId("ok-card-total").textContent).toContain("4.1K"))
+    const box = () => within(screen.getByTestId("ok-card-rest")).getByRole("button")
+    fireEvent.click(box())
+    await waitFor(() => expect(lastPageCall().query.filters).toEqual([["ranked_serp_element.serp_item.rank_group", ">=", 4], "and", ["ranked_serp_element.serp_item.rank_group", "<=", 10]]))
+    expect(box().getAttribute("aria-pressed")).toBe("true")
+    expect(box().textContent).toContain("Showing")
+    fireEvent.click(box())
+    await waitFor(() => expect(box().getAttribute("aria-pressed")).toBe("false"))
+    expect(window.location.search).toBe("") // the unfiltered view is already loaded, so no new request is needed
   })
 
   test("they do NOT change when a filter is applied, even though the provider's metrics for a filtered request describe only the matching rows", async () => {
@@ -163,7 +198,7 @@ describe("Organic Keywords: summary cards (whole domain, from the unfiltered tot
 })
 
 describe("Organic Keywords: the table", () => {
-  test("a NEW keyword: keyword link to Google (new tab), intent badge, position, NEW, volume, KD dot, CPC, traffic share, URL", async () => {
+  test("a NEW keyword: keyword link to Google (new tab), position chip, NEW, visits, searches, KD pill, intent tag", async () => {
     renderPage()
     const row = (await screen.findAllByTestId("ok-row"))[0]
     const link = within(row).getByTestId("ok-keyword-link")
@@ -171,39 +206,48 @@ describe("Organic Keywords: the table", () => {
     expect(link.getAttribute("href")).toMatch(/^https:\/\/www\.google\.com\/search\?q=asg%20hospital/)
     expect(link.getAttribute("target")).toBe("_blank")
     expect(link.getAttribute("rel")).toContain("noopener")
-    expect(within(row).getByRole("img", { name: "Navigational intent" }).textContent).toBe("N")
-    expect(within(row).getByTestId("ok-position").textContent).toBe("1")
-    expect(within(row).getByTestId("do-badge-new")).toBeTruthy()
+    expect(within(row).getByTestId("ok-intent").textContent).toBe("Find a place")
+    expect(within(row).getByTestId("ok-intent").getAttribute("title")).toMatch(/Navigational/)
+    expect(within(row).getByTestId("ok-position").textContent).toBe("#1")
+    expect(within(row).getByTestId("ok-position").getAttribute("data-band")).toBe("b1")
+    expect(within(row).getByTestId("ok-change-new").textContent).toBe("NEW")
     expect(within(row).getByTestId("ok-volume").textContent).toBe("74K")
-    expect(within(row).getByTestId("ok-kd").textContent).toContain("0")
-    expect(within(row).getByTestId("ok-kd").querySelector("[data-band]").getAttribute("data-band")).toBe("easy")
-    expect(within(row).getByTestId("ok-cpc").textContent).toBe("$0.26")
-    expect(within(row).getByTestId("ok-share").textContent).toMatch(/^\d+\.\d%$|^<0\.1%$/)
-    const url = within(row).getByTestId("ok-url")
+    expect(within(row).getByTestId("ok-kd").textContent).toBe("Easy · 0")
+    expect(within(row).getByTestId("ok-kd").getAttribute("data-band")).toBe("easy")
+    // Grouped by page (the default): the ranking URL is the group's title, so a row shows it only when not grouped by page.
+    const group = screen.getAllByTestId("ok-group")[0]
+    expect(group.textContent).toMatch(/Home page/)
+    expect(within(row).queryByTestId("ok-url")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "No grouping" }))
+    const flat = (await screen.findAllByTestId("ok-row"))[0]
+    const url = within(flat).getByTestId("ok-url")
     expect(url.getAttribute("href")).toBe("https://www.asgeyehospital.com/")
     expect(url.getAttribute("target")).toBe("_blank")
     expect(url.getAttribute("title")).toBe("https://www.asgeyehospital.com/")
   })
 
-  test("movement badges: improved ▲n green, declined ▼n red, unchanged nothing", async () => {
+  test("change: improved ▲n, declined ▼n, unchanged –", async () => {
     renderPage()
     await screen.findAllByTestId("ok-row")
     const byName = (name) => rowEls().find((r) => r.textContent.includes(name))
     const up = REAL_ROWS.find((r) => r.keyword === "right eye blinking for female")
     const down = REAL_ROWS.find((r) => r.keyword === "eye doctor ranchi")
-    expect(within(byName("right eye blinking for female")).getByTestId("do-badge-up").textContent).toBe(`▲${up.previous_position - up.position_absolute}`)
-    expect(within(byName("eye doctor ranchi")).getByTestId("do-badge-down").textContent).toBe(`▼${down.position_absolute - down.previous_position}`)
+    expect(within(byName("right eye blinking for female")).getByTestId("ok-change-up").textContent).toBe(`▲${up.previous_position - up.position_absolute}`)
+    expect(within(byName("eye doctor ranchi")).getByTestId("ok-change-down").textContent).toBe(`▼${down.position_absolute - down.previous_position}`)
     const same = byName("asg eye hospital mysore")
-    expect(within(same).queryByTestId("do-badge-up")).toBeNull()
-    expect(within(same).queryByTestId("do-badge-down")).toBeNull()
-    expect(within(same).queryByTestId("do-badge-new")).toBeNull()
+    expect(within(same).queryByTestId("ok-change-up")).toBeNull()
+    expect(within(same).queryByTestId("ok-change-down")).toBeNull()
+    expect(within(same).queryByTestId("ok-change-new")).toBeNull()
+    expect(within(same).getByTestId("ok-change-none").textContent).toBe("–")
   })
 
-  test("a missing CPC is — and not $0.00", async () => {
+  test("CPC and the share of traffic are in the expanded row; a missing CPC is — and not $0.00", async () => {
     renderPage()
     await screen.findAllByTestId("ok-row")
-    const hajipur = rowEls().find((r) => r.textContent.includes("hajipur"))
-    expect(within(hajipur).getByTestId("ok-cpc").textContent).toBe("—")
+    fireEvent.click(screen.getAllByRole("button", { name: /^Details for .*hajipur/ })[0])
+    const region = (await screen.findAllByRole("region", { name: /^Details for / }))[0]
+    expect(within(region).getByTestId("ok-cpc").textContent).toBe("—")
+    expect(within(region).getByTestId("ok-share").textContent).toMatch(/^\d+\.\d%$|^<0\.1%$|^—$/)
   })
 
   test("a non-organic result gets a tag next to the position", async () => {
@@ -216,28 +260,34 @@ describe("Organic Keywords: the table", () => {
     expect(within(rowEls()[1]).queryByTestId("ok-result-type")).toBeNull()
   })
 
-  test("SERP features: icons (named for screen readers), four at most, then +N", async () => {
+  test("SERP features (in the expanded row): icons (named for screen readers), four at most, then +N", async () => {
     renderPage()
     await screen.findAllByTestId("ok-row")
     const icons = (r) => [...within(r).getByTestId("ok-serp").querySelectorAll("[role=img]")].filter((el) => !el.textContent.startsWith("+"))
-    const many = rowEls().find((r) => r.textContent.includes("asg") && within(r).queryByTestId("ok-serp") && icons(r).length >= 4)
-    const box = within(many).getByTestId("ok-serp")
-    expect(icons(many)).toHaveLength(4)
+    let region = null
+    for (const b of screen.getAllByRole("button", { name: /^Details for / })) {
+      fireEvent.click(b)
+      const open = detailRegions()[0]
+      if (open && within(open).queryByTestId("ok-serp") && icons(open).length >= 4) { region = open; break }
+    }
+    expect(region).not.toBeNull()
+    const box = within(region).getByTestId("ok-serp")
+    expect(icons(region)).toHaveLength(4)
     expect(box.textContent).toMatch(/\+\d+/)
-    expect(icons(many).every((el) => el.getAttribute("aria-label") && el.getAttribute("title"))).toBe(true)
+    expect(icons(region).every((el) => el.getAttribute("aria-label") && el.getAttribute("title"))).toBe(true)
   })
 
-  test("sortable headers: Keyword, Position, Traffic, Volume, KD and CPC; the default sort is shown with aria-sort", async () => {
+  test("sortable headers: Keyword, Position, Visits, Searches and Difficulty; the default sort is shown with aria-sort", async () => {
     renderPage()
     await screen.findAllByTestId("ok-row")
     const headers = screen.getAllByRole("columnheader")
     const sorted = headers.filter((h) => h.getAttribute("aria-sort"))
     expect(sorted).toHaveLength(1)
-    expect(sorted[0].textContent).toContain("Traffic")
+    expect(sorted[0].textContent).toContain("Visits")
     expect(sorted[0].getAttribute("aria-sort")).toBe("descending")
-    for (const name of ["Keyword", "Position", "Traffic", "Volume", "KD", "CPC"]) expect(screen.getByRole("button", { name: new RegExp(`^Sort by ${name}`) })).toBeTruthy()
+    for (const name of ["Page / keyword", "Position", "Visits / mo", "Searches", "Difficulty"]) expect(screen.getByRole("button", { name: new RegExp(`^Sort by ${name}`) })).toBeTruthy()
     expect(headers.some((h) => h.textContent.trim().startsWith("Intent"))).toBe(true)
-    expect(screen.queryByRole("button", { name: /^Sort by (Intent|URL|SERP)/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: /^Sort by (Intent|Change)/ })).toBeNull()
   })
 })
 
@@ -245,15 +295,15 @@ describe("Organic Keywords: sorting (server-side)", () => {
   test("first click on a column sorts in its natural direction, a second click flips it; each sort is a new request from page 1", async () => {
     renderPage()
     await screen.findAllByTestId("ok-row")
-    fireEvent.click(screen.getByRole("button", { name: /^Sort by Volume/ }))
+    fireEvent.click(screen.getByRole("button", { name: /^Sort by Searches/ }))
     await waitFor(() => expect(lastPageCall().query.order_by).toBe("keyword_data.keyword_info.search_volume,desc"))
-    fireEvent.click(screen.getByRole("button", { name: /^Sort by Volume/ }))
+    fireEvent.click(screen.getByRole("button", { name: /^Sort by Searches/ }))
     await waitFor(() => expect(lastPageCall().query.order_by).toBe("keyword_data.keyword_info.search_volume,asc"))
     fireEvent.click(screen.getByRole("button", { name: /^Sort by Position/ }))
     await waitFor(() => expect(lastPageCall().query.order_by).toBe("ranked_serp_element.serp_item.rank_group,asc"))
-    fireEvent.click(screen.getByRole("button", { name: /^Sort by Keyword/ }))
+    fireEvent.click(screen.getByRole("button", { name: /^Sort by Page \/ keyword/ }))
     await waitFor(() => expect(lastPageCall().query.order_by).toBe("keyword_data.keyword,asc"))
-    expect(screen.getAllByRole("columnheader").find((h) => h.getAttribute("aria-sort")).textContent).toContain("Keyword")
+    expect(screen.getAllByRole("columnheader").find((h) => h.getAttribute("aria-sort")).textContent).toContain("keyword")
     expect(lastPageCall().query.offset).toBe(0)
   })
 
@@ -263,7 +313,7 @@ describe("Organic Keywords: sorting (server-side)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next page" }))
     fireEvent.click(await screen.findByRole("button", { name: "Next page" }))
     await waitFor(() => expect(lastPageCall().query.offset).toBe(50))
-    fireEvent.click(screen.getByRole("button", { name: /^Sort by KD/ }))
+    fireEvent.click(screen.getByRole("button", { name: /^Sort by Difficulty/ }))
     await waitFor(() => expect(lastPageCall().query).toMatchObject({ offset: 0, order_by: "keyword_data.keyword_properties.keyword_difficulty,desc" }))
   })
 })
@@ -336,9 +386,9 @@ describe("Organic Keywords: filters", () => {
     fireEvent.click(chip("ok-filter-position", "11–20"))
     await waitFor(() => expect(lastPageCall().query.filters).toEqual([["ranked_serp_element.serp_item.rank_group", ">=", 11], "and", ["ranked_serp_element.serp_item.rank_group", "<=", 20]]))
     fireEvent.click(chip("ok-filter-position", "All"))
-    fireEvent.click(chip("ok-filter-movement", "Improved"))
+    fireEvent.click(chip("ok-filter-movement", /^Improved/))
     await waitFor(() => expect(lastPageCall().query.filters).toEqual(["ranked_serp_element.serp_item.rank_changes.is_up", "=", true]))
-    fireEvent.click(chip("ok-filter-movement", "All"))
+    fireEvent.click(chip("ok-filter-movement", "All changes"))
     fireEvent.click(within(screen.getByTestId("ok-filter-intent")).getByRole("button", { name: /Commercial/ }))
     fireEvent.click(within(screen.getByTestId("ok-filter-intent")).getByRole("button", { name: /Transactional/ }))
     await waitFor(() => expect(lastPageCall().query.filters).toEqual(["keyword_data.search_intent_info.main_intent", "in", ["commercial", "transactional"]]))
@@ -357,7 +407,7 @@ describe("Organic Keywords: filters", () => {
     await screen.findAllByTestId("ok-row")
     expect(screen.queryByTestId("ok-active-filters")).toBeNull()
     fireEvent.click(chip("ok-filter-position", "Top 10"))
-    fireEvent.click(chip("ok-filter-movement", "New"))
+    fireEvent.click(chip("ok-filter-movement", /^New/))
     const chips = await screen.findAllByTestId("ok-chip")
     expect(chips.map((c) => c.textContent)).toEqual(["Position: Top 10", "Movement: New"])
     fireEvent.click(screen.getByRole("button", { name: "Remove filter: Position: Top 10" }))
@@ -369,7 +419,7 @@ describe("Organic Keywords: filters", () => {
     fireEvent.click(screen.getByTestId("ok-clear-all"))
     await waitFor(() => expect(screen.queryByTestId("ok-active-filters")).toBeNull())
     expect(window.location.search).toBe("")
-    expect(chip("ok-filter-movement", "All").getAttribute("aria-pressed")).toBe("true")
+    expect(chip("ok-filter-movement", "All changes").getAttribute("aria-pressed")).toBe("true")
   })
 
   test("clearing the search box (draft follows the state) when Clear all is used", async () => {
@@ -409,18 +459,18 @@ describe("Organic Keywords: the 8-condition limit", () => {
     await screen.findAllByTestId("ok-row")
     await apply()
     await waitFor(() => expect(lastPageCall().query.filters.filter((x) => Array.isArray(x))).toHaveLength(8))
-    expect(screen.queryByTestId("ok-too-many")).toBeNull()
+    expect(screen.queryAllByTestId("ok-too-many")).toHaveLength(0)
     const sent = pageCalls().length
-    fireEvent.click(chip("ok-filter-movement", "New"))
-    const msg = await screen.findByTestId("ok-too-many")
+    fireEvent.click(chip("ok-filter-movement", /^New/))
+    const msg = (await screen.findAllByTestId("ok-too-many"))[0] // the drawer (rendered in place here) repeats it
     expect(msg.textContent).toMatch(/9 conditions/)
     expect(msg.textContent).toMatch(/at most 8/)
     await sleep(300)
     expect(pageCalls()).toHaveLength(sent) // nothing was sent for the 9th
     expect(screen.getAllByTestId("ok-row").length).toBeGreaterThan(0) // the last results are still there
     expect(screen.getByTestId("ok-export").hasAttribute("disabled")).toBe(true)
-    fireEvent.click(chip("ok-filter-movement", "All"))
-    await waitFor(() => expect(screen.queryByTestId("ok-too-many")).toBeNull())
+    fireEvent.click(chip("ok-filter-movement", "All changes"))
+    await waitFor(() => expect(screen.queryAllByTestId("ok-too-many")).toHaveLength(0))
   })
 })
 
@@ -500,7 +550,7 @@ describe("Organic Keywords: the URL keeps the view", () => {
     await screen.findAllByTestId("ok-row")
     expect(window.location.search).toBe("")
     fireEvent.click(chip("ok-filter-position", "Top 10"))
-    fireEvent.click(screen.getByRole("button", { name: /^Sort by Volume/ }))
+    fireEvent.click(screen.getByRole("button", { name: /^Sort by Searches/ }))
     await waitFor(() => expect(lastPageCall().query).toMatchObject({ limit: 25, order_by: "keyword_data.keyword_info.search_volume,desc" }))
     const p = new URLSearchParams(window.location.search)
     expect(Object.fromEntries(p)).toEqual({ pos: "top10", sort: "volume" })
@@ -672,14 +722,16 @@ describe("Organic Keywords: expandable row", () => {
     renderPage()
     await screen.findAllByTestId("ok-row")
     const first = rowEls()[0]
-    fireEvent.click(within(first).getByText("asg hospital").closest("td"))
+    const nameOf = (row) => row.querySelector("button[aria-label^='Details for ']").getAttribute("aria-label").replace("Details for ", "")
+    const secondName = nameOf(rowEls()[1])
+    fireEvent.click(within(first).getByTestId("ok-position").closest("td"))
     await waitFor(() => expect(detailRegions()).toHaveLength(1))
     fireEvent.click(within(first).getByTestId("ok-keyword-link"))
     expect(detailRegions()).toHaveLength(1) // the link did not toggle it
     fireEvent.click(rowEls()[1].querySelector("td:nth-child(2)"))
     await waitFor(() => expect(detailRegions()).toHaveLength(1))
-    expect(detailRegions()[0].getAttribute("aria-label")).toBe(`Details for ${REAL_ROWS[1].keyword}`)
-    fireEvent.click(screen.getByRole("button", { name: `Details for ${REAL_ROWS[1].keyword}` }))
+    expect(detailRegions()[0].getAttribute("aria-label")).toBe(`Details for ${secondName}`)
+    fireEvent.click(screen.getByRole("button", { name: `Details for ${secondName}` }))
     expect(detailRegions()).toHaveLength(0)
   })
 
@@ -734,7 +786,7 @@ describe("Organic Keywords: CSV export", () => {
     renderPage()
     await screen.findAllByTestId("ok-row")
     fireEvent.click(chip("ok-filter-position", "Top 10"))
-    fireEvent.click(screen.getByRole("button", { name: /^Sort by Volume/ }))
+    fireEvent.click(screen.getByRole("button", { name: /^Sort by Searches/ }))
     await waitFor(() => expect(lastPageCall().query.order_by).toBe("keyword_data.keyword_info.search_volume,desc"))
     await screen.findAllByTestId("ok-row")
     // from page 2: the export still starts at the first row, not at the page on screen
@@ -792,33 +844,90 @@ describe("Organic Keywords: CSV export", () => {
   })
 })
 
-describe("Organic Keywords: compact screens", () => {
-  test("below 1024px the filters live in a 'Filters' drawer (with a count of what is applied); inline fields are not rendered", async () => {
-    window.innerWidth = 600
+describe("Organic Keywords: toolbar and the 'More filters' drawer", () => {
+  test("search, movement and group by are in the toolbar; every other filter lives in 'More filters' (with a count of what is applied there)", async () => {
     renderPage()
     await screen.findAllByTestId("ok-row")
-    expect(screen.queryByRole("textbox", { name: "Search keywords" })).toBeNull()
     const btn = await screen.findByTestId("ok-filters-button")
-    expect(btn.textContent).toContain("Filters")
-    fireEvent.click(btn)
-    const dialog = await screen.findByRole("dialog")
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Search keywords" }), { target: { value: "eye" } })
-    fireEvent.keyDown(within(dialog).getByRole("textbox", { name: "Search keywords" }), { key: "Enter" })
-    await waitFor(() => expect(lastPageCall().query.filters).toEqual(["keyword_data.keyword", "like", "%eye%"]))
+    expect(btn.textContent).toContain("More filters")
+    expect(btn.textContent).not.toMatch(/\d/)
+    const dialog = screen.getByRole("dialog", { name: "More filters" })
+    expect(within(dialog).queryByRole("textbox", { name: "Search keywords" })).toBeNull() // the search is in the toolbar
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Exclude keywords containing" }), { target: { value: "cost" } })
+    fireEvent.keyDown(within(dialog).getByRole("textbox", { name: "Exclude keywords containing" }), { key: "Enter" })
+    await waitFor(() => expect(lastPageCall().query.filters).toEqual(["keyword_data.keyword", "not_like", "%cost%"]))
     expect(within(dialog).getByRole("button", { name: "Clear all" })).toBeTruthy()
-    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(screen.getByTestId("ok-filters-button").textContent).toContain("1")
     expect(screen.getAllByTestId("ok-chip")).toHaveLength(1)
+    // a search typed in the toolbar is not counted in the drawer's badge
+    fireEvent.change(field("Search keywords"), { target: { value: "eye" } })
+    await waitFor(() => expect(screen.getAllByTestId("ok-chip")).toHaveLength(2))
+    expect(screen.getByTestId("ok-filters-button").textContent).toContain("1")
   })
 
-  test("Keyword, Position and Traffic are the first columns, and the table scrolls sideways for the rest", async () => {
+  test("Group by: Page (default), Search intent, No grouping; it rearranges the rows on screen and makes no request", async () => {
+    renderPage()
+    await screen.findAllByTestId("ok-row")
+    const before = pageCalls().length
+    const by = screen.getByRole("group", { name: "Group by" })
+    expect(within(by).getByRole("button", { name: "Page" }).getAttribute("aria-pressed")).toBe("true")
+    expect(screen.getAllByTestId("ok-group").length).toBeGreaterThan(0)
+    expect(screen.getByTestId("ok-showing").textContent).toMatch(/in \d+ groups?$/)
+    fireEvent.click(within(by).getByRole("button", { name: "Search intent" }))
+    const groups = screen.getAllByTestId("ok-group")
+    expect(groups.some((g) => /Find a place|Learn|Compare|Buy \/ book/.test(g.textContent))).toBe(true)
+    expect(window.location.search).toBe("?group=intent")
+    fireEvent.click(within(by).getByRole("button", { name: "No grouping" }))
+    expect(screen.queryAllByTestId("ok-group")).toHaveLength(0)
+    expect(screen.getByTestId("ok-showing").textContent).not.toMatch(/groups?$/)
+    expect(pageCalls()).toHaveLength(before)
+  })
+
+  test("a group row collapses and expands its keywords", async () => {
+    renderPage()
+    await screen.findAllByTestId("ok-row")
+    const all = rowEls().length
+    const group = screen.getAllByTestId("ok-group")[0]
+    fireEvent.click(within(group).getAllByRole("button")[0])
+    expect(rowEls().length).toBeLessThan(all)
+    fireEvent.click(within(screen.getAllByTestId("ok-group")[0]).getAllByRole("button")[0])
+    expect(rowEls()).toHaveLength(all)
+  })
+
+  test("the table keeps the reference's 940px minimum and scrolls sideways under it", async () => {
     window.innerWidth = 600
     renderPage()
     await screen.findAllByTestId("ok-row")
-    const heads = screen.getAllByRole("columnheader").map((h) => h.textContent)
-    expect(heads.slice(0, 3).map((h, i) => h.startsWith(["Keyword", "Position", "Traffic"][i]))).toEqual([true, true, true])
+    expect(screen.getByTestId("ok-table").className).toMatch(/min-w-\[940px\]/)
     expect(screen.getByTestId("ok-table").closest("[data-slot=table-container]").className).toMatch(/overflow-x-auto/)
+  })
+})
+
+describe("Organic Keywords: Track ranking", () => {
+  test("'+ Track ranking' adds the keyword with the existing add-keyword call; a keyword already tracked says '✓ Tracked'", async () => {
+    tracked.keywords = ["asg hospital"]
+    renderPage()
+    await screen.findAllByTestId("ok-row")
+    const byName = (name) => rowEls().find((r) => r.textContent.includes(name))
+    expect(within(byName("asg hospital")).getByTestId("ok-tracked").textContent).toContain("Tracked")
+    const other = byName("eye doctor ranchi")
+    fireEvent.click(within(other).getByRole("button", { name: "Track ranking for eye doctor ranchi" }))
+    expect(tracked.add).toHaveBeenCalledWith("eye doctor ranchi")
+    expect(await screen.findByText(/added to Keyword ranking/)).toBeTruthy()
+  })
+})
+
+describe("Organic Keywords: quick wins", () => {
+  test("the yellow note shows the page-2 count and 'Show quick wins' applies positions 11–20", async () => {
+    serve(async (_p, _s, opts) => (opts?.query
+      ? ok(pageEnvelope(REAL_ROWS.slice(0, 5), { total: 5 }))
+      : ok(pageEnvelope([REAL_ROWS[0]], { total: 4139, metrics: { ...REAL_METRICS, pos_11_20: 16 } }))))
+    renderPage()
+    const note = await screen.findByTestId("ok-quick-wins")
+    expect(note.textContent).toContain("16 quick wins on page 2.")
+    fireEvent.click(within(note).getByRole("button", { name: "Show quick wins" }))
+    await waitFor(() => expect(lastPageCall().query.filters).toEqual([["ranked_serp_element.serp_item.rank_group", ">=", 11], "and", ["ranked_serp_element.serp_item.rank_group", "<=", 20]]))
+    await waitFor(() => expect(screen.queryByTestId("ok-quick-wins")).toBeNull())
   })
 })
 
@@ -830,7 +939,7 @@ describe("Organic Keywords: switching project", () => {
     expect(detailRegions()).toHaveLength(1)
     project.current = { _id: "p2", main_url: "https://example.org" }
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    rerender(createElement(QueryClientProvider, { client }, createElement(OrganicKeywordsDashboard)))
+    rerender(createElement(QueryClientProvider, { client }, withPageHeader(createElement(OrganicKeywordsDashboard))))
     await waitFor(() => expect(calls().some((c) => c.pid === "p2")).toBe(true))
     expect(detailRegions()).toHaveLength(0)
   })
@@ -845,6 +954,7 @@ describe("Organic Keywords: every position range of the Domain Overview bars has
     ["11–20", "11-20", [[POS, ">=", 11], [POS, "<=", 20]]],
     ["21–50", "21-50", [[POS, ">=", 21], [POS, "<=", 50]]],
     ["51–100", "51-100", [[POS, ">=", 51], [POS, "<=", 100]]],
+    ["21–100", "21-100", [[POS, ">=", 21], [POS, "<=", 100]]],
   ])("%s -> ?pos=%s", async (label, value, conds) => {
     window.history.replaceState(null, "", `/app/organic-keywords?pos=${value}`)
     renderPage()
@@ -900,7 +1010,7 @@ describe("Organic Keywords: Brand / Non-brand (the project's saved brand terms)"
     brandSvc.data = { saved: true, brand_terms: ["a1", "b2", "c3", "d4", "e5", "f6", "g7", "h8"], target_keywords: [] }
     window.history.replaceState(null, "", "/app/organic-keywords?brand=non&pos=11-20&vmin=1&vmax=9")
     renderPage()
-    await screen.findByTestId("ok-too-many")
+    await screen.findAllByTestId("ok-too-many")
     expect(pageCalls().length).toBe(0)
   })
 })

@@ -87,10 +87,10 @@ describe("helpers", () => {
     expect([0, 29, 30, 49, 50, 69, 70, 100].map((n) => kdBand(n).key)).toEqual(["easy", "easy", "moderate", "moderate", "difficult", "difficult", "hard", "hard"])
     expect(kdBand(null)).toBeNull()
     expect(kdBand(undefined)).toBeNull()
-    expect(kdBand(0).dot).toMatch(/emerald/)
-    expect(kdBand(35).dot).toMatch(/yellow/)
+    expect(kdBand(0).dot).toMatch(/bg-good/)
+    expect(kdBand(35).dot).toMatch(/bg-fair/)
     expect(kdBand(55).dot).toMatch(/orange/)
-    expect(kdBand(80).dot).toMatch(/red/)
+    expect(kdBand(80).dot).toMatch(/bg-poor/)
   })
 
   test("non-organic result types get a tag; organic and missing do not; an unknown type is made readable", () => {
@@ -121,11 +121,15 @@ describe("helpers", () => {
 
 describe("mapSummary: the five cards from UNFILTERED totals (real asgeyehospital.com)", () => {
   test("total, top 3 (#1 + #2–3), top 10 (+ #4–10), traffic and movement", () => {
-    expect(mapSummary(REAL_METRICS)).toEqual({ total: 4139, top3: 165 + 308, top10: 165 + 308 + 1037, traffic: REAL_METRICS.etv, movement: { added: 2788, up: 621, down: 572 } })
+    // The fixture has no pos_11_20 / pos_21+ figures, so quick wins and deeper are unknown (null), never 0.
+    expect(mapSummary(REAL_METRICS)).toEqual({
+      total: 4139, top3: 165 + 308, top10: 165 + 308 + 1037, rest4to10: 1037, quickWins: null, deeper: null, traffic: REAL_METRICS.etv, movement: { added: 2788, up: 621, down: 572 },
+    })
+    expect(mapSummary({ ...REAL_METRICS, pos_11_20: 16, pos_21_30: 40, pos_91_100: 8 })).toMatchObject({ quickWins: 16, deeper: 48 })
   })
 
   test("no metrics: every figure is null (shown as —), not 0", () => {
-    expect(mapSummary(null)).toEqual({ total: null, top3: null, top10: null, traffic: null, movement: { added: null, up: null, down: null } })
+    expect(mapSummary(null)).toEqual({ total: null, top3: null, top10: null, rest4to10: null, quickWins: null, deeper: null, traffic: null, movement: { added: null, up: null, down: null } })
     expect(mapSummary(undefined).total).toBeNull()
   })
 })
