@@ -109,8 +109,9 @@ function AccessibilityContent() {
           summary={summary}
           projectId={activeProject?._id}
           autoFixIds={NO_AUTO_FIX}
-          title="Accessibility issues"
-          crumb="Accessibility"
+          title="Accessibility"
+          crumb="Site audit"
+          crumbHref="/app/onpage"
           emptyMessage="No accessibility issues found. Your site looks great!"
           onOpenIssue={(code, url) =>
             router.push(`/app/accessibility?issue=${encodeURIComponent(code)}${url ? `&url=${encodeURIComponent(url)}` : ""}`)

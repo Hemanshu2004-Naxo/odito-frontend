@@ -48,6 +48,12 @@ describe('OnPageIssuesView', () => {
     expect(screen.getByText('Audit #3 · Oct 21, 2026 · 5 pages scanned')).toBeInTheDocument()
   })
 
+  it('Accessibility: a linked parent crumb ("Site audit") and the title "Accessibility"', () => {
+    setup({ title: 'Accessibility', crumb: 'Site audit', crumbHref: '/app/onpage' })
+    expect(screen.getByRole('heading', { name: 'Accessibility' })).toBeInTheDocument()
+    expect(screen.getByText('Dashboard / SEO / Site audit')).toBeInTheDocument()
+  })
+
   it('shows the cards, quick win and the issue list', () => {
     setup()
     expect(screen.getByText('High priority')).toBeInTheDocument()

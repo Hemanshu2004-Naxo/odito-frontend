@@ -173,9 +173,10 @@ const TABS = [["issue", "By issue"], ["page", "By page"]]
  * Opening a fix is delegated (`onOpenIssue(code, url?)`) to the existing issue workspace; nothing about fixing lives here.
  *
  * @param {{ issues: any[], summary: any, projectId: string, autoFixIds: Set<string>, onOpenIssue: (code: string, url?: string) => void,
- *   error?: any, title?: string, crumb?: string, emptyMessage?: string, auditLabel?: string|null, headerActions?: React.ReactNode }} props
+ *   error?: any, title?: string, crumb?: string, crumbHref?: string, emptyMessage?: string, auditLabel?: string|null, headerActions?: React.ReactNode }} props
+ * `crumbHref`: the last breadcrumb is a link to a parent (Accessibility: "Site audit") instead of the bold current page.
  */
-export default function OnPageIssuesView({ issues, summary, projectId, autoFixIds, onOpenIssue, error, title = "On-Page issues", crumb = "On-Page", emptyMessage = "No on-page issues found. Your site looks great!", auditLabel = null, headerActions = null }) {
+export default function OnPageIssuesView({ issues, summary, projectId, autoFixIds, onOpenIssue, error, title = "On-Page issues", crumb = "On-Page", crumbHref = null, emptyMessage = "No on-page issues found. Your site looks great!", auditLabel = null, headerActions = null }) {
   const [view, setView] = useState("issue")
   const [severity, setSeverity] = useState("all")
   const [category, setCategory] = useState("all")
@@ -202,10 +203,10 @@ export default function OnPageIssuesView({ issues, summary, projectId, autoFixId
   const meta = [auditLabel, `${totalPages.toLocaleString("en-US")} pages scanned`].filter(Boolean).join(" · ")
   const header = useMemo(() => ({
     title,
-    breadcrumb: [{ label: "Dashboard", href: "/app/dashboard" }, { label: "SEO" }, { label: crumb, current: true }],
+    breadcrumb: [{ label: "Dashboard", href: "/app/dashboard" }, { label: "SEO" }, crumbHref ? { label: crumb, href: crumbHref } : { label: crumb, current: true }],
     meta: <span className="text-[13px]">{meta}</span>,
     actions: headerActions,
-  }), [title, crumb, meta, headerActions])
+  }), [title, crumb, crumbHref, meta, headerActions])
   usePageHeader(header)
 
   if (error) return <div role="alert" className="py-12 text-center text-poor-ink">Failed to load issues: {String(error)}</div>
