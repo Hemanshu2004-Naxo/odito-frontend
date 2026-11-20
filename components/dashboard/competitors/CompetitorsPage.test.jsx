@@ -22,6 +22,7 @@ vi.mock("./CompetitorsDashboard", () => ({ default: () => <div data-testid="disc
 vi.mock("./LocalCompetitorsTab", () => ({ default: () => <div data-testid="local-tab" /> }))
 
 import CompetitorsTabs from "./CompetitorsTabs"
+import { withPageHeader } from "@/test-utils/pageHeader"
 
 const ok = (data) => ({ success: true, data })
 const NOW = () => new Date("2026-10-20T10:00:00Z").toISOString()
@@ -62,7 +63,7 @@ function answer({ competitors = COMPS } = {}) {
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={client}><CompetitorsTabs /></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}>{withPageHeader(<CompetitorsTabs />)}</QueryClientProvider>)
 }
 const row = (metric) => screen.getAllByTestId("sb-row").find((r) => r.dataset.metric === metric)
 const cellsOf = (metric) => within(row(metric)).getAllByTestId("sb-cell")

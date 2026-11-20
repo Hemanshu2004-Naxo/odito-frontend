@@ -1,9 +1,10 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import Link from "next/link"
 import { Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { usePageHeader } from "@/components/layout/page-header-context"
+import { StatBox, StatGrid } from "@/components/ui/stat-box"
 import { useProject } from "@/contexts/ProjectContext"
 import { useMyCompetitors } from "@/hooks/useMyCompetitors"
 import { useOwnSeoMetrics } from "@/hooks/useOwnSeoMetrics"
@@ -37,7 +38,7 @@ export default function CompetitorsTabs() {
   const { activeProject } = useProject()
   const projectId = activeProject?._id
   if (!projectId) {
-    return <div className="rounded-xl border border-dashed border-border bg-card/50 p-8 text-sm text-muted-foreground">Select a project to see its competitors.</div>
+    return <div className="rounded-section border border-dashed border-line bg-card p-8 text-[14px] text-text-soft">Select a project to see its competitors.</div>
   }
   return <ProjectCompetitors key={projectId} projectId={projectId} project={activeProject} />
 }
@@ -66,6 +67,18 @@ function ProjectCompetitors({ projectId, project }) {
   const noSite = (mc.competitors ?? []).filter((c) => !c.domain)
 
   const openAdd = () => setForm({ id: null, values: EMPTY })
+  // The title, breadcrumb and the mint "+ Add competitor" button live in the shell header (design reference).
+  const addDisabled = mc.status !== "success" || count >= limit
+  const header = useMemo(() => ({
+    title: "Competitors",
+    breadcrumb: [{ label: "Dashboard", href: "/app/dashboard" }, { label: "SEO" }, { label: "Rankings & traffic", href: "/app/domain-overview" }],
+    actions: (
+      <Button type="button" variant="accent" onClick={openAdd} disabled={addDisabled} data-testid="cp-add">
+        <Plus className="size-4" aria-hidden />Add competitor
+      </Button>
+    ),
+  }), [addDisabled])
+  usePageHeader(header)
   const addSuggested = async (row) => {
     setAdding((s) => new Set(s).add(row.domain))
     const res = await mc.addDiscovered({ source: "seo", domain: row.domain, name: row.domain })
@@ -74,26 +87,11 @@ function ProjectCompetitors({ projectId, project }) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 @min-[700px]/main:flex-row @min-[700px]/main:items-end @min-[700px]/main:justify-between">
-        <div>
-          <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground">
-            <ol className="flex flex-wrap items-center gap-1.5">
-              <li><Link href="/app/dashboard" className="hover:text-foreground hover:underline underline-offset-2">Dashboard</Link></li>
-              <li aria-hidden>/</li><li>SEO</li><li aria-hidden>/</li><li aria-current="page">Rankings &amp; traffic</li>
-            </ol>
-          </nav>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Competitors</h1>
-        </div>
-        <Button type="button" onClick={openAdd} disabled={mc.status !== "success" || count >= limit} className="bg-emerald-400 font-semibold text-[#0d1a3a] hover:bg-emerald-300" data-testid="cp-add">
-          <Plus className="size-4" aria-hidden />Add competitor
-        </Button>
-      </div>
-
+    <div className="flex flex-col gap-[18px]">
       <StatCards status={mc.status} stats={stats} limit={limit} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Competitor views">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Competitor views">
           {TABS.map((t) => (
             <button
               key={t.value}
@@ -101,7 +99,7 @@ function ProjectCompetitors({ projectId, project }) {
               role="tab"
               aria-selected={tab === t.value}
               onClick={() => setTab(t.value)}
-              className={cn("rounded-xl border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", tab === t.value ? "border-[#0d1a3a] bg-[#0d1a3a] text-white dark:border-indigo-500 dark:bg-indigo-500" : "border-border/70 bg-card hover:bg-muted")}
+              className={cn("h-10 rounded-[12px] border px-4 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40", tab === t.value ? "border-ink bg-ink text-white" : "border-line bg-card text-ink hover:border-line-hover")}
               data-testid={`cp-tab-${t.value}`}
             >
               {t.label}
@@ -109,10 +107,10 @@ function ProjectCompetitors({ projectId, project }) {
           ))}
         </div>
         {tab === "seo" && seoView === "yours" ? (
-          <ul className="flex items-center gap-4 text-xs text-muted-foreground" aria-label="Colour key">
-            <li className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-emerald-600" aria-hidden />Best in row</li>
-            <li className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-[#0d1a3a] dark:bg-indigo-400" aria-hidden />You</li>
-            <li className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-slate-300 dark:bg-slate-600" aria-hidden />Others</li>
+          <ul className="ml-auto flex flex-wrap items-center gap-3 text-[12px] text-text-soft" aria-label="Colour key">
+            <li className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] bg-good" aria-hidden />Best in row</li>
+            <li className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] bg-ink" aria-hidden />You</li>
+            <li className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] bg-line-strong" aria-hidden />Others</li>
           </ul>
         ) : null}
       </div>
@@ -125,14 +123,14 @@ function ProjectCompetitors({ projectId, project }) {
               <CompetitorsDashboard />
             </div>
           ) : mc.status === "loading" ? (
-            <div className="space-y-3" aria-busy data-testid="yc-loading">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full rounded-xl" />)}</div>
+            <div className="space-y-3" aria-busy data-testid="yc-loading">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full rounded-section" />)}</div>
           ) : mc.status === "error" ? (
-            <div role="alert" className="space-y-2 rounded-xl border p-5" data-testid="yc-error">
+            <div role="alert" className="space-y-2 rounded-section border border-line bg-card p-5" data-testid="yc-error">
               <p className="font-medium">Your competitors could not be loaded.</p>
               <Button type="button" size="sm" variant="outline" onClick={() => mc.refetch?.()}>Try again</Button>
             </div>
           ) : (
-            <div className="space-y-5" data-testid="yc-root">
+            <div className="flex flex-col gap-[18px]" data-testid="yc-root">
               {grid.sites.length > 1 ? (
                 <>
                   <SideBySide
@@ -146,14 +144,14 @@ function ProjectCompetitors({ projectId, project }) {
                   <HeadToHead projectId={projectId} sites={grid.sites} marketLabel={own.market?.location ?? null} />
                 </>
               ) : (
-                <div className="rounded-2xl border border-dashed border-border bg-card/50 p-8 text-center" data-testid="yc-empty">
-                  <p className="font-medium">You have not added any competitors {count ? "with a website " : ""}yet</p>
-                  <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">Add the businesses you compete with and this page will show who is ahead of you and who is behind, on traffic, keywords and links.</p>
+                <div className="rounded-section border-[1.5px] border-dashed border-line-hover bg-card p-10 text-center" data-testid="yc-empty">
+                  <p className="text-[16px] font-extrabold">You have not added any competitors {count ? "with a website " : ""}yet</p>
+                  <p className="mx-auto mt-1 max-w-md text-[14px] text-text-soft">Add the businesses you compete with and this page will show who is ahead of you and who is behind, on traffic, keywords and links.</p>
                   <Button type="button" className="mt-4" onClick={openAdd}><Plus className="size-4" aria-hidden />Add competitor</Button>
                 </div>
               )}
               {noSite.length ? (
-                <p className="text-xs text-muted-foreground" data-testid="yc-nosite">
+                <p className="text-[12px] text-text-faint" data-testid="yc-nosite">
                   {noSite.length} competitor{noSite.length === 1 ? " has" : "s have"} no website saved, so {noSite.length === 1 ? "it cannot" : "they cannot"} be compared ({noSite.map((c) => c.name).join(", ")}). Add a website in{" "}
                   <button type="button" onClick={() => setTab("mine")} className="underline underline-offset-2">Manage list</button>.
                 </p>
@@ -197,22 +195,20 @@ function latestMonth(competitors) {
 }
 
 function StatCards({ status, stats, limit }) {
+  const loading = status === "loading"
   const cards = [
-    { key: "tracked", label: "Competitors tracked", value: formatExact(stats.tracked), note: `You can track up to ${formatExact(limit)}`, edge: "bg-[#0d1a3a] dark:bg-indigo-400" },
-    { key: "ahead", label: "Ahead of you", value: formatExact(stats.ahead.count), note: stats.ahead.names.join(", ") || "Nobody is ahead of you", edge: "bg-red-500" },
-    { key: "behind", label: "Behind you", value: formatExact(stats.behind.count), note: stats.behind.names.join(", ") || "Nobody is behind you yet", edge: "bg-emerald-600" },
-    { key: "closest", label: "Closest to beat", value: stats.closest ? formatGap(stats.closest.gap) : "—", note: stats.closest ? `More visits a month to pass ${stats.closest.name}` : "No competitor is ahead of you on traffic", edge: "bg-indigo-500" },
+    { key: "tracked", label: "Competitors tracked", value: formatExact(stats.tracked), note: `You can track up to ${formatExact(limit)}`, accent: "var(--ink)" },
+    { key: "ahead", label: "Ahead of you", value: formatExact(stats.ahead.count), note: stats.ahead.names.join(", ") || "Nobody is ahead of you", accent: "var(--poor)", valueClassName: "text-poor-ink" },
+    { key: "behind", label: "Behind you", value: formatExact(stats.behind.count), note: stats.behind.names.join(", ") || "Nobody is behind you yet", accent: "var(--good)" },
+    { key: "closest", label: "Closest to beat", value: stats.closest ? formatGap(stats.closest.gap) : "—", note: stats.closest ? `More visits a month to pass ${stats.closest.name}` : "No competitor is ahead of you on traffic", accent: "var(--indigo)" },
   ]
   return (
-    <div className="grid grid-cols-1 gap-3 @min-[560px]/main:grid-cols-2 @min-[1100px]/main:grid-cols-4" data-testid="cp-stats">
+    <StatGrid label="Competitor key numbers" min={150} className="[&>*]:min-w-0">
       {cards.map((c) => (
-        <div key={c.key} className="relative min-w-0 overflow-hidden rounded-2xl border border-border/60 bg-card py-4 pl-5 pr-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]" data-testid={`cp-stat-${c.key}`}>
-          <span className={cn("absolute inset-y-0 left-0 w-1", c.edge)} aria-hidden />
-          <div className="text-[13px] font-medium text-foreground/80">{c.label}</div>
-          {status === "loading" ? <Skeleton className="mt-2 h-8 w-16" /> : <div className="mt-1.5 text-[30px] font-semibold leading-none tracking-tight tabular-nums">{c.value}</div>}
-          <div className="mt-2 truncate text-xs text-muted-foreground" title={c.note}>{status === "loading" ? "" : c.note}</div>
+        <div key={c.key} data-testid={`cp-stat-${c.key}`} className="grid min-w-0">
+          <StatBox label={c.label} value={loading ? <Skeleton className="h-8 w-16" /> : c.value} sub={loading ? "" : <span className="block truncate" title={c.note}>{c.note}</span>} accent={c.accent} valueClassName={c.valueClassName} />
         </div>
       ))}
-    </div>
+    </StatGrid>
   )
 }
