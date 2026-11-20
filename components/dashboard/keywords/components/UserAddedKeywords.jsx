@@ -1,6 +1,8 @@
-import React, { useState, memo, useCallback, useId } from 'react';
-import { ChevronRight } from 'lucide-react';
+import React, { useState, memo, useCallback, useId, useMemo } from 'react';
+import { ChevronRight, Search, RefreshCw, X, MapPin } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import TrackedKeywordDetails from './TrackedKeywordDetails';
+import { bandOf, chipBand, deviceRanks, linePoints } from './rankingSummary';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -21,30 +23,26 @@ function formatDate(dateString) {
   });
 }
 
-function getRankBadgeStyle(rank) {
-  if (rank >= 1 && rank <= 10)  return { background: 'var(--color-status-success-surface)', color: 'var(--gr)', border: '1px solid var(--color-status-success-border)' };
-  if (rank >= 11 && rank <= 20) return { background: 'var(--color-status-warning-surface)', color: 'var(--am)', border: '1px solid var(--color-status-warning-border)' };
-  return { background: 'var(--color-status-error-surface)', color: 'var(--re)', border: '1px solid var(--color-status-error-border)' };
-}
+const CHIP = {
+  good: 'border-good-border-strong bg-good-surface-strong text-good-ink-strong',
+  blue: 'border-blue-border bg-blue-surface text-blue-ink',
+  fair: 'border-fair-border-strong bg-fair-surface text-fair-ink',
+  poor: 'border-poor-border-strong bg-poor-surface text-poor-ink',
+};
 
 function getStatusFromRank(rank) {
-  if (rank >= 1 && rank <= 10)  return { text: 'Page 1',  style: { background: 'var(--color-status-success-surface)', color: 'var(--gr)', border: '1px solid var(--color-status-success-border)' } };
-  if (rank >= 11 && rank <= 20) return { text: 'Page 2',  style: { background: 'var(--color-status-warning-surface)', color: 'var(--am)', border: '1px solid var(--color-status-warning-border)' } };
-  return { text: 'Page 3+', style: { background: 'var(--color-status-error-surface)', color: 'var(--re)', border: '1px solid var(--color-status-error-border)' } };
+  if (rank >= 1 && rank <= 10)  return { text: 'Page 1',  cls: 'bg-good-surface-strong text-good-ink-strong' };
+  if (rank >= 11 && rank <= 20) return { text: 'Page 2',  cls: 'bg-fair-surface text-fair-ink' };
+  return { text: 'Page 3+', cls: 'bg-poor-surface text-poor-ink' };
 }
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-/** Rank badge: #N coloured by position range, or — for null */
-function RankBadge({ rank, style: extraStyle = {}, nullTitle }) {
-  if (rank == null) return <span title={nullTitle} style={{ fontSize: '12px', color: 'var(--text3)' }}>—</span>;
+/** Rank badge: #N coloured by position range (reference: 42px min, 30px high, 8px radius, 15px / 800), or — for null */
+function RankBadge({ rank, className, nullTitle }) {
+  if (rank == null) return <span title={nullTitle} className="text-[12px] text-text-faint">—</span>;
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      minWidth: '36px', height: '24px', borderRadius: '6px',
-      fontSize: '12px', fontWeight: 600, padding: '0 8px',
-      ...getRankBadgeStyle(rank), ...extraStyle
-    }}>
+    <span className={cn('inline-flex h-[30px] min-w-[42px] items-center justify-center rounded-lg border px-2 text-[15px] font-extrabold tabular-nums', CHIP[chipBand(rank)], className)}>
       #{rank}
     </span>
   );
@@ -56,25 +54,20 @@ function RankBadge({ rank, style: extraStyle = {}, nullTitle }) {
  * Lower rank number = better position, so compareRank > currentRank = improvement.
  */
 function DeltaBadge({ currentRank, compareRank }) {
-  if (compareRank == null) return <span style={{ fontSize: '11px', color: 'var(--text3)' }}>—</span>;
-  if (currentRank == null) return <span style={{ fontSize: '11px', color: 'var(--text3)' }}>—</span>;
+  if (compareRank == null) return <span className="text-[12px] text-text-faint">—</span>;
+  if (currentRank == null) return <span className="text-[12px] text-text-faint">—</span>;
 
   const delta    = compareRank - currentRank;   // positive = improved
   const improved = delta > 0;
   const neutral  = delta === 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '6px' }}>
-      <RankBadge rank={compareRank} />
+    <div className="flex flex-row items-center gap-1.5">
+      <RankBadge rank={compareRank} className="h-[26px] min-w-9 text-[12px]" />
       {neutral ? (
-        <span style={{ fontSize: '10px', color: 'var(--text3)', fontWeight: 600 }}>→</span>
+        <span className="text-[11px] font-bold text-text-faint">→</span>
       ) : (
-        <span style={{
-          fontSize: '10px',
-          fontWeight: 700,
-          color: improved ? 'var(--gr)' : 'var(--re)',
-          whiteSpace: 'nowrap'
-        }}>
+        <span className={cn('whitespace-nowrap text-[12px] font-extrabold', improved ? 'text-good-ink-strong' : 'text-poor-ink')}>
           {improved ? '▲' : '▼'}{Math.abs(delta)}
         </span>
       )}
@@ -95,14 +88,14 @@ export function getRankChange(currentRank, previousRank) {
 /** Green ▲N / red ▼N / neutral dash. `change === null` (no history) is a dash too. */
 function ChangeIndicator({ change }) {
   if (change == null || change === 0) {
-    return <span data-testid="rank-change-neutral" aria-label="No position change" style={{ fontSize: '11px', color: 'var(--text3)', fontWeight: 600 }}>–</span>;
+    return <span data-testid="rank-change-neutral" aria-label="No position change" className="text-[12px] font-extrabold text-text-faint">–</span>;
   }
   const improved = change > 0;
   return (
     <span
       data-testid={improved ? 'rank-change-up' : 'rank-change-down'}
       aria-label={`${improved ? 'Improved' : 'Declined'} by ${Math.abs(change)} position${Math.abs(change) === 1 ? '' : 's'}`}
-      style={{ fontSize: '10px', fontWeight: 700, color: improved ? 'var(--gr)' : 'var(--re)', whiteSpace: 'nowrap' }}
+      className={cn('whitespace-nowrap text-[12px] font-extrabold', improved ? 'text-good-ink-strong' : 'text-poor-ink')}
     >
       {improved ? '▲' : '▼'}{Math.abs(change)}
     </span>
@@ -149,8 +142,8 @@ export function getMobileState(mobile) {
 function MobileRankCell({ mobile, isScanning }) {
   if (isScanning) {
     return (
-      <span title="Checking your Google mobile ranking…" style={{ fontSize: '12px', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-        <span style={{ display: 'inline-block', animation: 'kwdash-spin 1s linear infinite' }}>⟳</span>
+      <span title="Checking your Google mobile ranking…" className="inline-flex items-center gap-[5px] text-[12px] text-indigo">
+        <RefreshCw className="size-3 animate-spin" aria-hidden />
         Scanning…
       </span>
     );
@@ -163,7 +156,7 @@ function MobileRankCell({ mobile, isScanning }) {
       <span
         data-testid="mobile-not-collected"
         title="Mobile ranking hasn't been checked yet for this keyword. Rescan to collect it."
-        style={{ fontSize: '11px', color: 'var(--text3)', fontStyle: 'italic' }}
+        className="text-[11px] italic text-text-faint"
       >
         Not checked
       </span>
@@ -175,9 +168,9 @@ function MobileRankCell({ mobile, isScanning }) {
     if (mobile.current_rank != null) {
       // Keep the last known good rank visible, but flag that it is stale.
       return (
-        <div data-testid="mobile-scan-error" title={`Showing the last known mobile rank. ${message}`} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+        <div data-testid="mobile-scan-error" title={`Showing the last known mobile rank. ${message}`} className="flex items-center gap-[5px]">
           <RankBadge rank={mobile.current_rank} />
-          <span style={{ fontSize: '11px', color: 'var(--am)', fontWeight: 700 }}>⚠</span>
+          <span className="text-[11px] font-bold text-fair-ink">⚠</span>
         </div>
       );
     }
@@ -185,12 +178,7 @@ function MobileRankCell({ mobile, isScanning }) {
       <span
         data-testid="mobile-scan-error"
         title={message}
-        style={{
-          fontSize: '11px', fontWeight: 500,
-          background: 'var(--color-status-warning-surface)', color: 'var(--am)',
-          border: '1px solid var(--color-status-warning-border)',
-          borderRadius: '6px', padding: '3px 8px', display: 'inline-block'
-        }}
+        className="inline-block rounded-md border border-fair-border bg-fair-surface px-2 py-[3px] text-[11px] font-bold text-fair-ink"
       >
         Scan Error
       </span>
@@ -200,9 +188,9 @@ function MobileRankCell({ mobile, isScanning }) {
   if (state === 'not_ranked') {
     const note = notRankedNote(mobile.scan, mobile.tracked_depth);
     return (
-      <div data-testid="mobile-not-ranked" title={note.title} style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-        <span style={{ fontSize: '12px', color: 'var(--text3)' }}>—</span>
-        {note.text !== 'Not ranked' ? <span data-testid="mobile-not-ranked-note" style={{ fontSize: '10px', color: 'var(--text3)', whiteSpace: 'nowrap' }}>{note.text}</span> : null}
+      <div data-testid="mobile-not-ranked" title={note.title} className="flex flex-col gap-px">
+        <span className="text-[12px] text-text-faint">—</span>
+        {note.text !== 'Not ranked' ? <span data-testid="mobile-not-ranked-note" className="whitespace-nowrap text-[10px] text-text-faint">{note.text}</span> : null}
       </div>
     );
   }
@@ -215,56 +203,38 @@ function MobileRankCell({ mobile, isScanning }) {
     mobile.prev_month_rank != null ? `Prev month #${mobile.prev_month_rank}` : null,
   ].filter(Boolean).join(' · ');
   return (
-    <div data-testid="mobile-ranked" title={history || 'No earlier mobile scan to compare with'} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-      {isLowConfidence(mobile.ranking_urls) ? <span data-testid="mobile-low-confidence" title="Matched by brand name only (the result's website could not be read)" style={{ fontSize: '12px', color: 'var(--text3)' }}>≈</span> : null}
+    <div data-testid="mobile-ranked" title={history || 'No earlier mobile scan to compare with'} className="flex items-center gap-1.5">
+      {isLowConfidence(mobile.ranking_urls) ? <span data-testid="mobile-low-confidence" title="Matched by brand name only (the result's website could not be read)" className="text-[12px] text-text-faint">≈</span> : null}
       <RankBadge rank={mobile.current_rank} />
       <ChangeIndicator change={change} />
     </div>
   );
 }
 
-/** Google Maps rank badge with a pin icon */
+/** Google Maps rank: "#N" in green (reference), – when the keyword has no map-pack position */
 function MapsRankBadge({ mapsRank }) {
-  if (mapsRank == null) return <span style={{ fontSize: '12px', color: 'var(--text3)' }}>—</span>;
+  if (mapsRank == null) return <span className="text-[13px] font-bold text-muted-pill">–</span>;
   return (
-    <span
-      title="Google Maps Position"
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: '3px',
-        background: 'var(--color-status-success-surface)',
-        color: 'var(--gr)',
-        border: '1px solid var(--color-status-success-border)',
-        borderRadius: '6px', fontSize: '11px', fontWeight: 700,
-        padding: '2px 7px', whiteSpace: 'nowrap'
-      }}
-    >
-      📍#{mapsRank}
+    <span title="Google Maps Position" className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-bold text-good-ink-strong">
+      <MapPin className="size-3.5" aria-hidden />#{mapsRank}
     </span>
   );
 }
+
+const ICON_BTN = 'relative grid size-[30px] place-items-center rounded-lg border border-line bg-card text-[13px] leading-none transition-colors hover:bg-nav-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40 disabled:cursor-not-allowed disabled:opacity-60';
 
 /** Per-keyword re-scan button with spinner while in-flight */
 function RescanButton({ keyword, isRescanning, onRescan }) {
   return (
     <button
-      className="tap-target"
+      type="button"
+      className={cn(ICON_BTN, 'tap-target text-indigo')}
       onClick={() => onRescan(keyword)}
       disabled={isRescanning}
       title={isRescanning ? 'Rescanning…' : 'Re-scan this keyword'}
-      style={{
-        background: isRescanning ? 'var(--bg)' : 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: '4px',
-        color: isRescanning ? 'var(--text3)' : 'var(--cyan)',
-        cursor: isRescanning ? 'not-allowed' : 'pointer',
-        fontSize: '13px',
-        padding: '3px 7px',
-        lineHeight: 1,
-        opacity: isRescanning ? 0.6 : 1,
-        transition: 'opacity 0.2s'
-      }}
     >
-      {isRescanning ? '⟳' : '↻'}
+      {isRescanning ? <RefreshCw className="size-3.5 animate-spin" aria-hidden /> : <RefreshCw className="size-3.5" aria-hidden />}
+      <span className="sr-only">{isRescanning ? 'Rescanning' : 'Re-scan'} {keyword}</span>
     </button>
   );
 }
@@ -273,25 +243,35 @@ function RescanButton({ keyword, isRescanning, onRescan }) {
 function DeleteButton({ isDeleting, onRequestDelete }) {
   return (
     <button
-      className="tap-target"
+      type="button"
+      className={cn(ICON_BTN, 'tap-target text-poor-ink')}
       onClick={onRequestDelete}
       disabled={isDeleting}
       title={isDeleting ? 'Removing…' : 'Stop tracking this keyword'}
-      style={{
-        background: isDeleting ? 'var(--bg)' : 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: '4px',
-        color: isDeleting ? 'var(--text3)' : 'var(--re)',
-        cursor: isDeleting ? 'not-allowed' : 'pointer',
-        fontSize: '13px',
-        padding: '3px 7px',
-        lineHeight: 1,
-        opacity: isDeleting ? 0.6 : 1,
-        transition: 'opacity 0.2s'
-      }}
     >
-      {isDeleting ? '⟳' : '✕'}
+      {isDeleting ? <RefreshCw className="size-3.5 animate-spin" aria-hidden /> : <X className="size-3.5" aria-hidden />}
+      <span className="sr-only">{isDeleting ? 'Removing' : 'Stop tracking'} keyword</span>
     </button>
+  );
+}
+
+/** 12 weeks in the reference; here the points the list holds — last month, last week, now (desktop solid, mobile dashed). */
+function TrendSpark({ keyword }) {
+  const d = deviceRanks(keyword, 'desktop');
+  const m = deviceRanks(keyword, 'mobile');
+  const dv = [d.lastMonth, d.lastWeek, d.now];
+  const mv = [m.lastMonth, m.lastWeek, m.now];
+  const known = [...dv, ...mv].filter((v) => v != null);
+  if (dv.filter((v) => v != null).length < 2 && mv.filter((v) => v != null).length < 2) {
+    return <span className="text-[12px] text-text-faint" title="Not enough earlier checks to draw a trend">–</span>;
+  }
+  const hi = Math.max(10, ...known);
+  return (
+    <svg width="90" height="28" viewBox="0 0 90 28" role="img" aria-label="Position trend: last month, last week, now" data-testid="kw-spark">
+      <title>Last month → last week → now (desktop solid, mobile dashed)</title>
+      <polyline points={linePoints(dv, 90, 28, 1, hi, 3)} fill="none" stroke="var(--blue)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline points={linePoints(mv, 90, 28, 1, hi, 3)} fill="none" stroke="var(--good)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" strokeDasharray="3 2" />
+    </svg>
   );
 }
 
@@ -307,7 +287,7 @@ function DeleteButton({ isDeleting, onRequestDelete }) {
  * handlers) so the memo comparison is actually effective, not defeated by a
  * fresh function/array identity on every parent render.
  */
-const KeywordRow = memo(function KeywordRow({ projectId, keyword, index, isLast, isRescanning, isDeleting, onRescan, onRequestDelete }) {
+const KeywordRow = memo(function KeywordRow({ projectId, keyword, isLast, isRescanning, isDeleting, onRescan, onRequestDelete }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const detailsId = useId();
 
@@ -352,16 +332,11 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, index, isLast,
   // The optimistic placeholder (still scanning) has no database id yet, so there is nothing to look up: no expand until the real row arrives.
   const canExpand   = !!keyword._id && !isScanning;
 
+  const notRanked = notRankedNote(keyword.desktop_scan);
   return (
-    <div style={{ borderBottom: isLast ? 'none' : '0.5px solid var(--border)' }}>
+    <div className={cn('border-line-row', !isLast && 'border-b', isExpanded && 'bg-row-hover')}>
       {/* Main row */}
-      <div className="kw-grid kw-grid--row" style={{
-        opacity: (isRescanning || isDeleting) ? 0.6 : 1,
-        transition: 'opacity 0.2s'
-      }}>
-        {/* # */}
-        <div className="kw-c-idx" style={{ fontSize: '12px', color: 'var(--text3)' }}>{index + 1}</div>
-
+      <div className={cn('kw-grid kw-grid--row transition-opacity', (isRescanning || isDeleting) && 'opacity-60')}>
         {/* Keyword */}
         <div className="kw-c-name">
           {canExpand ? (
@@ -375,48 +350,41 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, index, isLast,
               data-testid="kw-toggle"
             >
               <ChevronRight className="kw-name-chevron" aria-hidden style={{ transform: isExpanded ? 'rotate(90deg)' : 'none' }} />
-              <span style={{ fontSize: '13px', color: 'var(--text)', fontWeight: 500 }}>
-                <span className="kw-idx-inline">{index + 1}.</span>
-                {keyword.keyword}
-              </span>
+              <span className="text-[14px] font-extrabold text-foreground">{keyword.keyword}</span>
             </button>
           ) : (
-            <div style={{ fontSize: '13px', color: 'var(--text)', fontWeight: 500 }}>
-              <span className="kw-idx-inline">{index + 1}.</span>
-              {keyword.keyword}
-            </div>
+            <div className="text-[14px] font-extrabold text-foreground">{keyword.keyword}</div>
           )}
-          {keyword.scan_count != null && (
-            <div style={{ fontSize: '10px', color: 'var(--text3)', marginTop: '1px' }}>
+          {keyword.scan_count != null ? (
+            <div className="mt-px text-[11px] text-text-faint">
               {keyword.scan_count} scan{keyword.scan_count !== 1 ? 's' : ''}
               {rankingUrls.length > 0 && ` · ${rankingUrls.length} URL${rankingUrls.length !== 1 ? 's' : ''}`}
             </div>
-          )}
-          {keyword.scan_count == null && rankingUrls.length > 0 && (
-            <div style={{ fontSize: '11px', color: 'var(--text3)', marginTop: '2px' }}>
+          ) : rankingUrls.length > 0 ? (
+            <div className="mt-0.5 text-[11px] text-text-faint">
               {rankingUrls.length} ranking URL{rankingUrls.length > 1 ? 's' : ''}
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* Desktop rank (the long-standing top-level rank fields) */}
         <div className="kw-c-m" data-label="Desktop">
           {isScanning ? (
-            <span title="Checking your Google ranking…" style={{ fontSize: '12px', color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-              <span style={{ display: 'inline-block', animation: 'kwdash-spin 1s linear infinite' }}>⟳</span>
+            <span title="Checking your Google ranking…" className="inline-flex items-center gap-[5px] text-[12px] text-indigo">
+              <RefreshCw className="size-3 animate-spin" aria-hidden />
               Scanning…
             </span>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                {currentRank != null && isLowConfidence(rankingUrls) ? <span data-testid="desktop-low-confidence" title="Matched by brand name only (the result's website could not be read)" style={{ fontSize: '12px', color: 'var(--text3)' }}>≈</span> : null}
+            <div className="flex flex-col gap-px">
+              <span className="inline-flex items-center gap-1">
+                {currentRank != null && isLowConfidence(rankingUrls) ? <span data-testid="desktop-low-confidence" title="Matched by brand name only (the result's website could not be read)" className="text-[12px] text-text-faint">≈</span> : null}
                 <RankBadge
                   rank={currentRank}
-                  nullTitle={scanFailed ? scanErrorMessage : notRankedNote(keyword.desktop_scan).title}
+                  nullTitle={scanFailed ? scanErrorMessage : notRanked.title}
                 />
               </span>
-              {currentRank == null && !scanFailed && notRankedNote(keyword.desktop_scan).text !== 'Not ranked' ? (
-                <span data-testid="desktop-not-ranked-note" style={{ fontSize: '10px', color: 'var(--text3)', whiteSpace: 'nowrap' }}>{notRankedNote(keyword.desktop_scan).text}</span>
+              {currentRank == null && !scanFailed && notRanked.text !== 'Not ranked' ? (
+                <span data-testid="desktop-not-ranked-note" className="whitespace-nowrap text-[10px] text-text-faint">{notRanked.text}</span>
               ) : null}
             </div>
           )}
@@ -427,22 +395,14 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, index, isLast,
           <MobileRankCell mobile={keyword.mobile} isScanning={isScanning} />
         </div>
 
+        {/* Maps Rank */}
+        <div className="kw-c-m" data-label="Maps"><MapsRankBadge mapsRank={mapsRank} /></div>
+
+        {/* Trend: the points the list holds */}
+        <div className="kw-c-m" data-label="Trend"><TrendSpark keyword={keyword} /></div>
+
         {/* Last Scan Rank */}
         <div className="kw-c-m" data-label="Last Scan"><DeltaBadge currentRank={currentRank} compareRank={lastScanRank} /></div>
-
-        {/* Best Rank (all-time) */}
-        <div className="kw-c-m" data-label="Best">
-          {bestRank != null ? (
-            <RankBadge
-              rank={bestRank}
-              style={bestRank < (currentRank ?? Infinity)
-                ? { background: 'var(--color-status-success-surface)', color: 'var(--gr)', border: '1px solid var(--color-status-success-border)' }
-                : {}}
-            />
-          ) : (
-            <span style={{ fontSize: '12px', color: 'var(--text3)' }}>—</span>
-          )}
-        </div>
 
         {/* Prev Week */}
         <div className="kw-c-m" data-label="Prev Week"><DeltaBadge currentRank={currentRank} compareRank={prevWeekRank} /></div>
@@ -450,76 +410,52 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, index, isLast,
         {/* Prev Month */}
         <div className="kw-c-m" data-label="Prev Month"><DeltaBadge currentRank={currentRank} compareRank={prevMonthRank} /></div>
 
-        {/* Benchmark */}
-        <div className="kw-c-m" data-label="Benchmark">
-          {benchmarkRank != null ? (
-            <span
-              title="Rank when this keyword was first tracked"
-              style={{
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                minWidth: '36px', height: '24px', borderRadius: '6px',
-                fontSize: '12px', fontWeight: 600, padding: '0 8px',
-                background: 'var(--bg)', color: 'var(--text3)',
-                border: '1px solid var(--border)'
-              }}
-            >
-              #{benchmarkRank}
-            </span>
+        {/* Best Rank (all-time) */}
+        <div className="kw-c-m" data-label="Best">
+          {bestRank != null ? (
+            <span className="text-[13px] font-bold tabular-nums">#{bestRank}</span>
           ) : (
-            <span style={{ fontSize: '12px', color: 'var(--text3)' }} title="Keyword was unranked when first tracked">—</span>
+            <span className="text-[12px] text-text-faint">—</span>
           )}
         </div>
 
-        {/* Maps Rank */}
-        <div className="kw-c-m" data-label="Maps"><MapsRankBadge mapsRank={mapsRank} /></div>
+        {/* Benchmark */}
+        <div className="kw-c-m" data-label="Benchmark">
+          {benchmarkRank != null ? (
+            <span title="Rank when this keyword was first tracked" className="inline-flex h-[26px] min-w-9 items-center justify-center rounded-lg border border-line bg-zebra px-2 text-[12px] font-bold text-text-soft">
+              #{benchmarkRank}
+            </span>
+          ) : (
+            <span className="text-[12px] text-text-faint" title="Keyword was unranked when first tracked">—</span>
+          )}
+        </div>
 
         {/* Status */}
         <div className="kw-c-m" data-label="Status">
           {isScanning ? (
-            <span
-              title="Checking your Google ranking…"
-              style={{
-                fontSize: '11px', fontWeight: 500,
-                background: 'var(--color-brand-cyan-surface, rgba(0,223,255,0.08))', color: 'var(--cyan)',
-                border: '1px solid var(--color-brand-cyan-border, rgba(0,223,255,0.18))',
-                borderRadius: '6px', padding: '3px 8px', display: 'inline-block'
-              }}
-            >
+            <span title="Checking your Google ranking…" className="inline-block rounded-full bg-indigo-surface px-2 py-[3px] text-[11px] font-bold text-indigo">
               Scanning…
             </span>
           ) : status ? (
-            <span style={{
-              fontSize: '11px', fontWeight: 500, ...status.style,
-              borderRadius: '6px', padding: '3px 8px', display: 'inline-block'
-            }}>
+            <span className={cn('inline-block rounded-full px-2 py-[3px] text-[11px] font-extrabold', status.cls)}>
               {status.text}
             </span>
           ) : scanFailed ? (
-            <span
-              title={scanErrorMessage}
-              style={{
-                fontSize: '11px', fontWeight: 500,
-                background: 'var(--color-status-warning-surface)', color: 'var(--am)',
-                border: '1px solid var(--color-status-warning-border)',
-                borderRadius: '6px', padding: '3px 8px', display: 'inline-block'
-              }}
-            >
+            <span title={scanErrorMessage} className="inline-block rounded-full bg-fair-surface px-2 py-[3px] text-[11px] font-extrabold text-fair-ink">
               Scan Error
             </span>
           ) : (
-            <span data-testid="desktop-status-not-ranked" style={{ fontSize: '11px', color: 'var(--text3)' }} title={notRankedNote(keyword.desktop_scan).title}>
+            <span data-testid="desktop-status-not-ranked" className="text-[11px] text-text-faint" title={notRanked.title}>
               {keyword.desktop_scan?.status === 'not_found_partial' ? 'Not ranked (partial)' : keyword.desktop_scan?.status === 'not_found_uncertain' ? 'Not ranked (uncertain)' : 'Not ranked'}
             </span>
           )}
         </div>
 
-        {/* Actions: rescan + delete + expand */}
+        {/* Actions: rescan + delete. While isScanning, this row is still the optimistic placeholder from useAddKeyword —
+            the real record may not exist server-side yet, so rescan/delete are disabled rather than risking a
+            "not tracked" error on a request that's already in flight. */}
         <div className="kw-c-actions">
           <div className="kw-actions-row">
-            {/* While isScanning, this row is still the optimistic placeholder
-                from useAddKeyword — the real record may not exist server-side
-                yet, so rescan/delete are disabled rather than risking a
-                "not tracked" error on a request that's already in flight. */}
             {onRescan && (
               <RescanButton
                 keyword={keyword.keyword}
@@ -539,7 +475,7 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, index, isLast,
 
       {/* Expanded section: fetched only while open (see TrackedKeywordDetails) */}
       {isExpanded && canExpand && (
-        <div className="kw-expand" style={{ borderTop: '0.5px solid var(--border)' }}>
+        <div className="kw-expand border-t border-line-row">
           <TrackedKeywordDetails id={detailsId} projectId={projectId} keywordId={String(keyword._id)} keyword={keyword.keyword} />
         </div>
       )}
@@ -549,8 +485,14 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, index, isLast,
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-function UserAddedKeywords({ projectId, data, loading, error, onRefresh, onRescan, onDelete, rescanningKeywords = new Set(), deletingKeyword = null }) {
+const KEY = [['#1–3', 'good'], ['#4–10', 'blue'], ['#11–20', 'fair'], ['#21+', 'poor']];
+
+function UserAddedKeywords({ projectId, data, loading, error, onRefresh, onRescan, onDelete, rescanningKeywords = new Set(), deletingKeyword = null, device = 'desktop', band = null, query = '', onQuery }) {
   const [pendingDeleteKeyword, setPendingDeleteKeyword] = useState(null);
+  // Used on its own (no dashboard around it) the search box keeps its own text.
+  const [ownQuery, setOwnQuery] = useState('');
+  const q = (onQuery ? query : ownQuery).trim().toLowerCase();
+  const setQ = onQuery || setOwnQuery;
 
   // Stable references so KeywordRow's memo comparison actually holds across
   // parent re-renders (an inline arrow function passed as a prop would
@@ -566,85 +508,73 @@ function UserAddedKeywords({ projectId, data, loading, error, onRefresh, onResca
     setPendingDeleteKeyword(null);
   }, [pendingDeleteKeyword, onDelete]);
 
-  if (loading) {
-    return (
-      <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--text3)', fontSize: '13px' }}>
-        Loading tracked keywords...
-      </div>
-    );
-  }
+  const allKeywords = data?.keywords;
+  const visible = useMemo(() => {
+    if (!Array.isArray(allKeywords)) return [];
+    return allKeywords
+      .filter((k) => (band ? bandOf(deviceRanks(k, device).now) === band : true))
+      .filter((k) => (q ? String(k.keyword).toLowerCase().includes(q) : true))
+      // Best position first on the chosen device; a keyword with no position on it goes last.
+      .map((k, i) => ({ k, i, r: deviceRanks(k, device).now }))
+      .sort((a, b) => (a.r ?? Infinity) - (b.r ?? Infinity) || a.i - b.i)
+      .map((x) => x.k);
+  }, [allKeywords, band, q, device]);
+
+  const stateBox = (children, tone) => (
+    <div className={cn('rounded-section border border-line bg-card px-4 py-14 text-center text-[14px]', tone === 'bad' ? 'text-poor-ink' : 'text-text-soft')}>{children}</div>
+  );
+
+  if (loading) return stateBox('Loading tracked keywords...');
 
   if (error) {
-    return (
-      <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--red)', fontSize: '13px' }}>
-        <div style={{ marginBottom: '10px' }}>⚠️ Error loading keywords</div>
-        <div style={{ fontSize: '12px', opacity: 0.7, marginBottom: '20px' }}>{error}</div>
+    return stateBox(
+      <>
+        <div className="mb-2.5 font-bold">⚠️ Error loading keywords</div>
+        <div className="mb-5 text-[12px] opacity-70">{error}</div>
         <button
+          type="button"
           onClick={onRefresh}
-          style={{
-            background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '6px',
-            padding: '6px 12px', color: 'var(--text)', fontSize: '12px', cursor: 'pointer'
-          }}
+          className="h-9 rounded-[10px] border border-line bg-card px-3.5 text-[13px] font-bold text-ink hover:bg-nav-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
         >
           Try Again
         </button>
-      </div>
+      </>, 'bad',
     );
   }
 
   if (!data || !data.keywords || !Array.isArray(data.keywords) || data.keywords.length === 0) {
-    return (
-      <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--text3)', fontSize: '13px' }}>
-        No tracked keywords yet
-      </div>
-    );
+    return stateBox('No tracked keywords yet');
   }
 
   const { domain, location, keywords, created_at, last_scanned_at, scan_count } = data;
+  const title = band ? `${band === 'b1' ? 'Top 3' : band === 'b2' ? '4–10' : band === 'b3' ? '11–20' : band === 'b4' ? '21–50' : '51–100'} keywords` : 'All tracked keywords';
 
   return (
     <div>
-      {/* Domain info card */}
-      <div style={{
-        background: 'var(--bg2)', border: '0.5px solid var(--border)', borderRadius: '10px',
-        padding: '14px 16px', marginBottom: '16px',
-        display: 'flex', flexWrap: 'wrap', rowGap: '12px', columnGap: '24px', alignItems: 'flex-start'
-      }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '10px', color: 'var(--text3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '4px' }}>Domain</div>
-          <div style={{ color: 'var(--cyan)', fontSize: '13px', overflowWrap: 'anywhere' }}>{domain}</div>
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '10px', color: 'var(--text3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '4px' }}>Location</div>
-          <div style={{ color: 'var(--text2)', fontSize: '12px', maxWidth: '380px', lineHeight: '1.5' }}>{location}</div>
-        </div>
-        <div className="kw-info-meta">
-          {scan_count != null && (
-            <div>
-              <div style={{ fontSize: '10px', color: 'var(--text3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '4px' }}>Scans</div>
-              <div style={{ color: 'var(--text2)', fontSize: '12px' }}>{scan_count}</div>
-            </div>
-          )}
-          <div>
-            <div style={{ fontSize: '10px', color: 'var(--text3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '4px' }}>Last Scan</div>
-            <div style={{ color: 'var(--text2)', fontSize: '12px' }}>{formatDate(last_scanned_at || created_at)}</div>
-          </div>
-        </div>
-      </div>
-
       {/* Keywords table */}
-      <div style={{ background: 'var(--bg2)', border: '0.5px solid var(--border)', borderRadius: '10px', overflow: 'hidden' }}>
-        {/* Section header */}
-        <div style={{
-          padding: '14px 16px 10px', borderBottom: '0.5px solid var(--border)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between'
-        }}>
-          <div style={{ fontSize: '11px', color: 'var(--text3)', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-            Tracked Keywords
-          </div>
-          <div style={{ background: 'var(--bg)', color: 'var(--cyan)', fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '20px' }}>
-            {keywords.length} keywords
-          </div>
+      <section aria-label="Tracked keywords" className="overflow-hidden rounded-section border border-line bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-[18px] py-3.5">
+          <span className="flex flex-col gap-0.5">
+            <h2 className="m-0 text-[18px]">{title} · {visible.length}</h2>
+            <span className="text-[12px] text-text-faint">Click a row for history, the Google results page and who ranks above you</span>
+          </span>
+          <label className="flex h-10 w-[280px] max-w-full items-center gap-2 rounded-[12px] border border-line bg-surface-subtle px-3 text-text-faint focus-within:border-indigo focus-within:ring-[3px] focus-within:ring-indigo/20">
+            <Search className="size-[15px] flex-none" aria-hidden />
+            <span className="sr-only">Search keywords</span>
+            <input
+              type="search"
+              value={onQuery ? query : ownQuery}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search tracked keywords"
+              className="h-full min-w-0 flex-1 border-0 bg-transparent text-[13px] text-foreground outline-none placeholder:text-text-faint"
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-3.5 border-b border-line-row px-[18px] py-2.5 text-[12px] text-text-soft">
+          <strong className="text-foreground">Position colours:</strong>
+          {KEY.map(([label, tone]) => (
+            <span key={label} className="inline-flex items-center gap-[5px]"><span className={cn('h-4 w-[22px] rounded-[5px] border', CHIP[tone])} aria-hidden />{label}</span>
+          ))}
         </div>
 
         {/* Table header + rows scroll together (safety net) inside the card;
@@ -652,51 +582,47 @@ function UserAddedKeywords({ projectId, data, loading, error, onRefresh, onResca
             instead (see styles/keywords.css), so nothing is ever clipped. */}
         <div className="kw-table-scroll">
         <div className="kw-table">
-        <div className="kw-grid kw-grid--head" style={{
-          borderBottom: '0.5px solid var(--border)',
-          fontSize: '10px', color: 'var(--text3)', fontWeight: 600,
-          letterSpacing: '0.05em', textTransform: 'uppercase'
-        }}>
-          <div>#</div>
+        <div className="kw-grid kw-grid--head border-b border-line bg-surface-subtle text-[11px] font-extrabold uppercase tracking-[0.05em] text-text-faint">
           <div>Keyword</div>
           <div>Desktop</div>
           <div>Mobile</div>
+          <div>Maps</div>
+          <div>Trend</div>
           <div>Last Scan</div>
-          <div>Best</div>
           <div>Prev Week</div>
           <div>Prev Month</div>
+          <div>Best</div>
           <div>Benchmark</div>
-          <div>Maps</div>
           <div>Status</div>
           <div></div>
         </div>
 
         {/* Table rows — each memoized, keyed by keyword so add/delete only
             mounts/unmounts the changed row instead of re-rendering all */}
-        {keywords.map((keyword, index) => (
+        {visible.map((keyword, index) => (
           <KeywordRow
             key={keyword._id || keyword.keyword}
             projectId={projectId}
             keyword={keyword}
-            index={index}
-            isLast={index === keywords.length - 1}
+            isLast={index === visible.length - 1}
             isRescanning={rescanningKeywords.has(keyword.keyword)}
             isDeleting={deletingKeyword === keyword.keyword}
             onRescan={onRescan}
             onRequestDelete={onDelete ? handleRequestDelete : undefined}
           />
         ))}
+        {visible.length === 0 ? <div className="p-7 text-center text-[14px] text-text-soft" data-testid="kw-no-match">No tracked keywords match. Try another band or search.</div> : null}
         </div>
         </div>
 
         {/* Footer */}
-        <div style={{
-          padding: '8px 16px', fontSize: '11px', color: 'var(--text3)',
-          textAlign: 'center', borderTop: '0.5px solid var(--border)'
-        }}>
-          Manual tracking · Last updated {formatDate(last_scanned_at || created_at)}
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-line px-[18px] py-3 text-[12px] text-text-faint">
+          <span>Showing {visible.length} of {keywords.length} tracked keywords</span>
+          <span data-testid="kw-footer-info">
+            {[domain, location, scan_count != null ? `${scan_count} scans` : null, `Last scan ${formatDate(last_scanned_at || created_at)}`].filter(Boolean).join(' · ')}
+          </span>
         </div>
-      </div>
+      </section>
 
       {/* Delete confirmation */}
       <AlertDialog open={!!pendingDeleteKeyword} onOpenChange={(open) => { if (!open) setPendingDeleteKeyword(null); }}>

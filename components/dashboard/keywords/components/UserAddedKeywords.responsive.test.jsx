@@ -16,7 +16,7 @@ const data = {
   ],
 }
 
-const LABELS = ["Desktop", "Mobile", "Last Scan", "Best", "Prev Week", "Prev Month", "Benchmark", "Maps", "Status"]
+const LABELS = ["Desktop", "Mobile", "Maps", "Trend", "Last Scan", "Prev Week", "Prev Month", "Best", "Benchmark", "Status"]
 
 describe("UserAddedKeywords — responsive markup (styles/keywords.css re-flows it into cards)", () => {
   it("labels every metric cell so the stacked-card layout can show its column name", () => {
@@ -27,11 +27,11 @@ describe("UserAddedKeywords — responsive markup (styles/keywords.css re-flows 
     expect(labels).toEqual(LABELS)
   })
 
-  it("renders the header row, the desktop index cell, and the inline index used by cards", () => {
+  it("renders the header row (Keyword first, no # column)", () => {
     const { container } = render(<UserAddedKeywords data={data} />)
-    expect(container.querySelector(".kw-grid--head")).toBeTruthy()
-    expect(container.querySelector(".kw-c-idx")).toBeTruthy()
-    expect(container.querySelector(".kw-idx-inline").textContent).toBe("1.")
+    const head = [...container.querySelectorAll(".kw-grid--head > div")].map((d) => d.textContent)
+    expect(head[0]).toBe("Keyword")
+    expect(head).not.toContain("#")
   })
 
   it("keeps header and rows inside one scroll container so nothing can be clipped", () => {
