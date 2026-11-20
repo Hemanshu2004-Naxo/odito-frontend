@@ -1,9 +1,9 @@
 "use client"
 
-import { useState, useEffect } from 'react'
-import Link from 'next/link'
-import { ChevronRight, Search, Sparkles } from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import { AlertTriangle, ChevronRight, Search, Sparkles } from 'lucide-react'
 import { useProject } from '@/contexts/ProjectContext'
+import { usePageHeader } from '@/components/layout/page-header-context'
 import { SEV, Chip, StatCard } from '@/components/dashboard/issues/OnPageIssuesView'
 
 // Static lookup table for enriching checks with additional data
@@ -215,6 +215,14 @@ export default function CheckList({ onSelectCheck, technicalData, error }) {
     ? [...criticalChecks].sort((a, b) => (b.impact || 0) - (a.impact || 0))[0]
     : null
 
+  // The title, breadcrumb and the health note live in the shell header (design reference "Site audit — Technical").
+  const header = useMemo(() => ({
+    title: "Technical",
+    breadcrumb: [{ label: "Dashboard", href: "/app/dashboard" }, { label: "SEO" }, { label: "Site audit", href: "/app/onpage" }],
+    meta: <span className="block text-right text-[12px] leading-[1.5] text-text-faint" data-testid="tc-meta">Technical health {healthScore}%{activeProject?.project_name ? ` · ${activeProject.project_name}` : ""}</span>,
+  }), [healthScore, activeProject?.project_name])
+  usePageHeader(header)
+
   if (error) {
     return (
       <div className="glass-card">
@@ -234,7 +242,7 @@ export default function CheckList({ onSelectCheck, technicalData, error }) {
   const STATUS = {
     critical: { label: "Critical", pill: SEV.high.pill, bar: SEV.high.bar },
     warning: { label: "Warning", pill: SEV.medium.pill, bar: SEV.medium.bar },
-    passed: { label: "Passed", pill: "bg-[#1FB37A]/15 text-[#0B6E4D] dark:text-[#5FD9A6]", bar: "bg-[#1FB37A]" },
+    passed: { label: "Passed", pill: "bg-good-surface-strong text-good-ink-strong", bar: "bg-good" },
   }
   const ORDER = ["critical", "warning", "passed"]
   const query = search.trim().toLowerCase()
@@ -248,29 +256,21 @@ export default function CheckList({ onSelectCheck, technicalData, error }) {
 
   return (
     <div className="flex flex-col gap-[18px] text-foreground">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex min-w-[220px] flex-1 flex-col gap-0.5">
-          <span className="text-[13px] text-muted-foreground">
-            <Link href="/app/domain-overview" className="hover:underline">Dashboard</Link> / SEO / <span className="font-bold text-foreground">Technical</span>
-          </span>
-          <h1 className="m-0 text-2xl font-extrabold tracking-tight">Technical checks</h1>
-        </div>
-        <span className="text-[13px] text-muted-foreground">Technical health {healthScore}%{activeProject?.project_name ? ` · ${activeProject.project_name}` : ""}</span>
-      </header>
-
       <div role="group" aria-label="Filter by status" className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(190px, 100%), 1fr))" }}>
         <StatCard label="Total checks" value={total} sub="across 8 categories" accent="bg-foreground" valueColor="text-foreground" active={filter === "all"} showBadge={filter === "all"} onClick={() => setFilter("all")} />
         <StatCard label="Critical" value={critical} sub="need immediate fix" accent={SEV.high.accent} valueColor={SEV.high.value} active={filter === "critical"} showBadge={filter === "critical"} onClick={() => setFilter(filter === "critical" ? "all" : "critical")} />
         <StatCard label="Warnings" value={warnings} sub="should be addressed" accent={SEV.medium.accent} valueColor={SEV.medium.value} active={filter === "warning"} showBadge={filter === "warning"} onClick={() => setFilter(filter === "warning" ? "all" : "warning")} />
-        <StatCard label="Passed" value={passed} sub="no action needed" accent="bg-[#1FB37A]" valueColor="text-[#0B6E4D] dark:text-[#5FD9A6]" active={filter === "passed"} showBadge={filter === "passed"} onClick={() => setFilter(filter === "passed" ? "all" : "passed")} />
+        <StatCard label="Passed" value={passed} sub="no action needed" accent="bg-good" valueColor="text-good-ink-strong" active={filter === "passed"} showBadge={filter === "passed"} onClick={() => setFilter(filter === "passed" ? "all" : "passed")} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3.5 rounded-2xl border border-[#0A86A0]/30 bg-[#0A86A0]/10 px-4 py-3.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#0A86A0] text-white"><Sparkles className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+      <div className={critical > 0 ? "flex flex-wrap items-center gap-3.5 rounded-[18px] border border-poor-border bg-poor-surface-soft px-[18px] py-4" : "flex flex-wrap items-center gap-3.5 rounded-[18px] border border-good-border bg-good-surface px-[18px] py-4"} data-testid="tc-alert">
+        <span className={critical > 0 ? "flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-poor text-white" : "flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-good text-white"}>
+          {critical > 0 ? <AlertTriangle className="size-5" strokeWidth={2.2} aria-hidden="true" /> : <Sparkles className="size-5" strokeWidth={2.2} aria-hidden="true" />}
+        </span>
         <span className="min-w-[240px] flex-1 text-[14px] leading-normal">
           {critical > 0 ? (
             <>
-              <strong>Start here:</strong> {critical} critical {critical === 1 ? "check needs" : "checks need"} action.
+              <strong className="text-poor-ink">Start here:</strong> {critical} critical {critical === 1 ? "check needs" : "checks need"} action.
               {topCriticalCheck && (
                 <> Begin with <strong>{topCriticalCheck.name}</strong>{topCriticalCheck.difficulty ? ` (${topCriticalCheck.difficulty})` : ""}
                   {topCriticalCheck.impact_basis === "pages_affected_ratio" && <>, which affects <strong>{topCriticalCheck.impact || 0}%</strong> of crawled pages</>}.</>
@@ -281,33 +281,33 @@ export default function CheckList({ onSelectCheck, technicalData, error }) {
           )}
         </span>
         {critical > 0 && (
-          <button type="button" onClick={() => setFilter("critical")} className="h-10 rounded-xl bg-foreground px-3.5 text-[13px] font-bold text-background">Show critical</button>
+          <button type="button" onClick={() => setFilter("critical")} className="h-10 rounded-[12px] bg-poor px-3.5 text-[13px] font-bold text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">Show critical</button>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5 rounded-[18px] border border-border bg-card p-3.5">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-[18px] border border-line bg-card p-3">
         <div role="group" aria-label="Status" className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-0.5 text-[12px] font-bold text-muted-foreground">Status</span>
+          <span className="mr-0.5 text-[12px] font-bold text-text-faint">Status</span>
           {[["all", "All"], ["critical", "Critical"], ["warning", "Warnings"], ["passed", "Passed"]].map(([id, label]) => (
             <Chip key={id} active={filter === id} onClick={() => setFilter(id)}>{label}</Chip>
           ))}
         </div>
-        <label className="flex h-11 min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 text-muted-foreground">
+        <label className="flex h-11 min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-line bg-nav-hover px-3 text-text-faint">
           <Search className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only">Search checks</span>
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder='Search checks, e.g. "canonical"' className="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-foreground outline-none" />
         </label>
-        {hasFilters && <button type="button" onClick={clearAll} className="h-11 rounded-xl px-3 text-[13px] font-bold text-[#4256D6] dark:text-[#8FA0FF]">Clear filters</button>}
+        {hasFilters && <button type="button" onClick={clearAll} className="h-11 rounded-xl px-3 text-[13px] font-bold text-indigo">Clear filters</button>}
       </div>
 
-      <section aria-label="Checks" className="overflow-hidden rounded-[20px] border border-border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border px-[18px] py-3.5">
-          <span className="text-[14px] font-extrabold">{listTitle}</span>
-          <span className="text-[12px] text-muted-foreground">Critical first · click a check to see pages and fixes</span>
+      <section aria-label="Checks" className="overflow-hidden rounded-section border border-line bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-line px-[18px] py-3.5">
+          <h2 className="m-0 text-[18px]">{listTitle}</h2>
+          <span className="text-[12px] text-text-faint">Critical first · click a check to see pages and fixes</span>
         </div>
         <div className="overflow-x-auto">
           <div className="min-w-[760px]">
-            <div className="grid gap-3 border-b border-border px-[18px] py-2.5 text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground" style={{ gridTemplateColumns: GRID }}>
+            <div className="grid gap-3 border-b border-line px-[18px] py-2.5 text-[11px] font-extrabold uppercase tracking-[0.05em] text-text-faint bg-surface-subtle" style={{ gridTemplateColumns: GRID }}>
               <span>Check</span><span>Pages affected</span><span>Difficulty</span><span />
             </div>
             {shown.map((check) => {
@@ -315,28 +315,28 @@ export default function CheckList({ onSelectCheck, technicalData, error }) {
               const ok = check.status === "passed" || check.status === "OK"
               const ratio = check.impact_basis === "pages_affected_ratio"
               return (
-                <div key={check.name} className="grid cursor-pointer items-center gap-3 border-t border-border px-[18px] py-3 transition-colors hover:bg-muted/40" style={{ gridTemplateColumns: GRID }} onClick={() => onSelectCheck(check)}>
+                <div key={check.name} className="grid cursor-pointer items-center gap-3 border-t border-line px-[18px] py-3 transition-colors hover:bg-nav-hover" style={{ gridTemplateColumns: GRID }} onClick={() => onSelectCheck(check)}>
                   <span className="flex min-w-0 items-center gap-3">
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-text-faint" aria-hidden="true" />
                     <span className={`w-16 shrink-0 rounded-full py-1 text-center text-[11px] font-extrabold ${st.pill}`}>{st.label}</span>
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-[14px] font-bold">{check.name}</span>
-                      <span className="truncate text-[12px] text-muted-foreground">{check.message || check.description || "No description available"}</span>
+                      <span className="truncate text-[12px] text-text-faint">{check.message || check.description || "No description available"}</span>
                     </span>
                   </span>
                   <span>
                     {check.affected_pages > 0 ? (
                       <span className="flex flex-col gap-1">
-                        <span className="text-[13px]"><strong>{check.affected_pages}</strong> <span className="text-muted-foreground">page{check.affected_pages > 1 ? "s" : ""}{ratio ? ` · ${check.impact || 0}%` : ""}</span></span>
-                        {ratio && <span className="block h-[5px] rounded-[3px] bg-muted"><span className={`block h-[5px] rounded-[3px] ${st.bar}`} style={{ width: `${Math.min(100, check.impact || 0)}%` }} /></span>}
+                        <span className="text-[13px]"><strong>{check.affected_pages}</strong> <span className="text-text-faint">page{check.affected_pages > 1 ? "s" : ""}{ratio ? ` · ${check.impact || 0}%` : ""}</span></span>
+                        {ratio && <span className="block h-[5px] rounded-[3px] bg-track"><span className={`block h-[5px] rounded-[3px] ${st.bar}`} style={{ width: `${Math.min(100, check.impact || 0)}%` }} /></span>}
                       </span>
-                    ) : <span className="text-[13px] text-muted-foreground">{ok ? "—" : "Site-wide"}</span>}
+                    ) : <span className="text-[13px] text-text-faint">{ok ? "—" : "Site-wide"}</span>}
                   </span>
-                  <span className="text-[12px] font-semibold text-muted-foreground">{ok ? "—" : check.difficulty}</span>
+                  <span className="text-[12px] font-semibold text-text-faint">{ok ? "—" : check.difficulty}</span>
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onSelectCheck(check) }}
-                    className={`h-9 rounded-[10px] text-[12px] font-bold ${ok ? "border border-border bg-card text-foreground hover:bg-muted" : "bg-[#4256D6] text-white hover:bg-[#3547BD]"}`}
+                    className={`h-9 rounded-[10px] text-[12px] font-bold ${ok ? "border border-line bg-card text-foreground hover:bg-track" : "bg-ink text-white hover:bg-ink-hover"}`}
                   >
                     {ok ? "View" : "Fix with AI"}
                   </button>
@@ -346,7 +346,7 @@ export default function CheckList({ onSelectCheck, technicalData, error }) {
             {shown.length === 0 && (
               <div className="flex flex-col items-center gap-2 px-[18px] py-10 text-center">
                 <span className="text-[15px] font-extrabold">No checks match these filters</span>
-                <button type="button" onClick={clearAll} className="h-[38px] rounded-[10px] border border-border bg-card px-3.5 text-[13px] font-bold">Clear filters</button>
+                <button type="button" onClick={clearAll} className="h-[38px] rounded-[10px] border border-line bg-card px-3.5 text-[13px] font-bold">Clear filters</button>
               </div>
             )}
           </div>
