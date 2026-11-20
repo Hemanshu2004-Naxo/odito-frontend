@@ -13,7 +13,7 @@ const n = (v) => (v === null || v === undefined ? "—" : formatExact(v))
 function Stat({ label, children, testId }) {
   return (
     <div className="min-w-0" data-testid={testId}>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dt className="text-xs text-text-faint">{label}</dt>
       <dd className="mt-0.5 text-sm font-medium tabular-nums">{children}</dd>
     </div>
   )
@@ -31,7 +31,7 @@ export default function ExpandedDomain({ row }) {
   return (
     <div className="space-y-4 py-1" data-testid="rd-expanded">
       {row.insight ? (
-        <p className="flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100" data-testid="rd-insight">
+        <p className="flex items-start gap-2 rounded-[12px] border border-fair-border bg-fair-surface-soft px-3 py-2 text-[13px] text-fair-ink" data-testid="rd-insight">
           <Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>{row.insight}</span>
         </p>
@@ -45,10 +45,10 @@ export default function ExpandedDomain({ row }) {
         <BreakdownBarCard title="Top countries" description="Where the linking pages are hosted" state={OK} breakdown={row.breakdowns.countries} testId="rd-chart-countries" labelWidth={150} />
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border/60 bg-muted/20 p-4 @min-[640px]/main:grid-cols-4" data-testid="rd-stats">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-[14px] border border-line bg-card p-4 @min-[640px]/main:grid-cols-4" data-testid="rd-stats">
         <Stat label="Referring pages" testId="rd-stat-pages">
           {n(row.referringPages)}
-          {row.referringPagesDofollow !== null ? <span className="block text-xs font-normal text-muted-foreground">{formatExact(row.referringPagesDofollow)} dofollow · {formatExact(row.referringPagesNofollow)} nofollow</span> : null}
+          {row.referringPagesDofollow !== null ? <span className="block text-xs font-normal text-text-faint">{formatExact(row.referringPagesDofollow)} dofollow · {formatExact(row.referringPagesNofollow)} nofollow</span> : null}
         </Stat>
         <Stat label="Referring IPs" testId="rd-stat-ips">{n(row.referringIps)}</Stat>
         <Stat label="Subnets" testId="rd-stat-subnets">{n(row.referringSubnets)}</Stat>

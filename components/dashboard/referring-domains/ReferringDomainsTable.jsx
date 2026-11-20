@@ -43,7 +43,7 @@ function SortHead({ column, state, onSort, label }) {
     <button
       type="button"
       onClick={() => onSort(column.sort)}
-      className={cn("inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "text-foreground" : "text-foreground/80")}
+      className={cn("inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40", active ? "text-foreground" : "text-foreground/80")}
       aria-label={`Sort by ${label}${active ? `, currently ${rule.dir === "asc" ? "ascending" : "descending"}` : ""}`}
       data-testid={`rd-sort-${column.sort}`}
     >
@@ -68,14 +68,14 @@ function Head({ column, state, onSort, sortable }) {
 }
 
 function cell(key, row, tab) {
-  if (row.noLiveLinks) return <span className="text-muted-foreground">—</span>
+  if (row.noLiveLinks) return <span className="text-text-faint">—</span>
   switch (key) {
     case "quality": return <QualityChip row={row} />
     case "rank": return <RankCell value={row.rank} label="Rank" />
     case "backlinks": return <BacklinksCell row={row} />
     case "dofollow": return <DofollowCell row={row} />
     case "spam": return <SpamBadge score={row.spamScore} band={row.spamBand} />
-    case "placement": return row.mainPlacement ? <PlacementChip label={row.mainPlacement.label} /> : <span className="text-muted-foreground">—</span>
+    case "placement": return row.mainPlacement ? <PlacementChip label={row.mainPlacement.label} /> : <span className="text-text-faint">—</span>
     case "broken": return <BrokenCell row={row} />
     case "date": return <DateCell value={tab === "lost" ? row.lostDate : row.firstSeen} />
     default: return null
@@ -183,7 +183,7 @@ export default function ReferringDomainsTable({
         <Fragment key={row.id}>
           <TableRow
             onClick={(e) => { if (!fromInteractive(e) && !row.noLiveLinks) toggle(row) }}
-            className={cn(!row.noLiveLinks && "cursor-pointer", isOpen && "bg-muted/40", row.toxicWarning && "bg-red-50/70 dark:bg-red-500/5")}
+            className={cn(!row.noLiveLinks && "cursor-pointer", isOpen && "bg-nav-hover", row.toxicWarning && "bg-poor-surface-soft")}
             data-testid="rd-row"
             data-quality={row.quality ?? ""}
             data-toxic-warning={row.toxicWarning ? "true" : "false"}
@@ -200,7 +200,7 @@ export default function ReferringDomainsTable({
                     onClick={() => toggle(row)}
                     aria-expanded={isOpen}
                     aria-label={`Details for ${row.domain}`}
-                    className="grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="grid size-6 shrink-0 place-items-center rounded text-text-faint hover:bg-track focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
                     data-testid="rd-expand"
                   >
                     <ChevronRight className={cn("size-4 transition-transform", isOpen && "rotate-90")} aria-hidden />
@@ -214,7 +214,7 @@ export default function ReferringDomainsTable({
           </TableRow>
           {isOpen ? (
             <TableRow className="hover:bg-transparent" data-testid="rd-expanded-row">
-              <TableCell colSpan={COLUMNS.length + 3} className="whitespace-normal bg-muted/20 p-0">
+              <TableCell colSpan={COLUMNS.length + 3} className="whitespace-normal bg-zebra p-0">
                 <PinnedToViewport><div className="p-4"><ExpandedDomain row={row} /></div></PinnedToViewport>
               </TableCell>
             </TableRow>
@@ -229,20 +229,20 @@ export default function ReferringDomainsTable({
   const empty = noMatch ? emptyMessage({ state, noFilters, listEmpty }) : typeOnlyEmpty ? { kind: "filtered", text: "No domains match these filters" } : null
 
   return (
-    <section className="rounded-2xl border border-border/60 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.04)]" aria-label="Referring domains" data-testid="rd-results">
+    <section className="rounded-section border border-line bg-card " aria-label="Referring domains" data-testid="rd-results">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4">
         <h2 className="text-[15px] font-semibold tracking-tight">Referring domains</h2>
-        <p className="text-sm text-muted-foreground" aria-live="polite" data-testid="rd-showing">{showing ?? <Skel className="inline-block h-4 w-44 align-middle" />}</p>
+        <p className="text-sm text-text-faint" aria-live="polite" data-testid="rd-showing">{showing ?? <Skel className="inline-block h-4 w-44 align-middle" />}</p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 pt-1">
-        {qualityFiltered ? <p className="text-xs text-muted-foreground" data-testid="rd-quality-note">{QUALITY_FILTER_HINT}</p> : <span />}
+        {qualityFiltered ? <p className="text-xs text-text-faint" data-testid="rd-quality-note">{QUALITY_FILTER_HINT}</p> : <span />}
         {sortable ? (
           <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Sort by</span>
+            <span className="text-text-faint">Sort by</span>
             <select
               value={rule.field}
               onChange={(e) => update({ sort: { field: e.target.value, dir: rule.dir } })}
-              className="h-8 rounded-md border border-input bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-8 rounded-md border border-input bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
               data-testid="rd-sort-select"
             >
               {SORT_OPTIONS.map((o) => <option key={o.field} value={o.field}>{o.label}</option>)}
@@ -259,22 +259,22 @@ export default function ReferringDomainsTable({
       ) : empty ? (
         <div className="p-5">
           {empty.kind === "filtered" ? (
-            <div className="flex min-h-24 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground" data-testid="rd-empty" data-kind="filtered">
+            <div className="flex min-h-24 flex-col items-center justify-center gap-3 rounded-[12px] border border-dashed border-line-hover bg-card px-4 py-6 text-center text-[14px] text-text-soft" data-testid="rd-empty" data-kind="filtered">
               <span>{empty.text}</span>
               <Button type="button" variant="outline" size="sm" onClick={onClearAll}>Clear filters</Button>
             </div>
           ) : empty.kind === "success" ? (
-            <div className="flex min-h-24 items-center justify-center gap-2 rounded-lg border border-emerald-300/70 bg-emerald-50 px-4 py-6 text-center text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100" data-testid="rd-empty" data-kind="success">
+            <div className="flex min-h-24 items-center justify-center gap-2 rounded-[12px] border border-good-border bg-good-surface px-4 py-6 text-center text-[14px] text-good-ink-strong" data-testid="rd-empty" data-kind="success">
               <CheckCircle2 className="size-4" aria-hidden />{empty.text}
             </div>
           ) : (
-            <div className="flex min-h-24 items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground" data-testid="rd-empty" data-kind="none">{empty.text}</div>
+            <div className="flex min-h-24 items-center justify-center rounded-[12px] border border-dashed border-line-hover bg-card px-4 py-6 text-center text-[14px] text-text-soft" data-testid="rd-empty" data-kind="none">{empty.text}</div>
           )}
         </div>
       ) : (
         <div className={cn("mt-2 transition-opacity", page.stale && "opacity-60")} aria-busy={page.stale || undefined} data-testid="rd-table" data-stale={page.stale ? "true" : "false"}>
           <Table className="min-w-[1000px]">
-            <TableHeader className="bg-muted/50 [&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-muted-foreground">
+            <TableHeader className="bg-surface-subtle [&_th]:text-[11px] [&_th]:font-extrabold [&_th]:uppercase [&_th]:tracking-[0.05em] [&_th]:text-text-faint">
               <TableRow>
                 <TableHead className="w-8">
                   <input

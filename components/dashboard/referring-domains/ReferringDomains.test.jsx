@@ -33,6 +33,7 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
 }))
 
 import ReferringDomainsDashboard from "./ReferringDomainsDashboard"
+import { withPageHeader } from "@/test-utils/pageHeader"
 import { REAL_RD, REAL_RD_DOFOLLOW, REAL_RD_LOST, REAL_RD_SPAMMY } from "./testFixtures"
 import { REAL_LIVE as SUMMARY } from "../backlinks-overview/testFixtures"
 
@@ -105,7 +106,7 @@ const lastPage = () => pageCalls().at(-1)
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(createElement(QueryClientProvider, { client }, createElement(ReferringDomainsDashboard)))
+  return render(createElement(QueryClientProvider, { client }, withPageHeader(createElement(ReferringDomainsDashboard))))
 }
 const rowEls = () => screen.getAllByTestId("rd-row")
 const showing = () => screen.getByTestId("rd-showing").textContent
@@ -165,7 +166,7 @@ describe("Referring Domains: first load", () => {
   test("header: last updated, Refresh, Export CSV and Export disavow file (disabled while the list is empty)", async () => {
     renderPage()
     await loaded()
-    expect(screen.getByTestId("rd-updated").textContent).toMatch(/^Updated .*2026/)
+    expect(screen.getByTestId("rd-updated").textContent).toMatch(/^updated .*2026/)
     for (const id of ["rd-export", "rd-export-disavow"]) expect(screen.getByTestId(id)).toBeTruthy()
     expect(screen.queryByTestId("rd-refresh")).toBeNull() // data is collected and refreshed automatically: no manual button
     await waitFor(() => expect(screen.getByTestId("rd-export-disavow").disabled).toBe(true))
@@ -226,7 +227,7 @@ describe("Referring Domains: the table (real rows)", () => {
     expect(within(row).getByTestId("bl-spam").getAttribute("data-band")).toBe("low")
     expect(within(row).getByTestId("bl-placement").textContent).toBe("Footer")
     expect(within(row).getByTestId("rd-broken").textContent).toBe("761")
-    expect(within(row).getByTestId("rd-broken").className).toContain("text-red-600")
+    expect(within(row).getByTestId("rd-broken").className).toContain("text-poor-ink")
     expect(within(row).getByText("Aug 2026").getAttribute("title")).toMatch(/^Aug 19, 2026/)
   })
 
@@ -375,7 +376,7 @@ describe("Referring Domains: tabs", () => {
     await loaded()
     await waitFor(() => expect(rowFor("iodirectory.com").getAttribute("data-toxic-warning")).toBe("false"))
     expect(rowFor("digitalpool.com").getAttribute("data-toxic-warning")).toBe("true")
-    expect(rowFor("digitalpool.com").className).toContain("bg-red-50")
+    expect(rowFor("digitalpool.com").className).toContain("bg-poor-surface-soft")
     expect(within(rowFor("iodirectory.com")).getByTestId("rd-quality").getAttribute("data-calm")).toBe("true")
   })
 
@@ -1012,7 +1013,7 @@ describe("Referring Domains: states", () => {
     const empty = await screen.findByTestId("rd-empty")
     expect(empty.textContent).toBe("No toxic domains found.")
     expect(empty.getAttribute("data-kind")).toBe("success")
-    expect(empty.className).toContain("emerald")
+    expect(empty.className).toContain("text-good-ink-strong")
   })
 
   test("empty New and Lost tabs say so", async () => {

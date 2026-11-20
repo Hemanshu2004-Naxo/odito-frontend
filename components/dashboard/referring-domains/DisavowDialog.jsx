@@ -35,7 +35,7 @@ export default function DisavowDialog({ open, onOpenChange, domains, target, now
             <p data-testid="rd-disavow-count">
               The file will list <strong>{formatExact(preview.count)}</strong> {preview.count === 1 ? "domain" : "domains"} from your disavow list.
             </p>
-            <p className="flex items-start gap-2 rounded-lg border border-amber-300/70 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100" data-testid="rd-disavow-warning">
+            <p className="flex items-start gap-2 rounded-[12px] border border-fair-border bg-fair-surface-soft px-3 py-2 text-fair-ink" data-testid="rd-disavow-warning">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>{DISAVOW_WARNING}</span>
             </p>

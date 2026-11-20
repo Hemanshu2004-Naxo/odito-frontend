@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { X } from "lucide-react"
 import { useProject } from "@/contexts/ProjectContext"
 import { useReferringDomains } from "@/hooks/useReferringDomains"
@@ -35,10 +35,7 @@ export default function ReferringDomainsDashboard() {
   const projectId = activeProject?._id
   if (!projectId) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Referring Domains</h1>
-        <div className="rounded-xl border border-dashed border-border bg-card/50 p-8 text-sm text-muted-foreground">Select a project to see its referring domains.</div>
-      </div>
+      <div className="rounded-section border border-dashed border-line bg-card p-8 text-[14px] text-text-soft">Select a project to see its referring domains.</div>
     )
   }
   // Keyed by project: nothing about the previous project's tab, filters, selection or open row carries over.
@@ -83,10 +80,10 @@ function ProjectReferringDomains({ projectId, project }) {
   const toggleSelect = (d) => setSelected((prev) => { const next = new Set(prev); if (next.has(d)) next.delete(d); else next.add(d); return next })
   const toggleAll = (domains, on) => setSelected((prev) => { const next = new Set(prev); for (const d of domains) { if (on) next.add(d); else next.delete(d) } return next })
 
-  const exportPage = () => {
+  const exportPage = useCallback(() => {
     downloadCsv(referringDomainsCsvFileName(domain, state.tab === "all" ? "page" : `${state.tab}_page`), buildReferringDomainsCsv(page.rows))
     notify(`Exported ${formatExact(page.rows.length)} referring domains from this page.`, "success")
-  }
+  }, [domain, state.tab, page.rows, notify])
   const exportSelected = () => {
     const rows = page.loadedRows.filter((r) => selected.has(r.domain))
     downloadCsv(referringDomainsCsvFileName(domain, "selected"), buildReferringDomainsCsv(rows))
@@ -102,23 +99,24 @@ function ProjectReferringDomains({ projectId, project }) {
   }
   const reviewToxic = () => { update({ ...EMPTY_FILTERS, quality: [], tab: "toxic" }); scrollToTable() }
 
+  const openExportAll = useCallback(() => setExportOpen(true), [])
+  const openDisavow = useCallback(() => setDisavowOpen(true), [])
   const noFilters = rd.chips.length === 0
   const bulkCount = selected.size
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-[18px]">
       <ReferringDomainsHeader
         domain={domain}
         updatedAt={rd.updatedAt}
-        busy={rd.isFetching || disavowedTab}
         rowCount={page.rows.length}
         total={page.total}
         exportPageDisabled={page.status !== "success" || !page.rows.length}
         exportAllDisabled={page.status !== "success" || rd.built.tooMany || disavowedTab}
         disavowCount={lists.disavowed.length}
         onExportPage={exportPage}
-        onExportAll={() => setExportOpen(true)}
-        onExportDisavow={() => setDisavowOpen(true)}
+        onExportAll={openExportAll}
+        onExportDisavow={openDisavow}
       />
 
       {noDomain ? (
@@ -127,18 +125,18 @@ function ProjectReferringDomains({ projectId, project }) {
         <>
           <SummaryStrip summary={rd.summary} />
 
-          <div className="grid grid-cols-1 gap-4 @min-[1000px]/main:grid-cols-2">
+          <div className="grid grid-cols-1 gap-[18px] @min-[1000px]/main:grid-cols-2">
             <RankDistribution buckets={rd.buckets} state={state} onSelect={selectBucket} />
             <ToxicAlert toxic={rd.toxic} disavowedCount={lists.disavowed.length} onReview={reviewToxic} onDownload={() => setDisavowOpen(true)} />
           </div>
 
-          <div ref={tableRef} className="scroll-mt-4 space-y-4">
+          <div ref={tableRef} className="flex scroll-mt-4 flex-col gap-3.5">
             <FilterBar state={state} update={update} built={rd.built} activeCount={rd.chips.length} onClearAll={rd.clearFilters} />
             <ActiveFilters chips={rd.chips} onRemove={(chip) => update(chip.clear)} onClearAll={rd.clearFilters} />
             <TabsBar tab={state.tab} counts={rd.tabCounts} onTab={(tab) => update({ tab })} />
 
             {bulkCount > 0 ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm" role="region" aria-label="Bulk actions" data-testid="rd-bulk">
+              <div className="flex flex-wrap items-center gap-2 rounded-[14px] border border-indigo bg-indigo-surface px-4 py-2.5 text-[13px]" role="region" aria-label="Bulk actions" data-testid="rd-bulk">
                 <span className="mr-1 font-medium" data-testid="rd-bulk-count">{formatExact(bulkCount)} selected</span>
                 {disavowedTab ? (
                   <Button type="button" size="sm" variant="outline" onClick={() => bulk("undisavow")} disabled={lists.saving} data-testid="rd-bulk-undisavow">Remove selected from disavow</Button>

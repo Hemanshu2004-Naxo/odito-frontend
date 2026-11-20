@@ -42,15 +42,15 @@ export default function RankDistribution({ buckets, state, onSelect }) {
                   onClick={() => onSelect(b)}
                   aria-pressed={applied}
                   aria-label={`Rank ${label(b)}: ${formatExact(b.count)} referring domains. Show only these in the table.`}
-                  className="grid w-full grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="grid w-full grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-row-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
                   data-testid="rd-rank-bar"
                   data-key={b.key}
                 >
                   <span className={applied ? "font-semibold" : ""}>{label(b)}</span>
-                  <span className="h-5 overflow-hidden rounded bg-muted" role="presentation">
-                    <span className="block h-full rounded bg-[#0d1a3a] dark:bg-indigo-400" style={{ width: `${b.count === 0 ? 0 : Math.max(2, (b.count / max) * 100)}%` }} />
+                  <span className="h-5 overflow-hidden rounded bg-track" role="presentation">
+                    <span className="block h-full rounded bg-ink" style={{ width: `${b.count === 0 ? 0 : Math.max(2, (b.count / max) * 100)}%` }} />
                   </span>
-                  <span className="min-w-20 text-right tabular-nums text-muted-foreground" title={`${formatExact(b.count)} referring domains`}>
+                  <span className="min-w-20 text-right tabular-nums text-text-faint" title={`${formatExact(b.count)} referring domains`}>
                     {formatCompact(b.count)} <span className="text-xs">· {total > 0 ? formatPercent1((b.count / total) * 100) : "—"}</span>
                   </span>
                 </button>
@@ -58,7 +58,7 @@ export default function RankDistribution({ buckets, state, onSelect }) {
             )
           })}
         </ul>
-        <p className="mt-2 text-xs text-muted-foreground">Counts do not change with the table&apos;s tab, filters or the Dofollow switch.</p>
+        <p className="mt-2 text-xs text-text-faint">Counts do not change with the table&apos;s tab, filters or the Dofollow switch.</p>
       </SectionBoundary>
     </OverviewCard>
   )

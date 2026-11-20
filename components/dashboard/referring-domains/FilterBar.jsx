@@ -24,9 +24,9 @@ import { QUALITY, QUALITY_FILTER_HINT, QUALITY_KEYS } from "./constants"
 function Field({ label, error, children, htmlFor }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-muted-foreground">{label}</label>
+      <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-text-faint">{label}</label>
       {children}
-      {error ? <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p> : null}
+      {error ? <p role="alert" className="mt-1 text-xs text-poor-ink">{error}</p> : null}
     </div>
   )
 }
@@ -39,7 +39,7 @@ function DateFilter({ value, onCommit, error }) {
 function QualityChips({ selected, onToggle }) {
   return (
     <div className="min-w-0 @min-[900px]/main:col-span-2">
-      <span className="mb-1 block text-xs font-medium text-muted-foreground" id="rd-quality-label">Quality</span>
+      <span className="mb-1 block text-xs font-medium text-text-faint" id="rd-quality-label">Quality</span>
       <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="rd-quality-label" data-testid="rd-filter-quality">
         {QUALITY_KEYS.map((key) => {
           const t = QUALITY[key]
@@ -52,8 +52,8 @@ function QualityChips({ selected, onToggle }) {
               title={t.description}
               onClick={() => onToggle(key)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                active ? "border-[#0d1a3a] bg-[#0d1a3a] text-white dark:border-indigo-500 dark:bg-indigo-500" : "border-border/70 bg-card text-foreground hover:bg-muted",
+                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40",
+                active ? "border-ink bg-ink text-white" : "border-line bg-card text-foreground hover:border-line-hover",
               )}
             >
               <span className="size-2 rounded-full" style={{ backgroundColor: t.dot }} aria-hidden />
@@ -62,7 +62,7 @@ function QualityChips({ selected, onToggle }) {
           )
         })}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground" data-testid="rd-quality-hint">{QUALITY_FILTER_HINT}</p>
+      <p className="mt-1 text-xs text-text-faint" data-testid="rd-quality-hint">{QUALITY_FILTER_HINT}</p>
     </div>
   )
 }
@@ -73,7 +73,7 @@ function Controls({ state, update, built, disavowedTab }) {
     return (
       <div className="space-y-2">
         <div className="max-w-md"><TextFilter id="rd-q" label="Search your disavow list" placeholder="e.g. spam" value={state.q} onCommit={(q) => update({ q })} icon /></div>
-        <p className="text-xs text-muted-foreground" data-testid="rd-disavow-filter-note">These are the domains you marked to disavow. The other filters and sorting do not apply here: your saved list decides which rows appear.</p>
+        <p className="text-xs text-text-faint" data-testid="rd-disavow-filter-note">These are the domains you marked to disavow. The other filters and sorting do not apply here: your saved list decides which rows appear.</p>
       </div>
     )
   }
@@ -111,7 +111,7 @@ function Controls({ state, update, built, disavowedTab }) {
 
 function TooMany({ built }) {
   if (!built.tooMany) return null
-  return <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200" data-testid="rd-too-many">{built.message}</p>
+  return <p role="alert" className="rounded-[12px] border border-fair-border bg-fair-surface-soft px-3 py-2 text-[13px] text-fair-ink" data-testid="rd-too-many">{built.message}</p>
 }
 
 export default function FilterBar({ state, update, built, activeCount, onClearAll }) {
@@ -142,7 +142,7 @@ export default function FilterBar({ state, update, built, activeCount, onClearAl
     )
   }
   return (
-    <div className="space-y-3 rounded-2xl border border-border/60 bg-card p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]" data-testid="rd-filter-bar">
+    <div className="space-y-3 rounded-section border border-line bg-card p-5 " data-testid="rd-filter-bar">
       <h2 className="text-[15px] font-semibold tracking-tight">Filters</h2>
       <Controls state={state} update={update} built={built} disavowedTab={disavowedTab} />
       <TooMany built={built} />

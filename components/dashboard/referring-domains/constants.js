@@ -21,10 +21,10 @@ export const PROFILE_SCOPE_LABEL = "Whole profile (live links)"
 
 /** Quality tiers: label, the classes of their chip, and what they mean (the rules are the server's). */
 export const QUALITY = Object.freeze({
-  high: Object.freeze({ key: "high", label: "High", dot: "#16a34a", chip: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/40", description: "A strong site (rank 300 or more) with a low spam score (10 or less)" }),
-  medium: Object.freeze({ key: "medium", label: "Medium", dot: "#2563eb", chip: "bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/40", description: "A decent site (rank 150 or more) with a spam score of 30 or less" }),
-  low: Object.freeze({ key: "low", label: "Low", dot: "#64748b", chip: "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-500/15 dark:text-slate-300 dark:border-slate-500/40", description: "Everything else with a known rank and spam score" }),
-  toxic: Object.freeze({ key: "toxic", label: "Toxic", dot: "#dc2626", chip: "bg-red-100 text-red-800 border-red-300 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/40", description: "A spam score above 30, or a low-rank site with 100+ links that are almost all nofollow" }),
+  high: Object.freeze({ key: "high", label: "High", dot: "#16a34a", chip: "bg-good-surface-strong text-good-ink-strong border-good-border-strong", description: "A strong site (rank 300 or more) with a low spam score (10 or less)" }),
+  medium: Object.freeze({ key: "medium", label: "Medium", dot: "#2563eb", chip: "bg-blue-surface text-blue-ink border-blue-border", description: "A decent site (rank 150 or more) with a spam score of 30 or less" }),
+  low: Object.freeze({ key: "low", label: "Low", dot: "#64748b", chip: "bg-track text-text-soft border-line", description: "Everything else with a known rank and spam score" }),
+  toxic: Object.freeze({ key: "toxic", label: "Toxic", dot: "#dc2626", chip: "bg-poor-surface text-poor-ink border-poor-border-strong", description: "A spam score above 30, or a low-rank site with 100+ links that are almost all nofollow" }),
 })
 export const QUALITY_KEYS = Object.freeze(["high", "medium", "low", "toxic"])
 
