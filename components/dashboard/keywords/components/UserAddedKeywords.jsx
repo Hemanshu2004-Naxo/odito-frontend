@@ -449,6 +449,19 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, isLast, isResc
               {keyword.desktop_scan?.status === 'not_found_partial' ? 'Not ranked (partial)' : keyword.desktop_scan?.status === 'not_found_uncertain' ? 'Not ranked (uncertain)' : 'Not ranked'}
             </span>
           )}
+          {(scanFailed || getMobileState(keyword.mobile) === 'scan_error') && onRescan && !isScanning ? (
+            <button
+              type="button"
+              onClick={() => onRescan(keyword.keyword)}
+              disabled={isRescanning}
+              className="mt-1 inline-flex h-7 items-center gap-1 rounded-lg border border-fair-border bg-card px-2 text-[11px] font-extrabold text-fair-ink hover:bg-fair-surface focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40 disabled:cursor-not-allowed disabled:opacity-60"
+              title={scanFailed ? 'The last ranking check failed. Check this keyword again.' : 'The last mobile check failed. Check this keyword again.'}
+              data-testid="kw-retry"
+            >
+              <RefreshCw className={cn('size-3', isRescanning && 'animate-spin')} aria-hidden />
+              {isRescanning ? 'Retrying…' : 'Retry'}
+            </button>
+          ) : null}
         </div>
 
         {/* Actions: rescan + delete. While isScanning, this row is still the optimistic placeholder from useAddKeyword —

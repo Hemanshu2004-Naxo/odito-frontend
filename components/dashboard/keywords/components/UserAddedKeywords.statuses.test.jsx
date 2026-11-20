@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest"
-import { render } from "@testing-library/react"
+import { render, screen, fireEvent } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import UserAddedKeywords, { notRankedNote, isLowConfidence } from "./UserAddedKeywords"
 
@@ -56,3 +56,23 @@ describe("keyword table statuses", () => {
     expect(c.querySelector('[data-testid="mobile-not-ranked-note"]').textContent).toBe("Not in top 50 (1 unreadable)")
   })
 })
+
+describe("Retry on a failed check", () => {
+  const rows = (kw, onRescan) => render(withClient(<UserAddedKeywords data={{ domain: "example.com", location: "Nashik", keywords: [{ _id: "1", keyword: "best eye center", last_scan_status: "ok", ranking_urls: [], ...kw }] }} onRescan={onRescan} />))
+
+  it("a desktop scan error shows a visible Retry that rescans that keyword", () => {
+    const onRescan = vi.fn()
+    rows({ current_rank: null, last_scan_status: "error" }, onRescan)
+    fireEvent.click(screen.getByTestId("kw-retry"))
+    expect(onRescan).toHaveBeenCalledWith("best eye center")
+  })
+
+  it("a mobile-only scan error also offers Retry; healthy rows do not", () => {
+    rows({ current_rank: 4, mobile: { last_scan_status: "error", current_rank: null } }, vi.fn())
+    expect(screen.getByTestId("kw-retry")).toBeTruthy()
+    document.body.innerHTML = ""
+    rows({ current_rank: 4, mobile: { last_scan_status: "ok", current_rank: 6 } }, vi.fn())
+    expect(screen.queryByTestId("kw-retry")).toBeNull()
+  })
+})
+

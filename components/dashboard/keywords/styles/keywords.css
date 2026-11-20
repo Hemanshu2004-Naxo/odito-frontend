@@ -254,6 +254,20 @@
 
 .kw-actions-row { display: flex; gap: 4px; }
 
+/* The actions column stays in view at the right edge while the wide table scrolls sideways (otherwise Re-scan / Delete are off-screen). */
+@container main (min-width: 980px) {
+  .kw-grid > .kw-c-actions,
+  .kw-grid--head > div:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background: var(--card);
+    box-shadow: -10px 0 8px -8px rgba(11, 30, 75, 0.12);
+  }
+  .kw-grid--head > div:last-child { background: var(--surface-subtle); }
+  .kw-grid--row:hover > .kw-c-actions { background: var(--card); }
+}
+
 .kw-expand {
   /* The details panel pads itself (and is fluid inside the table width, so nothing scrolls sideways). */
   padding: 0;
