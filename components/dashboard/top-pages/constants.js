@@ -53,11 +53,11 @@ export const BASE_MIN_BACKLINKS = 1
 
 /** The status groups' look. `label` is what the badge says for a group with no code of its own. */
 export const STATUS = Object.freeze({
-  ok: Object.freeze({ key: "ok", chip: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/40", description: "The page loads normally" }),
-  redirect: Object.freeze({ key: "redirect", chip: "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40", description: "The page redirects to another URL" }),
-  error: Object.freeze({ key: "error", chip: "bg-red-100 text-red-800 border-red-300 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/40", description: "The page answers with an error" }),
-  blocked: Object.freeze({ key: "blocked", chip: "bg-orange-100 text-orange-900 border-orange-300 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40", description: "The server refuses the crawler (403). The page may load fine for visitors, but links to it can be lost if the crawler of a search engine is refused too" }),
-  unknown: Object.freeze({ key: "unknown", chip: "bg-muted text-muted-foreground border-border", description: "The status could not be read" }),
+  ok: Object.freeze({ key: "ok", chip: "bg-good-surface-strong text-good-ink-strong border-good-border-strong", description: "The page loads normally" }),
+  redirect: Object.freeze({ key: "redirect", chip: "bg-fair-surface text-fair-ink border-fair-border-strong", description: "The page redirects to another URL" }),
+  error: Object.freeze({ key: "error", chip: "bg-poor-surface text-poor-ink border-poor-border-strong", description: "The page answers with an error" }),
+  blocked: Object.freeze({ key: "blocked", chip: "bg-orange-surface text-orange-ink border-orange-ink/30", description: "The server refuses the crawler (403). The page may load fine for visitors, but links to it can be lost if the crawler of a search engine is refused too" }),
+  unknown: Object.freeze({ key: "unknown", chip: "bg-track text-text-soft border-line", description: "The status could not be read" }),
 })
 
 /** The opportunity flags (decided by the server): short label, tone and the full explanation. */
@@ -69,9 +69,9 @@ export const FLAGS = Object.freeze({
 })
 export const FLAG_IDS = Object.freeze(["wasted_links", "redirected_links", "links_no_traffic", "traffic_few_links"])
 export const FLAG_TONE = Object.freeze({
-  red: "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
-  amber: "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300",
-  blue: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+  red: "bg-poor-surface text-poor-ink",
+  amber: "bg-fair-surface text-fair-ink",
+  blue: "bg-blue-surface text-blue-ink",
 })
 /** Chips shown in a row before "+N". */
 export const MAX_ROW_FLAGS = 2

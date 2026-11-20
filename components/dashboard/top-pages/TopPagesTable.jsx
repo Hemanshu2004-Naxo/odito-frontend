@@ -44,7 +44,7 @@ function SortHead({ column, state, onSort }) {
     <button
       type="button"
       onClick={() => onSort(column.sort)}
-      className={cn("inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "text-foreground" : "text-foreground/80")}
+      className={cn("inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40", active ? "text-foreground" : "text-foreground/80")}
       aria-label={`Sort by ${column.label}${active ? `, currently ${rule.dir === "asc" ? "ascending" : "descending"}` : ""}`}
       data-testid={`tp-sort-${column.sort}`}
     >
@@ -168,7 +168,7 @@ export default function TopPagesTable({ page, state, update, onSort, viewKey, no
         <Fragment key={row.id}>
           <TableRow
             onClick={(e) => { if (!fromInteractive(e)) toggle(row) }}
-            className={cn("cursor-pointer", isOpen && "bg-muted/40", (row.statusGroup === "error" || row.statusGroup === "blocked") && row.flagIds.includes("wasted_links") && "bg-red-50/60 dark:bg-red-500/5")}
+            className={cn("cursor-pointer", isOpen && "bg-nav-hover", (row.statusGroup === "error" || row.statusGroup === "blocked") && row.flagIds.includes("wasted_links") && "bg-poor-surface-soft")}
             data-testid="tp-row"
             data-status-group={row.statusGroup}
             data-state={isOpen ? "open" : "closed"}
@@ -180,7 +180,7 @@ export default function TopPagesTable({ page, state, update, onSort, viewKey, no
                   onClick={() => toggle(row)}
                   aria-expanded={isOpen}
                   aria-label={`Details for ${row.address}`}
-                  className="mt-0.5 grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="mt-0.5 grid size-6 shrink-0 place-items-center rounded text-text-faint hover:bg-track focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
                   data-testid="tp-expand"
                 >
                   <ChevronRight className={cn("size-4 transition-transform", isOpen && "rotate-90")} aria-hidden />
@@ -193,7 +193,7 @@ export default function TopPagesTable({ page, state, update, onSort, viewKey, no
           </TableRow>
           {isOpen ? (
             <TableRow className="hover:bg-transparent" data-testid="tp-expanded-row">
-              <TableCell colSpan={COLUMNS.length + 2} className="whitespace-normal bg-muted/20 p-0">
+              <TableCell colSpan={COLUMNS.length + 2} className="whitespace-normal bg-zebra p-0">
                 <PinnedToViewport><div className="p-4"><ExpandedPage row={row} referringDomainsTotal={referringDomainsTotal} /></div></PinnedToViewport>
               </TableCell>
             </TableRow>
@@ -208,22 +208,22 @@ export default function TopPagesTable({ page, state, update, onSort, viewKey, no
   const empty = noMatch ? emptyMessage({ state, noFilters }) : flagOnlyEmpty ? { kind: "filtered", text: "No pages match these filters" } : null
 
   return (
-    <section className="rounded-2xl border border-border/60 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.04)]" aria-label="Pages" data-testid="tp-results">
+    <section className="rounded-section border border-line bg-card " aria-label="Pages" data-testid="tp-results">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4">
         <h2 className="text-[15px] font-semibold tracking-tight">All linked pages</h2>
-        <p className="text-sm text-muted-foreground" aria-live="polite" data-testid="tp-showing">{showing ?? <Skel className="inline-block h-4 w-44 align-middle" />}</p>
+        <p className="text-sm text-text-faint" aria-live="polite" data-testid="tp-showing">{showing ?? <Skel className="inline-block h-4 w-44 align-middle" />}</p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 pt-1">
-        <p className="text-xs text-muted-foreground" data-testid="tp-table-notes">
+        <p className="text-xs text-text-faint" data-testid="tp-table-notes">
           {flagFiltered ? <span data-testid="tp-flag-note">{FLAG_FILTER_HINT} </span> : null}
           {merged ? <span data-testid="tp-merge-note">Counts of merged pages are approximate sums of their variants.</span> : null}
         </p>
         <label className="flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Sort by</span>
+          <span className="text-text-faint">Sort by</span>
           <select
             value={rule.field}
             onChange={(e) => update({ sort: { field: e.target.value, dir: rule.dir } })}
-            className="h-8 rounded-md border border-input bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-8 rounded-md border border-input bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
             data-testid="tp-sort-select"
           >
             {SORT_OPTIONS.map((o) => <option key={o.field} value={o.field}>{o.label}</option>)}
@@ -239,7 +239,7 @@ export default function TopPagesTable({ page, state, update, onSort, viewKey, no
       ) : empty ? (
         <div className="p-5">
           {empty.kind === "filtered" ? (
-            <div className="flex min-h-24 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground" data-testid="tp-empty" data-kind="filtered">
+            <div className="flex min-h-24 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-6 text-center text-sm text-text-faint" data-testid="tp-empty" data-kind="filtered">
               <span>{empty.text}</span>
               <Button type="button" variant="outline" size="sm" onClick={onClearAll}>Clear filters</Button>
             </div>
@@ -248,13 +248,13 @@ export default function TopPagesTable({ page, state, update, onSort, viewKey, no
               <CheckCircle2 className="size-4" aria-hidden />{empty.text}
             </div>
           ) : (
-            <div className="flex min-h-24 items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground" data-testid="tp-empty" data-kind="none">{empty.text}</div>
+            <div className="flex min-h-24 items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 px-4 py-6 text-center text-sm text-text-faint" data-testid="tp-empty" data-kind="none">{empty.text}</div>
           )}
         </div>
       ) : (
         <div className={cn("mt-2 transition-opacity", page.stale && "opacity-60")} aria-busy={page.stale || undefined} data-testid="tp-table" data-stale={page.stale ? "true" : "false"}>
           <Table className="min-w-[1080px]">
-            <TableHeader className="bg-muted/50 [&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-muted-foreground">
+            <TableHeader className="bg-surface-subtle [&_th]:text-[11px] [&_th]:font-extrabold [&_th]:uppercase [&_th]:tracking-[0.05em] [&_th]:text-text-faint">
               <TableRow>
                 <TableHead className="sticky left-0 z-[1] h-auto bg-card py-2 pl-9 align-bottom leading-tight">Page</TableHead>
                 {COLUMNS.map((c) => <Head key={c.key} column={c} state={state} onSort={onSort} trafficTruncated={trafficTruncated} />)}

@@ -16,7 +16,7 @@ const n = (v) => (v === null || v === undefined ? MISSING : formatExact(v))
 function Stat({ label, children, testId }) {
   return (
     <div className="min-w-0" data-testid={testId}>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dt className="text-xs text-text-faint">{label}</dt>
       <dd className="mt-0.5 break-words text-sm font-medium tabular-nums">{children}</dd>
     </div>
   )
@@ -27,8 +27,8 @@ function Info({ label, value, testId, warn }) {
   if (value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length)) return null
   return (
     <div className="min-w-0" data-testid={testId}>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-0.5 break-words text-sm", warn && "text-amber-700 dark:text-amber-300")}>{value}</dd>
+      <dt className="text-xs text-text-faint">{label}</dt>
+      <dd className={cn("mt-0.5 break-words text-sm", warn && "text-fair-ink")}>{value}</dd>
     </div>
   )
 }
@@ -63,14 +63,14 @@ export default function ExpandedPage({ row, referringDomainsTotal }) {
       ) : null}
 
       {row.variants ? (
-        <div className="rounded-lg border border-border/60" data-testid="tp-variant-list">
-          <p className="border-b border-border/60 bg-muted/30 px-3 py-2 text-sm font-medium">{row.variantCount} variants of this page <span className="font-normal text-muted-foreground">(counts above are sums — approximate)</span></p>
+        <div className="rounded-lg border border-line" data-testid="tp-variant-list">
+          <p className="border-b border-line bg-zebra px-3 py-2 text-sm font-medium">{row.variantCount} variants of this page <span className="font-normal text-text-faint">(counts above are sums — approximate)</span></p>
           <ul className="divide-y divide-border/60">
             {row.variants.map((v) => (
               <li key={v.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2 text-sm" data-testid="tp-variant">
                 <StatusBadge row={v} />
                 <a href={v.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate hover:underline" title={v.url} data-testid="tp-variant-url">{v.url}</a>
-                {v.locationLabel ? <span className="truncate text-xs text-muted-foreground" title={v.location}>→ {v.locationLabel}</span> : null}
+                {v.locationLabel ? <span className="truncate text-xs text-text-faint" title={v.location}>→ {v.locationLabel}</span> : null}
                 <span className="flex items-center gap-4 tabular-nums">
                   <ReferringDomainsCell row={v} total={referringDomainsTotal} />
                   <BacklinksCell row={v} />
@@ -90,11 +90,11 @@ export default function ExpandedPage({ row, referringDomainsTotal }) {
         <BreakdownBarCard title="Linking site types" description="What kind of site links here (a site can have several types)" state={OK} breakdown={row.breakdowns.platforms} testId="tp-chart-platforms" labelWidth={130} />
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border/60 bg-muted/20 p-4 @min-[640px]/main:grid-cols-3 @min-[1000px]/main:grid-cols-6" data-testid="tp-stats">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-line bg-muted/20 p-4 @min-[640px]/main:grid-cols-3 @min-[1000px]/main:grid-cols-6" data-testid="tp-stats">
         <Stat label="Referring main domains" testId="tp-stat-main">{n(row.stats.referringMainDomains)}</Stat>
         <Stat label="Referring pages" testId="tp-stat-pages">
           {n(row.stats.referringPages)}
-          {row.stats.referringPagesDofollow !== null ? <span className="block text-xs font-normal text-muted-foreground">{formatExact(row.stats.referringPagesDofollow)} dofollow · {formatExact(row.stats.referringPagesNofollow)} nofollow</span> : null}
+          {row.stats.referringPagesDofollow !== null ? <span className="block text-xs font-normal text-text-faint">{formatExact(row.stats.referringPagesDofollow)} dofollow · {formatExact(row.stats.referringPagesNofollow)} nofollow</span> : null}
         </Stat>
         <Stat label="Referring IPs" testId="tp-stat-ips">{n(row.stats.referringIps)}</Stat>
         <Stat label="Subnets" testId="tp-stat-subnets">{n(row.stats.referringSubnets)}</Stat>
@@ -105,7 +105,7 @@ export default function ExpandedPage({ row, referringDomainsTotal }) {
       {hasOnPage ? (
         <div className="space-y-2" data-testid="tp-onpage">
           <h3 className="text-sm font-semibold">On the page</h3>
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 @min-[700px]/main:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg border border-line p-4 @min-[700px]/main:grid-cols-2">
             <Info label="Title" value={o.title} testId="tp-info-title" />
             <Info label="H1" value={o.h1.join(" · ")} testId="tp-info-h1" />
             <Info

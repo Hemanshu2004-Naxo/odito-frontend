@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { AlertTriangle, Loader2 } from "lucide-react"
 import { useProject } from "@/contexts/ProjectContext"
 import { useTopPages } from "@/hooks/useTopPages"
@@ -31,10 +31,7 @@ export default function TopPagesDashboard() {
   const projectId = activeProject?._id
   if (!projectId) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Top linked pages</h1>
-        <div className="rounded-xl border border-dashed border-border bg-card/50 p-8 text-sm text-muted-foreground">Select a project to see its top pages.</div>
-      </div>
+      <div className="rounded-section border border-dashed border-line bg-card p-8 text-[14px] text-text-soft">Select a project to see its top pages.</div>
     )
   }
   // Keyed by project: nothing about the previous project's tab, filters or open row carries over.
@@ -56,10 +53,11 @@ function ProjectTopPages({ projectId, project }) {
 
   const openTab = (tab) => { update({ tab }); tableRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }) }
 
-  const exportPage = () => {
+  const openExportAll = useCallback(() => setExportOpen(true), [])
+  const exportPage = useCallback(() => {
     downloadCsv(topPagesCsvFileName(domain, state.tab === "all" ? "page" : `${state.tab}_page`), buildTopPagesCsv(page.rows))
     notify(`Exported ${formatExact(page.rows.length)} pages from this page.`, "success")
-  }
+  }, [domain, state.tab, page.rows, notify])
   const copyUrl = async (row) => {
     try {
       await navigator.clipboard.writeText(row.url)
@@ -70,33 +68,32 @@ function ProjectTopPages({ projectId, project }) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-[18px]">
       <TopPagesHeader
         domain={domain}
         updatedAt={tp.updatedAt}
         pageCount={tp.counts.data?.pages ?? null}
-        busy={tp.isFetching}
         rowCount={page.rows.length}
         total={page.total}
         exportPageDisabled={page.status !== "success" || !page.rows.length}
         exportAllDisabled={page.status !== "success" || tp.built.tooMany}
         onExportPage={exportPage}
-        onExportAll={() => setExportOpen(true)}
+        onExportAll={openExportAll}
       />
 
       {noDomain ? (
         <ErrorNote>This project&apos;s website URL does not have a public domain name, so its pages cannot be loaded. Update the project URL in Settings.</ErrorNote>
       ) : (
         <>
-          <SummaryStrip counts={tp.counts} summary={tp.summary} onOpenTab={openTab} />
+          <SummaryStrip counts={tp.counts} summary={tp.summary} tab={state.tab} onOpenTab={openTab} />
 
-          <div ref={tableRef} className="scroll-mt-4 space-y-4">
+          <div ref={tableRef} className="flex scroll-mt-4 flex-col gap-3.5">
             <FilterBar state={state} update={update} built={tp.built} activeCount={tp.chips.length} onClearAll={tp.clearFilters} />
             <ActiveFilters chips={tp.chips} onRemove={(chip) => update(chip.clear)} onClearAll={tp.clearFilters} />
             <TabsBar tab={state.tab} counts={tp.tabCounts} onTab={(tab) => update({ tab })} merge={state.merge} onMerge={(merge) => update({ merge, page: state.page })} />
 
             {tp.traffic.failed ? (
-              <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200" data-testid="tp-traffic-warning">
+              <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px] border border-fair-border bg-fair-surface-soft px-3 py-2 text-[13px] text-fair-ink" data-testid="tp-traffic-warning">
                 <AlertTriangle className="size-4 shrink-0" aria-hidden />
                 <span>The estimated traffic could not be loaded, so that column shows “—”. Everything else is up to date.</span>
                 <Button type="button" variant="outline" size="sm" onClick={tp.traffic.retry} disabled={tp.traffic.retrying} data-testid="tp-traffic-retry">
@@ -120,7 +117,7 @@ function ProjectTopPages({ projectId, project }) {
           </div>
 
           <FixFirst fixFirst={tp.fixFirst} onOpenErrors={() => openTab("errors")} />
-          <p className="text-xs text-muted-foreground">Data from the DataForSEO Backlinks API (backlinks/domain_pages). Page status from the latest crawl.</p>
+          <p className="m-0 text-[12px] text-text-faint">Data from the DataForSEO Backlinks API (backlinks/domain_pages). Page status from the latest crawl.</p>
 
           <ExportDialog
             open={exportOpen}

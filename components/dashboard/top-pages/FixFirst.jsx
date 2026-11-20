@@ -33,29 +33,29 @@ export default function FixFirst({ fixFirst, onOpenErrors }) {
   const rows = fixFirst.status === "success" ? fixFirst.rows : []
   const blocked = rows.some((r) => r.statusCode === 403 || r.statusGroup === "blocked")
   return (
-    <section className="rounded-2xl px-5 py-5 text-white shadow-sm dark:ring-1 dark:ring-white/10" style={{ background: "#0d1a3a" }} aria-labelledby="tp-fix-title" data-testid="tp-fix">
+    <section className="rounded-[22px] bg-[#0B1E4B] p-5 text-white" aria-labelledby="tp-fix-title" data-testid="tp-fix">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="tp-fix-title" className="text-lg font-semibold">Redirect plan</h2>
-          <p className="text-sm text-white/75" data-testid="tp-fix-scope">The error pages with the most backlinks, and what to do · {PROFILE_SCOPE_LABEL}</p>
+          <h2 id="tp-fix-title" className="m-0 text-[18px]">Redirect plan</h2>
+          <p className="m-0 text-[12px] text-on-ink-muted" data-testid="tp-fix-scope">The error pages with the most backlinks, and what to do · {PROFILE_SCOPE_LABEL}</p>
         </div>
-        <button type="button" onClick={onOpenErrors} className="rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-[#0d1a3a] hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" data-testid="tp-fix-all">See all error pages</button>
+        <button type="button" onClick={onOpenErrors} className="h-10 rounded-[12px] bg-mint px-3.5 text-[13px] font-extrabold text-on-mint hover:opacity-90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-white" data-testid="tp-fix-all">See all error pages</button>
       </div>
 
       <div className="mt-4">
         {fixFirst.status === "error" ? <SectionError message={fixFirst.error?.message} onRetry={fixFirst.refetch} /> : null}
         {fixFirst.status === "loading" ? <div className="space-y-2" aria-hidden data-testid="tp-fix-skeleton">{Array.from({ length: 3 }, (_, i) => <Skel key={i} className="h-14 w-full bg-white/10" />)}</div> : null}
         {fixFirst.status === "success" ? (
-          <ol className="space-y-2" data-testid="tp-fix-list">
+          <ol className="m-0 flex list-none flex-col gap-1.5 p-0" data-testid="tp-fix-list">
             {rows.map((row) => (
-              <li key={row.id} className="grid items-center gap-x-4 gap-y-2 rounded-xl bg-white/[0.06] px-4 py-3 @min-[900px]/main:grid-cols-[minmax(0,1.1fr)_auto_minmax(0,1.6fr)_auto]" data-testid="tp-fix-row">
+              <li key={row.id} className="grid items-center gap-x-4 gap-y-2 rounded-[12px] bg-white/[0.06] px-3 py-2.5 @min-[900px]/main:grid-cols-[minmax(0,1.1fr)_auto_minmax(0,1.6fr)_auto]" data-testid="tp-fix-row">
                 <div className="flex min-w-0 items-center gap-2">
                   <StatusBadge row={row} className="shrink-0" />
-                  <a href={row.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 font-mono text-sm text-rose-200 hover:underline" title={row.url} data-testid="tp-fix-url">
+                  <a href={row.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 font-mono text-sm text-[#FFB4C3] hover:underline" title={row.url} data-testid="tp-fix-url">
                     <span className="truncate">{row.address}</span><ExternalLink className="size-3 shrink-0 opacity-60" aria-hidden />
                   </a>
                 </div>
-                <ArrowRight className="hidden size-4 text-emerald-300 @min-[900px]/main:block" aria-hidden />
+                <ArrowRight className="hidden size-4 text-mint @min-[900px]/main:block" aria-hidden />
                 <p className="min-w-0 text-sm text-white/85" data-testid="tp-fix-text">{describeWaste(row)}</p>
                 <div className="flex shrink-0 flex-wrap items-center gap-3 text-sm tabular-nums">
                   <span title="Backlinks"><strong data-testid="tp-fix-backlinks">{formatExact(row.backlinks ?? 0)}</strong> <span className="text-white/70">links</span></span>
@@ -66,7 +66,7 @@ export default function FixFirst({ fixFirst, onOpenErrors }) {
             ))}
           </ol>
         ) : null}
-        {blocked ? <p className="mt-4 text-sm text-white/80" data-testid="tp-fix-blocked">{BLOCKED_NOTE}</p> : null}
+        {blocked ? <p className="m-0 mt-4 text-[12px] text-on-ink-muted" data-testid="tp-fix-blocked">{BLOCKED_NOTE}</p> : null}
       </div>
     </section>
   )

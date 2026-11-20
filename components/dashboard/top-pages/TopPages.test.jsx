@@ -31,6 +31,7 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
 }))
 
 import TopPagesDashboard from "./TopPagesDashboard"
+import { withPageHeader } from "@/test-utils/pageHeader"
 import { REAL_PAGES, REAL_PAGES_ERRORS, REAL_PAGES_OK, REAL_PAGES_REDIRECTS } from "./testFixtures"
 import { REAL_LIVE as SUMMARY } from "../backlinks-overview/testFixtures"
 
@@ -77,7 +78,7 @@ const lastPage = () => pageCalls().at(-1)
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(createElement(QueryClientProvider, { client }, createElement(TopPagesDashboard)))
+  return render(createElement(QueryClientProvider, { client }, withPageHeader(createElement(TopPagesDashboard))))
 }
 const rowEls = () => screen.getAllByTestId("tp-row")
 const tab = (id) => screen.getByTestId(`tp-tab-${id}`)
@@ -128,16 +129,16 @@ describe("Top Pages: first load", () => {
     expect(screen.queryByRole("alert")).toBeNull()
   })
 
-  test("'Do your linked pages load?': errors of all pages, the wasted backlinks, the split and the three tiles (whole profile)", async () => {
+  test("the five key-number boxes (whole profile): linked pages, errors, redirects, working, wasted backlinks", async () => {
     renderPage()
     await screen.findByTestId("tp-summary")
     expect(screen.getByTestId("tp-summary-scope").textContent).toBe("Whole profile (live links)")
-    await waitFor(() => expect(screen.getByTestId("tp-sum-errors-headline").textContent).toBe("2 of 518"))
-    await waitFor(() => expect(screen.getByTestId("tp-sum-broken").textContent).toBe("1.6K backlinks"))
-    expect(screen.getByTestId("tp-sum-errors").textContent).toBe("Error pages4xx or 5xx · links wasted2")
-    expect(screen.getByTestId("tp-sum-redirects").textContent).toBe("Redirected3xx · links still count40")
-    expect(screen.getByTestId("tp-sum-working").textContent).toBe("Working2xx OK476") // 518 − 2 − 40
-    expect(screen.getByTestId("tp-sum-bar").getAttribute("aria-label")).toBe("2 errors, 40 redirected, 476 working")
+    await waitFor(() => expect(screen.getByTestId("tp-sum-all").textContent).toBe("Linked pagesShowing518Your pages other sites link to"))
+    await waitFor(() => expect(screen.getByTestId("tp-sum-broken").textContent).toBe("Wasted backlinks1.6KPoint to error pages"))
+    expect(screen.getByTestId("tp-sum-errors").textContent).toBe("Error pages24xx or 5xx · links wasted")
+    expect(screen.getByTestId("tp-sum-redirects").textContent).toBe("Redirected403xx · links still count")
+    expect(screen.getByTestId("tp-sum-working").textContent).toBe("Working4762xx OK") // 518 − 2 − 40
+    expect(screen.getByTestId("tp-sum-all").getAttribute("aria-pressed")).toBe("true") // the All tab is open
     expect(screen.getByTestId("tp-about").textContent).toBe("Your pages that other sites link to · 518 pages")
   })
 

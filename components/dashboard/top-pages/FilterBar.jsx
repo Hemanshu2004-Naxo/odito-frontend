@@ -22,9 +22,9 @@ import { FLAGS, FLAG_FILTER_HINT, FLAG_IDS, FLAG_TONE } from "./constants"
 function Field({ label, error, children, htmlFor }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-muted-foreground">{label}</label>
+      <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-text-faint">{label}</label>
       {children}
-      {error ? <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p> : null}
+      {error ? <p role="alert" className="mt-1 text-xs text-poor-ink">{error}</p> : null}
     </div>
   )
 }
@@ -37,7 +37,7 @@ function DateFilter({ value, onCommit, error }) {
 function FlagChips({ selected, onToggle }) {
   return (
     <div className="min-w-0 @min-[900px]/main:col-span-2">
-      <span className="mb-1 block text-xs font-medium text-muted-foreground" id="tp-flags-label">Opportunity flags</span>
+      <span className="mb-1 block text-xs font-medium text-text-faint" id="tp-flags-label">Opportunity flags</span>
       <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="tp-flags-label" data-testid="tp-filter-flags">
         {FLAG_IDS.map((id) => {
           const f = FLAGS[id]
@@ -50,8 +50,8 @@ function FlagChips({ selected, onToggle }) {
               title={f.message}
               onClick={() => onToggle(id)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                active ? "border-[#0d1a3a] bg-[#0d1a3a] text-white dark:border-indigo-500 dark:bg-indigo-500" : "border-border/70 bg-card text-foreground hover:bg-muted",
+                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40",
+                active ? "border-ink bg-ink text-white" : "border-line bg-card text-foreground hover:border-line-hover",
               )}
             >
               <span className={cn("size-2 rounded-full", FLAG_TONE[f.tone])} aria-hidden />
@@ -60,7 +60,7 @@ function FlagChips({ selected, onToggle }) {
           )
         })}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground" data-testid="tp-flags-hint">{FLAG_FILTER_HINT}</p>
+      <p className="mt-1 text-xs text-text-faint" data-testid="tp-flags-hint">{FLAG_FILTER_HINT}</p>
     </div>
   )
 }
@@ -121,7 +121,7 @@ export default function FilterBar({ state, update, built, activeCount, onClearAl
     )
   }
   return (
-    <div className="space-y-3 rounded-2xl border border-border/60 bg-card p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]" data-testid="tp-filter-bar">
+    <div className="space-y-3 rounded-section border border-line bg-card p-5 " data-testid="tp-filter-bar">
       <h2 className="text-[15px] font-semibold tracking-tight">Filters</h2>
       <Controls state={state} update={update} built={built} />
       <TooMany built={built} />
