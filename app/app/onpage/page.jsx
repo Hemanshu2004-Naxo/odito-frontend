@@ -1,6 +1,7 @@
 "use client"
 
 import { Suspense, useMemo, useState } from "react"
+import { Loader2, RotateCw } from "lucide-react"
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useProject } from "@/contexts/ProjectContext"
 import IssueDetailView, { WORDPRESS_FIXABLE_ISSUE_TYPES } from "@/components/dashboard/issues/IssueDetailView"
@@ -8,7 +9,9 @@ import OnPageIssuesView from "@/components/dashboard/issues/OnPageIssuesView"
 import { IMAGE_ALT_ISSUE_ID } from "@/components/dashboard/issues/imageAltFix"
 import { ORGANIZATION_ISSUE_IDS } from "@/components/recommendations/organizationIntent"
 import PageDetailView from "@/app/onpage/components/PageDetailView"
-import { useOnPageIssues, usePageIssues } from '@/hooks/useDashboardQueries'
+import { useOnPageIssues, usePageIssues, useAuditHistory } from '@/hooks/useDashboardQueries'
+import { useAuditTrigger } from '@/hooks/useAuditTrigger'
+import { Button } from "@/components/ui/button"
 
 // Issue types Odito can write the fix for (shown as "Auto-fix"): the same lists the fix panels use.
 const AUTO_FIX_IDS = new Set([...Object.keys(WORDPRESS_FIXABLE_ISSUE_TYPES), IMAGE_ALT_ISSUE_ID, ...ORGANIZATION_ISSUE_IDS])
@@ -24,6 +27,23 @@ function OnPageContent() {
 
   const issues = useMemo(() => onPageResponse?.data?.issues || [], [onPageResponse])
   const summary = onPageResponse?.data?.summary || null
+
+  // Reference header: "Audit #1 · Oct 21, 2026 · N pages scanned" and a Recheck button (the free Quick Recheck, no recrawl credit).
+  const latestRun = (useAuditHistory(activeProject?._id).data?.data ?? [])[0] ?? null
+  const auditDate = latestRun?.completedAt ? new Date(latestRun.completedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null
+  const auditLabel = [latestRun?.auditNumber ? `Audit #${latestRun.auditNumber}` : null, auditDate].filter(Boolean).join(" · ") || null
+  const { isVerifying, verifyError, startQuickRecheck } = useAuditTrigger(activeProject?._id)
+  const recheckDisabled = isVerifying || !activeProject?._id || activeProject?.crawl_status === 'running'
+  const headerActions = useMemo(() => (
+    <>
+      {verifyError && <span role="alert" className="max-w-56 text-right text-xs text-poor-ink">{verifyError}</span>}
+      <Button variant="outline" size="lg" onClick={startQuickRecheck} disabled={recheckDisabled}
+        title="Refresh SEO, Accessibility and AI Visibility without running a full audit. Does not use a manual recrawl credit.">
+        {isVerifying ? <Loader2 className="animate-spin" aria-hidden="true" /> : <RotateCw aria-hidden="true" />}
+        {isVerifying ? "Rechecking…" : "Recheck"}
+      </Button>
+    </>
+  ), [isVerifying, verifyError, startQuickRecheck, recheckDisabled])
 
   if (loading) {
     return (
@@ -112,6 +132,8 @@ function OnPageContent() {
           projectId={activeProject?._id}
           autoFixIds={AUTO_FIX_IDS}
           error={error}
+          auditLabel={auditLabel}
+          headerActions={headerActions}
           onOpenIssue={(code, url) =>
             router.push(`/app/onpage?issue=${encodeURIComponent(code)}${url ? `&url=${encodeURIComponent(url)}` : ""}`)
           }

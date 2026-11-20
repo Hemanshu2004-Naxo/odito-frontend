@@ -16,7 +16,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react"
  * @typedef {Object} PageHeaderConfig
  * @property {string} [title]        h1 text (reference: 24px on sub-pages, 22px on Dashboard)
  * @property {React.ReactNode} [subtitle]  13px line under the title (Dashboard: "Audit #1 · …")
- * @property {{ label: string, href?: string }[] | null} [breadcrumb]  null hides it
+ * @property {{ label: string, href?: string, current?: boolean }[] | null} [breadcrumb]  null hides it; `current` = the bold last crumb
  * @property {React.ReactNode} [meta]     right-aligned 12px note ("Updated Nov 16, 2026")
  * @property {React.ReactNode} [actions]  page buttons, rendered before the shell's own
  * @property {"page" | "dashboard"} [size] "dashboard" = 22px title with subtitle below

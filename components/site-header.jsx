@@ -30,6 +30,12 @@ import { getRemainingCredits, getRemainingPages } from "@/lib/subscription"
 // ("Dashboard / SEO / Rankings & traffic").
 const SEO_SECTION_IDS = new Set(["site-audit", "domain-overview", "off-page", "ai-search", "google-data"])
 
+// Where the design reference's page title differs from the sidebar label. Used as the server-rendered
+// default so the title doesn't change when the page sets its own header after hydration.
+const REFERENCE_TITLES = {
+  "/app/onpage": "On-Page issues",
+}
+
 // Titles for routes the sidebar does not list.
 const FALLBACK_TITLES = {
   "/": "Dashboard",
@@ -73,7 +79,7 @@ export function getDefaultPageHeader(pathname) {
   const crumbs = [{ label: "Dashboard", href: "/app/dashboard" }]
   if (SEO_SECTION_IDS.has(best.section.id)) crumbs.push({ label: "SEO" })
   if (best.section.label) crumbs.push({ label: best.section.label, href: best.section.items[0]?.href })
-  return { title: best.label, breadcrumb: crumbs }
+  return { title: REFERENCE_TITLES[pathname] ?? best.label, breadcrumb: crumbs }
 }
 
 function initialsOf(user) {
@@ -153,7 +159,9 @@ export function SiteHeader({ user }) {
             {breadcrumb.map((c, i) => (
               <span key={`${c.label}-${i}`}>
                 {i > 0 && " / "}
-                {c.href ? (
+                {c.current ? (
+                  <span aria-current="page" className="font-bold text-foreground">{c.label}</span>
+                ) : c.href ? (
                   <Link href={c.href} className="text-text-faint hover:text-foreground hover:underline underline-offset-2">
                     {c.label}
                   </Link>

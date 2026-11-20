@@ -9,6 +9,20 @@ vi.mock('@/hooks/useDashboardQueries', () => ({
 }))
 
 import OnPageIssuesView from './OnPageIssuesView'
+import { PageHeaderProvider, usePageHeaderConfig } from '@/components/layout/page-header-context'
+
+// The title, breadcrumb and audit line go to the shell header: read back what the view asked for.
+function HeaderProbe() {
+  const h = usePageHeaderConfig()
+  if (!h) return null
+  return (
+    <div data-testid="page-header">
+      <h1>{h.title}</h1>
+      <span>{h.breadcrumb.map((c) => c.label).join(' / ')}</span>
+      {h.meta}
+    </div>
+  )
+}
 
 const issues = [
   { issue_code: 'images_missing_alt_text', title: 'Images missing alt text', severity: 'high', category: 'Images', pages_affected: 4, page_urls: ['https://a.com/', 'https://a.com/x'] },
@@ -17,14 +31,25 @@ const issues = [
 const summary = { total_pages_analyzed: 5 }
 const setup = (props = {}) => {
   const onOpenIssue = vi.fn()
-  render(<OnPageIssuesView issues={issues} summary={summary} projectId="p" autoFixIds={new Set(['images_missing_alt_text'])} onOpenIssue={onOpenIssue} {...props} />)
+  render(
+    <PageHeaderProvider>
+      <HeaderProbe />
+      <OnPageIssuesView issues={issues} summary={summary} projectId="p" autoFixIds={new Set(['images_missing_alt_text'])} onOpenIssue={onOpenIssue} {...props} />
+    </PageHeaderProvider>
+  )
   return onOpenIssue
 }
 
 describe('OnPageIssuesView', () => {
+  it('puts title, breadcrumb and the audit line in the page header', () => {
+    setup({ auditLabel: 'Audit #3 · Oct 21, 2026' })
+    expect(screen.getByRole('heading', { name: 'On-Page issues' })).toBeInTheDocument()
+    expect(screen.getByText('Dashboard / SEO / On-Page')).toBeInTheDocument()
+    expect(screen.getByText('Audit #3 · Oct 21, 2026 · 5 pages scanned')).toBeInTheDocument()
+  })
+
   it('shows the cards, quick win and the issue list', () => {
     setup()
-    expect(screen.getByRole('heading', { name: 'On-Page issues' })).toBeInTheDocument()
     expect(screen.getByText('High priority')).toBeInTheDocument()
     expect(screen.getByText(/Quick win/)).toBeInTheDocument()
     expect(screen.getByText('Images missing alt text')).toBeInTheDocument()
