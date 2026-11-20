@@ -13,16 +13,16 @@ export default function OneLineBanner({ line, loading }) {
   return (
     <section
       aria-label="In one line"
-      className="flex flex-col gap-4 rounded-2xl bg-[#0d1a3a] px-5 py-4 text-white shadow-sm @min-[800px]/main:flex-row @min-[800px]/main:items-center dark:bg-[#111c3d] dark:ring-1 dark:ring-white/10"
+      className="flex flex-wrap items-center gap-4 rounded-section bg-[#0B1E4B] px-5 py-[18px] text-white dark:ring-1 dark:ring-white/10"
       data-testid="do-one-line"
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-400/90 text-[#0d1a3a]" aria-hidden>
-        <Sparkles className="size-4" />
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-accent-cyan text-[#0B1E4B]" aria-hidden>
+        <Sparkles className="size-5" strokeWidth={2.2} />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">In one line</p>
+      <div className="flex min-w-[260px] flex-1 flex-col gap-1">
+        <p className="m-0 text-[12px] font-extrabold uppercase tracking-[0.08em] text-mint">In one line</p>
         {line ? (
-          <p className="mt-0.5 text-[15px] leading-snug text-white/95" data-testid="do-one-line-text">{line.text}</p>
+          <p className="m-0 text-[16px] leading-[1.5] text-white" data-testid="do-one-line-text">{line.text}</p>
         ) : (
           <div className="mt-1.5 space-y-1.5"><Skel className="h-4 w-full bg-white/15" /><Skel className="h-4 w-2/3 bg-white/15" /></div>
         )}
@@ -30,7 +30,7 @@ export default function OneLineBanner({ line, loading }) {
       {line?.cta ? (
         <Link
           href={line.cta.href}
-          className="inline-flex shrink-0 items-center justify-center self-start rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-[#0d1a3a] transition-colors hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white @min-[800px]/main:self-center"
+          className="inline-flex h-[42px] shrink-0 items-center justify-center rounded-control bg-mint px-4 text-[13px] font-extrabold text-on-mint transition-[filter] hover:brightness-95 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-white/70"
           data-testid="do-one-line-cta"
         >
           {line.cta.label}

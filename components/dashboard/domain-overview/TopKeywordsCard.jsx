@@ -18,21 +18,21 @@ const MODES = [
 ]
 const EMPTY = { all: "No ranking keywords yet for this domain.", non: "No non-brand keywords rank yet.", only: "No brand keywords rank yet." }
 
-const CHIP = "inline-flex items-center rounded px-1 py-px text-[10px] font-semibold tabular-nums"
+const CHIP = "inline-flex items-center rounded-[5px] px-[5px] py-px text-[10px] font-extrabold tabular-nums"
 
 /** ▲3 green / ▼2 red / NEW blue / – grey for "no change". Unknown shows nothing: no movement is claimed when none is known. */
 export function ChangeBadge({ change }) {
   if (change.kind === "new") {
-    return <span className={`${CHIP} bg-sky-100 uppercase tracking-wide text-sky-700 dark:bg-sky-500/15 dark:text-sky-300`} aria-label="New keyword" data-testid="do-badge-new">New</span>
+    return <span className={`${CHIP} bg-indigo-surface uppercase text-indigo`} aria-label="New keyword" data-testid="do-badge-new">New</span>
   }
   if (change.kind === "up") {
-    return <span className={`${CHIP} bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300`} aria-label={`Up ${change.amount}`} data-testid="do-badge-up">▲{change.amount}</span>
+    return <span className={`${CHIP} bg-good-surface-strong text-good-ink-strong`} aria-label={`Up ${change.amount}`} data-testid="do-badge-up">▲{change.amount}</span>
   }
   if (change.kind === "down") {
-    return <span className={`${CHIP} bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300`} aria-label={`Down ${change.amount}`} data-testid="do-badge-down">▼{change.amount}</span>
+    return <span className={`${CHIP} bg-poor-surface text-poor-ink`} aria-label={`Down ${change.amount}`} data-testid="do-badge-down">▼{change.amount}</span>
   }
   if (change.kind === "same") {
-    return <span className={`${CHIP} bg-muted text-muted-foreground`} aria-label="No change" data-testid="do-badge-same">–</span>
+    return <span className={`${CHIP} bg-track text-text-faint`} aria-label="No change" data-testid="do-badge-same">–</span>
   }
   return null
 }
@@ -43,7 +43,7 @@ const TableSkeleton = () => (
   </div>
 )
 
-const TH = "px-2 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
+const TH = "px-1 py-2 text-left text-[11px] font-bold uppercase tracking-[0.05em] text-text-faint"
 
 /**
  * "Top keywords" (API 3): the five keywords that bring the most traffic, in three groups: All, Non-brand and Brand. The split uses the
@@ -70,7 +70,7 @@ export default function TopKeywordsCard({ state, topKeywords, brand, totalTraffi
     <div className="flex flex-col items-end gap-1">
       <CardToggle label="Which keywords" options={MODES} value={mode} onChange={brand.setMode} disabled={!hasTerms} />
       {!hasTerms && brand.settled ? (
-        <Link href={ANCHORS} className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="do-brand-hint">
+        <Link href={ANCHORS} className="text-[11px] text-text-faint underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40" data-testid="do-brand-hint">
           {ANCHOR_SETTINGS_HINT}
         </Link>
       ) : null}
@@ -88,37 +88,37 @@ export default function TopKeywordsCard({ state, topKeywords, brand, totalTraffi
       ) : null}
     >
       <SectionBoundary state={active} skeleton={<TableSkeleton />} empty={rows.length === 0} emptyMessage={EMPTY[mode]}>
-        <div className="-mx-2 overflow-x-auto">
-          <table className="w-full min-w-[420px] text-[13px]" data-testid="do-top-keywords" data-mode={mode}>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[460px] text-[13px]" data-testid="do-top-keywords" data-mode={mode}>
             <thead>
-              <tr className="border-b border-border/70 text-left">
+              <tr className="border-b border-line">
                 <th scope="col" className={TH}>Keyword</th>
-                <th scope="col" className={TH}>Position</th>
-                <th scope="col" className={`${TH} text-right`}>Volume</th>
-                <th scope="col" className={`${TH} text-right`}><span className="inline-flex items-center gap-1">KD <InfoHint label="KD" text="Keyword difficulty, 0–100: how hard it is to rank in Google's top 10 for this keyword." /></span></th>
-                <th scope="col" className={`${TH} text-right`}>Traffic</th>
+                <th scope="col" className={`${TH} w-[72px]`}>Position</th>
+                <th scope="col" className={`${TH} w-[60px]`}>Volume</th>
+                <th scope="col" className={`${TH} w-[40px]`}><span className="inline-flex items-center gap-1">KD <InfoHint label="KD" text="Keyword difficulty, 0–100: how hard it is to rank in Google's top 10 for this keyword." /></span></th>
+                <th scope="col" className={`${TH} w-14`}>Traffic</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.keyword} className="border-b border-border/40 last:border-0">
-                  <td className="max-w-[240px] px-2 py-2.5 align-top">
-                    <span className="line-clamp-2 break-words font-semibold" title={r.keyword}>{r.keyword}</span>
+                <tr key={r.keyword} className="border-b border-line-row">
+                  <td className="max-w-[240px] px-1 py-[11px] align-middle">
+                    <span className="block truncate font-extrabold" title={r.keyword}>{r.keyword}</span>
                     {r.path ? (
                       r.url
-                        ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="block truncate text-[11px] text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-400" title={r.url}>{r.path}</a>
-                        : <span className="block truncate text-[11px] text-muted-foreground" title={r.path}>{r.path}</span>
+                        ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="block truncate text-[11px] text-indigo underline-offset-2 hover:underline" title={r.url}>{r.path}</a>
+                        : <span className="block truncate text-[11px] text-text-faint" title={r.path}>{r.path}</span>
                     ) : null}
                   </td>
-                  <td className="px-2 py-2.5 align-top">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="font-semibold tabular-nums">{r.position ?? MISSING}</span>
+                  <td className="px-1 py-[11px]">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="font-extrabold tabular-nums">{r.position ?? MISSING}</span>
                       <ChangeBadge change={r.change} />
                     </span>
                   </td>
-                  <td className="px-2 py-2.5 text-right align-top tabular-nums" title={formatExact(r.volume)}>{formatCompact(r.volume)}</td>
-                  <td className="px-2 py-2.5 text-right align-top tabular-nums">{r.difficulty ?? MISSING}</td>
-                  <td className="px-2 py-2.5 text-right align-top font-semibold tabular-nums" title={formatExact(r.traffic)}>{formatCompact(r.traffic)}</td>
+                  <td className="px-1 py-[11px] tabular-nums" title={formatExact(r.volume)}>{formatCompact(r.volume)}</td>
+                  <td className="px-1 py-[11px] tabular-nums">{r.difficulty ?? MISSING}</td>
+                  <td className="px-1 py-[11px] font-extrabold tabular-nums" title={formatExact(r.traffic)}>{formatCompact(r.traffic)}</td>
                 </tr>
               ))}
             </tbody>

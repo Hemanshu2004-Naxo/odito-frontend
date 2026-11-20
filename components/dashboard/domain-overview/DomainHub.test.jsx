@@ -23,6 +23,7 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...p }) => <a href={hr
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 import DomainOverviewDashboard from "./DomainOverviewDashboard"
+import { withPageHeader } from "@/test-utils/pageHeader"
 import { rankOverview, history, rankedKeywords, competitors, backlinks, envelope, organic } from "./testFixtures"
 import { REAL_PAGES_ERRORS, REAL_PAGES_OK } from "../top-pages/testFixtures"
 import { REAL_BULK_ITEMS } from "../competitors/testFixtures"
@@ -66,7 +67,7 @@ const bySection = (s) => calls().filter((c) => c.section === s)
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(createElement(QueryClientProvider, { client }, createElement(DomainOverviewDashboard)))
+  return render(createElement(QueryClientProvider, { client }, withPageHeader(createElement(DomainOverviewDashboard))))
 }
 const fix = () => screen.getByTestId("do-fix-first")
 const issues = () => within(fix()).queryAllByTestId("do-issue")
@@ -118,7 +119,7 @@ describe("Fix first", () => {
     expect(within(issues()[1]).getByTestId("do-issue-cta").getAttribute("href")).toBe("/app/referring-domains?tab=toxic")
     expect(within(issues()[3]).getByTestId("do-issue-cta").getAttribute("href")).toBe("/app/backlinks/list?broken=true")
     expect(within(issues()[4]).getByTestId("do-issue-cta").getAttribute("href")).toBe("/app/traffic-history")
-    for (const i of issues()) expect(within(i).getByText(/\w{4,}/, { selector: "p.text-muted-foreground" })).toBeTruthy()
+    for (const i of issues()) expect(within(i).getByText(/\w{4,}/, { selector: "p.text-text-soft" })).toBeTruthy()
   })
 
   test("the high-spam rule uses the Referring Domains page's own count (no extra provider section) and spam-score is deduped away", async () => {
@@ -244,7 +245,7 @@ describe("Keyword positions and movement are clickable", () => {
     const net = screen.getByTestId("do-net")
     expect(net.textContent).toBe("This month: net +365 keywords")
     expect(net.getAttribute("data-direction")).toBe("up")
-    expect(net.className).toMatch(/emerald/)
+    expect(net.className).toMatch(/text-good-ink/)
   })
 
   test("a negative net (the spec's own example: new 12, lost 20) reads −8 and is red", async () => {
@@ -254,7 +255,7 @@ describe("Keyword positions and movement are clickable", () => {
     const net = screen.getByTestId("do-net")
     expect(net.textContent).toBe("This month: net −8 keywords")
     expect(net.getAttribute("data-direction")).toBe("down")
-    expect(net.className).toMatch(/red/)
+    expect(net.className).toMatch(/text-poor-ink/)
   })
 
   test("one keyword is singular; zero is neutral; nothing at all is not shown", async () => {
@@ -299,7 +300,7 @@ describe("Top keywords: All / Non-brand / Brand", () => {
     expect(within(screen.getByRole("group", { name: "Which keywords" })).getByRole("button", { name: "Non-brand" }).getAttribute("aria-pressed")).toBe("true")
     expect(filteredCalls().map((c) => c.opts.query)).toEqual([{ limit: 5, offset: 0, order_by: "ranked_serp_element.serp_item.etv,desc", filters: NONBRAND }])
     expect(screen.queryByTestId("do-brand-hint")).toBeNull()
-    expect(screen.getByTestId("do-view-all-keywords").textContent.trim()).toBe("All 3,900 keywords")
+    expect(screen.getByTestId("do-view-all-keywords").textContent.trim()).toBe("All 3,900 keywords →")
     expect(screen.getByTestId("do-view-all-keywords").getAttribute("href")).toBe("/app/organic-keywords?brand=non")
   })
 
@@ -363,7 +364,7 @@ describe("Top pages card", () => {
     const pinned = rows()[4]
     expect(within(pinned).getByTestId("tp-status").getAttribute("data-group")).toBe("blocked")
     expect(within(pinned).getByTestId("tp-status").textContent).toBe("403 Blocked")
-    expect(within(pinned).getByTestId("tp-status").className).toMatch(/red/)
+    expect(within(pinned).getByTestId("tp-status").className).toMatch(/text-poor-ink/)
     expect(screen.getByTestId("do-view-all-pages").getAttribute("href")).toBe("/app/backlinks/top-pages")
   })
 

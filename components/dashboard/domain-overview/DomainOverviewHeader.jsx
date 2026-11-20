@@ -1,49 +1,54 @@
 "use client"
 
-import Link from "next/link"
+import { useCallback, useMemo, useRef } from "react"
 import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { usePageHeader } from "@/components/layout/page-header-context"
 import { formatDateTime } from "../referring-domains/format"
 import { Skel } from "./SectionState"
 
-const PILL = "inline-flex items-center rounded-full border border-border/70 bg-card px-3 py-1 text-xs"
+// Reference header chips: 12px, 6px × 10px, round, #F1F2F7.
+const PILL = "inline-flex items-center rounded-full bg-track px-2.5 py-1.5 text-[12px]"
 
 /**
- * Breadcrumb + title on the left; the domain, market ("Google India · English"), when the data was fetched, Refresh (skips the server
- * cache) and Export (a CSV of what the page shows) on the right. `updatedAt` is the newest fetch; the title lists each section.
+ * Domain Overview's page header, sent to the shell header (design reference "Rankings & traffic — Domain overview"):
+ * "Dashboard / SEO / Rankings & traffic", the title, then the domain, market ("Google India · English"), when the data
+ * was fetched, and Export (a CSV of what the page shows). `updatedAt` is the newest fetch; its title lists each section.
+ * Renders nothing itself.
+ *
+ * The reference also has a Refresh button; SEO data is collected automatically (see useAutoCollect), so there is none.
  */
-export default function DomainOverviewHeader({ domain, market, updatedAt, updatedDetail, onRefresh, onExport, canExport, busy, refreshing, refreshNote }) {
-  return (
-    <div className="flex flex-col gap-3 @min-[900px]/main:flex-row @min-[900px]/main:items-end @min-[900px]/main:justify-between">
-      <div className="min-w-0">
-        <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground">
-          <ol className="flex flex-wrap items-center gap-1.5">
-            <li><Link href="/app/dashboard" className="hover:text-foreground hover:underline underline-offset-2">Dashboard</Link></li>
-            <li aria-hidden>/</li>
-            <li>SEO</li>
-            <li aria-hidden>/</li>
-            <li aria-current="page">Rankings &amp; traffic</li>
-          </ol>
-        </nav>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Domain overview</h1>
-      </div>
-      <div className="flex flex-col items-start gap-1 @min-[900px]/main:items-end">
-        <div className="flex flex-wrap items-center gap-2" data-testid="do-meta">
-          <span className={`${PILL} font-semibold`}>
-            <span className="sr-only">Domain: </span>
-            <span data-testid="do-domain">{domain || "—"}</span>
-          </span>
-          <span className={`${PILL} text-muted-foreground`} data-testid="do-market">
-            {market ? `Google ${market.location} · ${market.language}` : <Skel className="inline-block h-3.5 w-28 align-middle" />}
-          </span>
-          <span className={`${PILL} text-muted-foreground`} data-testid="do-updated" title={updatedDetail || undefined}>
-            {updatedAt ? <>Updated {formatDateTime(updatedAt)}</> : <Skel className="inline-block h-3.5 w-32 align-middle" />}
-          </span>
-          <Button type="button" size="sm" onClick={onExport} disabled={!canExport} className="bg-foreground text-background hover:bg-foreground/90" data-testid="do-export">
-            <Download className="size-4" aria-hidden />Export
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
+export default function DomainOverviewHeader({ domain, market, updatedAt, updatedDetail, onExport, canExport }) {
+  const marketLabel = market ? `Google ${market.location} · ${market.language}` : null
+  const updatedLabel = updatedAt ? `Updated ${formatDateTime(updatedAt)}` : null
+  // The parent builds a new export callback every render; read the latest one so the header config stays stable.
+  const exportRef = useRef(onExport)
+  exportRef.current = onExport
+  const handleExport = useCallback(() => exportRef.current?.(), [])
+
+  const header = useMemo(() => ({
+    title: "Domain overview",
+    breadcrumb: [{ label: "Dashboard", href: "/app/dashboard" }, { label: "SEO" }, { label: "Rankings & traffic" }],
+    meta: (
+      <span className="flex flex-wrap gap-1.5" data-testid="do-meta">
+        <span className={`${PILL} font-bold text-foreground`}>
+          <span className="sr-only">Domain: </span>
+          <span data-testid="do-domain">{domain || "—"}</span>
+        </span>
+        <span className={`${PILL} text-foreground`} data-testid="do-market">
+          {marketLabel ?? <Skel className="inline-block h-3.5 w-28 align-middle" />}
+        </span>
+        <span className={`${PILL} text-text-soft`} data-testid="do-updated" title={updatedDetail || undefined}>
+          {updatedLabel ?? <Skel className="inline-block h-3.5 w-32 align-middle" />}
+        </span>
+      </span>
+    ),
+    actions: (
+      <Button type="button" size="lg" onClick={handleExport} disabled={!canExport} data-testid="do-export">
+        <Download aria-hidden="true" />Export
+      </Button>
+    ),
+  }), [domain, marketLabel, updatedLabel, updatedDetail, handleExport, canExport])
+  usePageHeader(header)
+  return null
 }

@@ -15,13 +15,13 @@ const BOXES = [
   { key: "lost", label: "Lost", tone: "bad", hint: LOST_HINT },
 ]
 const TONE = {
-  good: { box: "bg-emerald-50 dark:bg-emerald-500/10", label: "text-emerald-700 dark:text-emerald-300" },
-  bad: { box: "bg-red-50 dark:bg-red-500/10", label: "text-red-700 dark:text-red-300" },
+  good: { box: "bg-good-surface-strong", label: "text-good-ink-strong" },
+  bad: { box: "bg-poor-surface", label: "text-poor-ink" },
 }
 
 const Skeleton = () => (
   <div className="grid grid-cols-2 gap-2 @min-[640px]/main:grid-cols-4">
-    {BOXES.map((b) => <Skel key={b.key} className="h-[60px] rounded-lg" />)}
+    {BOXES.map((b) => <Skel key={b.key} className="h-[60px] rounded-control" />)}
   </div>
 )
 
@@ -55,24 +55,24 @@ export default function MovementStrip({ state, movement, hasRankingData }) {
   return (
     <SectionBoundary state={state} skeleton={<Skeleton />} empty={!hasRankingData} emptyMessage="No keyword movement yet: this domain has no ranking data.">
       <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-2 @min-[640px]/main:grid-cols-4" data-testid="do-movement">
+        <div className="grid grid-cols-4 gap-2" data-testid="do-movement">
           {BOXES.map(({ key, label, tone, hint }) => {
             const t = TONE[tone]
             const href = movementHref(key)
             const body = (
               <>
-                <div className={cn("text-[11px] font-medium", t.label)}>{label}</div>
-                <div className="mt-0.5 text-xl font-semibold tabular-nums" title={formatExact(movement[key])} data-testid={`do-movement-${key}`}>{formatCompact(movement[key])}</div>
+                <div className={cn("text-[11px] font-bold", t.label)}>{label}</div>
+                <div className="mt-0.5 text-[22px] font-extrabold tabular-nums text-foreground" title={formatExact(movement[key])} data-testid={`do-movement-${key}`}>{formatCompact(movement[key])}</div>
               </>
             )
-            const box = cn("block rounded-lg px-3 py-2", t.box)
+            const box = cn("block rounded-control p-2.5", t.box)
             return href && movement[key] !== null ? (
               <Link
                 key={key}
                 href={href}
                 title={hint}
                 aria-label={`${label}: ${formatExact(movement[key])} keywords. Open them in Organic Keywords`}
-                className={cn(box, "transition-shadow hover:ring-1 hover:ring-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+                className={cn(box, "transition-shadow hover:shadow-tile-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40")}
                 data-testid={`do-movement-link-${key}`}
               >
                 {body}
@@ -84,7 +84,7 @@ export default function MovementStrip({ state, movement, hasRankingData }) {
         </div>
         {netText ? (
           <p
-            className={cn("text-xs font-medium tabular-nums", net > 0 && "text-emerald-600 dark:text-emerald-400", net < 0 && "text-red-600 dark:text-red-400", net === 0 && "text-muted-foreground")}
+            className={cn("m-0 text-[12px] font-bold tabular-nums", net > 0 && "text-good-ink-strong", net < 0 && "text-poor-ink", net === 0 && "text-text-faint")}
             data-testid="do-net"
             data-direction={net > 0 ? "up" : net < 0 ? "down" : "flat"}
           >

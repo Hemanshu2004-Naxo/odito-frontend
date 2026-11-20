@@ -24,6 +24,7 @@ const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({ useRouter: () => router }))
 
 import DomainOverviewDashboard from "./DomainOverviewDashboard"
+import { withPageHeader } from "@/test-utils/pageHeader"
 import ComingSoon from "./ComingSoon"
 import {
   rankOverview, history, rankedKeywords, competitors, backlinks, organic, envelope,
@@ -57,7 +58,7 @@ const apiError = (message, { status = 502, code = "PROVIDER_UNAVAILABLE" } = {})
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const ui = () => createElement(QueryClientProvider, { client }, createElement(DomainOverviewDashboard))
+  const ui = () => createElement(QueryClientProvider, { client }, withPageHeader(createElement(DomainOverviewDashboard)))
   const utils = render(ui())
   return { ...utils, client, rerender: () => utils.rerender(ui()) }
 }
@@ -144,7 +145,7 @@ describe("Domain Overview: KPI cards", () => {
     const up = within(kpi("traffic")).getByTestId("do-delta")
     expect(up.textContent).toMatch(/61\.4%/)
     expect(up.getAttribute("data-direction")).toBe("up")
-    expect(up.className).toMatch(/emerald/)
+    expect(within(kpi("traffic")).getByTestId("do-kpi-figure").className).not.toMatch(/text-poor-ink/)
     expect(up.getAttribute("title")).toBe("vs Sep 26")
   })
 
@@ -154,7 +155,7 @@ describe("Domain Overview: KPI cards", () => {
     await screen.findByText("50K")
     const down = within(kpi("traffic")).getByTestId("do-delta")
     expect(down.getAttribute("data-direction")).toBe("down")
-    expect(down.className).toMatch(/red/)
+    expect(within(kpi("traffic")).getByTestId("do-kpi-figure").className).toMatch(/text-poor-ink/)
     expect(down.textContent).toMatch(/19\.6%/)
   })
 
@@ -290,7 +291,7 @@ describe("Domain Overview: top keywords", () => {
     expect(cells(rows[0])[2].textContent).toBe("74K")
 
     expect(within(rows[1]).getByTestId("do-badge-up").textContent).toBe("▲3")
-    expect(within(rows[1]).getByTestId("do-badge-up").className).toMatch(/emerald/)
+    expect(within(rows[1]).getByTestId("do-badge-up").className).toMatch(/text-good-ink/)
     expect(cells(rows[1])[3].textContent).toBe("22")
     const url = within(rows[1]).getByRole("link")
     expect(url.textContent).toBe("/hospital/kokane-chowk-pimpri-chinchwad/")
@@ -298,7 +299,7 @@ describe("Domain Overview: top keywords", () => {
     expect(url.className).toMatch(/truncate/)
 
     expect(within(rows[2]).getByTestId("do-badge-down").textContent).toBe("▼2")
-    expect(within(rows[2]).getByTestId("do-badge-down").className).toMatch(/red/)
+    expect(within(rows[2]).getByTestId("do-badge-down").className).toMatch(/text-poor-ink/)
 
     // unchanged is a quiet dash; unknown claims no movement at all
     expect(within(rows[3]).getByTestId("do-badge-same").textContent).toBe("–")
@@ -347,7 +348,7 @@ describe("Domain Overview: the Backlink overview card", () => {
     expect(screen.getByTestId("do-bl-spam").textContent).toContain("40")
     expect(screen.getByTestId("do-bl-spam").textContent).toContain("High")
     expect(screen.getByTestId("do-bl-broken").textContent).toContain("5.0% of links")
-    expect(screen.getByTestId("do-bl-broken").querySelector("[class*='text-red']")).toBeTruthy() // broken links above 0 are red
+    expect(screen.getByTestId("do-bl-broken").querySelector("[class*='text-poor-ink']")).toBeTruthy() // broken links above 0 are red
     expect(screen.getByTestId("do-bl-pages").textContent).toContain("from 90 IPs")
     expect(screen.getByTestId("do-bl-dofollow").textContent).toContain("80 of 100 sites")
     expect(screen.getByTestId("do-backlinks-link").getAttribute("href")).toBe("/app/backlinks/overview")
@@ -476,16 +477,12 @@ describe("Domain Overview: automatic data (no manual refresh)", () => {
 })
 
 describe("Domain Overview: responsive layout", () => {
-  test("the KPI grid is 2 columns by default, 3 at medium and 6 at wide; paired cards stack until wide", async () => {
+  test("KPI boxes fill the row at 150px or more each; paired cards sit side by side only while each can be 420px", async () => {
     renderPage()
     await screen.findByText("100.4K")
-    const kpiClass = screen.getByTestId("do-kpis").className
-    expect(kpiClass).toMatch(/\bgrid-cols-2\b/)
-    expect(kpiClass).toMatch(/@min-\[640px\]\/main:grid-cols-3/)
-    expect(kpiClass).toMatch(/@min-\[1100px\]\/main:grid-cols-6/)
+    expect(screen.getByTestId("do-kpis").style.gridTemplateColumns).toBe("repeat(auto-fit, minmax(min(150px, 100%), 1fr))")
     const pair = screen.getByTestId("do-trend-chart").closest(".grid")
-    expect(pair.className).toMatch(/\bgrid-cols-1\b/)
-    expect(pair.className).toMatch(/@min-\[900px\]\/main:grid-cols-2/)
+    expect(pair.style.gridTemplateColumns).toBe("repeat(auto-fit, minmax(min(420px, 100%), 1fr))")
   })
 })
 

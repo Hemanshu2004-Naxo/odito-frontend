@@ -109,6 +109,10 @@ export function SiteHeader({ user }) {
   const title = page?.title ?? defaults.title
   const breadcrumb = page?.breadcrumb === null ? [] : (page?.breadcrumb ?? defaults.breadcrumb)
   const isDashboardSize = page?.size === "dashboard" || (!page?.size && title === "Dashboard")
+  // When the page brings its own header items (reference headers only ever show those), the shell's own
+  // Add project / Export PDF shrink to 42px icon buttons so everything stays on one row.
+  const compactShell = Boolean(page?.meta || page?.actions)
+  const exportLabel = loading ? "Generating PDF…" : "Export PDF"
 
   const handleExport = async () => {
     if (!activeProjectId) {
@@ -189,8 +193,9 @@ export function SiteHeader({ user }) {
 
       <Button
         variant="outline"
-        size="lg"
+        size={compactShell ? "icon-lg" : "lg"}
         className="tap-target"
+        title={compactShell ? "Add project" : undefined}
         onClick={() => {
           if (getRemainingCredits(user) <= 0) {
             setShowCreditDialog(true);
@@ -200,20 +205,21 @@ export function SiteHeader({ user }) {
         }}
       >
         <Plus strokeWidth={2.5} aria-hidden="true" />
-        <span className="hidden sm:inline">Add project</span>
-        <span className="sr-only sm:hidden">Add project</span>
+        <span className={compactShell ? "sr-only" : "hidden sm:inline"}>Add project</span>
+        {!compactShell && <span className="sr-only sm:hidden">Add project</span>}
       </Button>
 
       <Button
         variant="outline"
-        size="lg"
+        size={compactShell ? "icon-lg" : "lg"}
         className="tap-target"
+        title={compactShell ? exportLabel : undefined}
         onClick={handleExport}
         disabled={loading || !activeProjectId}
       >
         <Download aria-hidden="true" />
-        <span className="hidden sm:inline">{loading ? "Generating PDF…" : "Export PDF"}</span>
-        <span className="sr-only sm:hidden">{loading ? "Generating PDF…" : "Export PDF"}</span>
+        <span className={compactShell ? "sr-only" : "hidden sm:inline"}>{exportLabel}</span>
+        {!compactShell && <span className="sr-only sm:hidden">{exportLabel}</span>}
       </Button>
 
       {error && (

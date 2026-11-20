@@ -17,7 +17,7 @@ export default function InfoHint({ label, text }) {
           type="button"
           aria-label={`About ${label}`}
           aria-describedby={id}
-          className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative inline-flex size-4 shrink-0 items-center justify-center rounded-full text-text-faint hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
         >
           <Info className="size-3.5" aria-hidden />
           <span id={id} className="sr-only">{text}</span>

@@ -18,9 +18,9 @@ const TableSkeleton = () => (
   </div>
 )
 
-const TH = "px-2 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
-const OK_CHIP = "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-const BAD_CHIP = "border-red-200 bg-red-100 text-red-700 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-300"
+const TH = "px-1 py-2 text-left text-[11px] font-bold uppercase tracking-[0.05em] text-text-faint"
+const OK_CHIP = "border-transparent bg-good-surface-strong text-good-ink-strong"
+const BAD_CHIP = "border-transparent bg-poor-surface text-poor-ink"
 
 /**
  * "Top pages" (API 10, with its server-side traffic join): the four live pages that bring the most estimated traffic, plus — pinned at the
@@ -41,26 +41,26 @@ export default function TopPagesCard({ topPages }) {
       footer={status === "success" && rows.length > 0 ? <FooterLink href={TOP_PAGES} testId="do-view-all-pages">All linked pages</FooterLink> : null}
     >
       <SectionBoundary state={state} skeleton={<TableSkeleton />} empty={rows.length === 0} emptyMessage="No pages with backlinks found for this domain yet.">
-        <div className="-mx-2 overflow-x-auto">
-          <table className="w-full min-w-[420px] text-[13px]" data-testid="do-top-pages">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[460px] text-[13px]" data-testid="do-top-pages">
             <thead>
-              <tr className="border-b border-border/70 text-left">
+              <tr className="border-b border-line">
                 <th scope="col" className={TH}>Page</th>
-                <th scope="col" className={TH}>Status</th>
-                <th scope="col" className={`${TH} text-right`}><span className="inline-flex items-center gap-1">Traffic <InfoHint label="Traffic" text={TRAFFIC_NOTE} /></span></th>
-                <th scope="col" className={`${TH} text-right`}>Linking sites</th>
+                <th scope="col" className={`${TH} w-[92px]`}>Status</th>
+                <th scope="col" className={`${TH} w-14`}><span className="inline-flex items-center gap-1">Traffic <InfoHint label="Traffic" text={TRAFFIC_NOTE} /></span></th>
+                <th scope="col" className={`${TH} w-[70px]`}>Linking sites</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className={cn("border-b border-border/40 last:border-0", r.pinned && "bg-red-50/70 dark:bg-red-500/[0.06]")} data-testid="do-page-row" data-pinned={r.pinned ? "1" : "0"}>
-                  <td className="max-w-[260px] px-2 py-2.5">
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="block truncate font-semibold underline-offset-2 hover:underline" title={r.url} data-testid="do-page-link">{r.heading}</a>
-                    {r.title ? <span className="block truncate text-[11px] text-indigo-600 dark:text-indigo-400">{r.path ?? r.address}</span> : null}
+                <tr key={r.id} className={cn("border-b border-line-row", r.pinned && "bg-poor-surface-soft")} data-testid="do-page-row" data-pinned={r.pinned ? "1" : "0"}>
+                  <td className="max-w-[260px] px-1 py-[11px]">
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="block truncate font-extrabold text-foreground underline-offset-2 hover:underline" title={r.url} data-testid="do-page-link">{r.heading}</a>
+                    {r.title ? <span className="block truncate text-[11px] text-indigo">{r.path ?? r.address}</span> : null}
                   </td>
-                  <td className="px-2 py-2.5"><StatusBadge row={r} className={r.pinned || r.statusGroup !== "ok" ? BAD_CHIP : OK_CHIP} /></td>
-                  <td className="px-2 py-2.5 text-right tabular-nums" title={formatExact(r.traffic)}>{r.pinned ? MISSING : formatCompact(r.traffic)}</td>
-                  <td className="px-2 py-2.5 text-right font-semibold tabular-nums" title={formatExact(r.referringDomains)}>{formatCompact(r.referringDomains)}</td>
+                  <td className="px-1 py-[11px]"><StatusBadge row={r} className={r.pinned || r.statusGroup !== "ok" ? BAD_CHIP : OK_CHIP} /></td>
+                  <td className="px-1 py-[11px] tabular-nums" title={formatExact(r.traffic)}>{r.pinned ? MISSING : formatCompact(r.traffic)}</td>
+                  <td className="px-1 py-[11px] font-extrabold tabular-nums" title={formatExact(r.referringDomains)}>{formatCompact(r.referringDomains)}</td>
                 </tr>
               ))}
             </tbody>

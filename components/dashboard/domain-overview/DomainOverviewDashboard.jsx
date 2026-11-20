@@ -23,6 +23,9 @@ import { buildOneLine } from "./overviewInsights"
 import { mapDomainOverview } from "./mapDomainOverview"
 import { domainFromUrl } from "./format"
 
+// Reference: two cards per row while each can be at least 420px wide.
+const TWO_UP = { gridTemplateColumns: "repeat(auto-fit, minmax(min(420px, 100%), 1fr))" }
+
 const SECTION_LABELS = {
   rankOverview: "Traffic & keywords",
   history: "History",
@@ -83,7 +86,7 @@ function ProjectDomainOverview({ projectId, project }) {
   )
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <DomainOverviewHeader
         domain={domain}
         market={market}
@@ -104,12 +107,12 @@ function ProjectDomainOverview({ projectId, project }) {
 
           <FixFirstPanel issues={hub.issues} />
 
-          <div className="grid grid-cols-1 gap-4 @min-[900px]/main:grid-cols-2">
+          <div className="grid gap-5" style={TWO_UP}>
             <TrafficTrendCard state={sections.history} trend={vm.trend} />
             <KeywordPositionsCard state={sections.rankOverview} positions={vm.positions} hasRankingData={vm.hasRankingData} movement={vm.movement} keywordsTotal={vm.kpis.keywords} />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 @min-[900px]/main:grid-cols-2">
+          <div className="grid gap-5" style={TWO_UP}>
             <TopKeywordsCard state={sections.rankedKeywords} topKeywords={vm.topKeywords} brand={hub.brand} totalTraffic={vm.kpis.traffic} />
             <TopPagesCard topPages={hub.topPages} />
           </div>

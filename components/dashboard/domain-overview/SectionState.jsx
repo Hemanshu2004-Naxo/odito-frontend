@@ -18,8 +18,8 @@ export function Skel({ className }) {
 
 export function SectionError({ message, onRetry, className }) {
   return (
-    <div role="alert" className={cn("flex flex-col items-start gap-3 rounded-lg border border-red-200 bg-red-50/60 p-4 text-sm dark:border-red-500/30 dark:bg-red-500/10", className)}>
-      <div className="flex items-start gap-2 text-red-800 dark:text-red-200">
+    <div role="alert" className={cn("flex flex-col items-start gap-3 rounded-lg border border-poor-border bg-poor-surface-soft p-4 text-[13px]", className)}>
+      <div className="flex items-start gap-2 text-poor-ink">
         <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
         <span>{message || "This section could not be loaded."}</span>
       </div>
@@ -34,7 +34,7 @@ export function SectionError({ message, onRetry, className }) {
 
 export function EmptyNote({ children, className }) {
   return (
-    <div className={cn("flex min-h-24 items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground", className)}>
+    <div className={cn("flex min-h-24 items-center justify-center rounded-tile border border-dashed border-line bg-surface-subtle px-4 py-6 text-center text-[13px] text-text-soft", className)}>
       {children}
     </div>
   )

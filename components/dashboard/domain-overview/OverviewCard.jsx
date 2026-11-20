@@ -1,35 +1,38 @@
 import Link from "next/link"
-import { ArrowRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-/** The Domain Overview's card: title + one-line description, an optional control on the right, the body, and an optional footer link. */
+/**
+ * The Domain Overview's card (design reference `.card`: white, 1px line, 20px radius, 20px padding, 14px between rows):
+ * title (17px / 800) + one-line description, an optional control on the right, the body, and an optional footer link.
+ * Shared with the Traffic, Competitors and Off-page pages.
+ */
 export default function OverviewCard({ title, description, action, footer, children, className, testId, titleId }) {
   return (
-    <section className={cn("flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.04)]", className)} aria-labelledby={titleId} data-testid={testId}>
-      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
-        <div className="min-w-0">
-          <h2 id={titleId} className="text-[15px] font-semibold tracking-tight">{title}</h2>
-          {description ? <p className="mt-0.5 text-xs text-muted-foreground">{description}</p> : null}
+    <section className={cn("flex min-w-0 flex-col gap-3.5 rounded-section border border-line bg-card p-5", className)} aria-labelledby={titleId} data-testid={testId}>
+      <div className="flex flex-wrap items-start justify-between gap-2.5">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 id={titleId} className="m-0 text-[17px] leading-tight">{title}</h2>
+          {description ? <p className="m-0 text-[12px] text-text-faint">{description}</p> : null}
         </div>
         {action}
       </div>
-      <div className="flex-1 px-5 pb-4 pt-3">{children}</div>
-      {footer ? <div className="px-5 pb-4">{footer}</div> : null}
+      <div className="min-w-0 flex-1">{children}</div>
+      {footer ? <div className="mt-auto">{footer}</div> : null}
     </section>
   )
 }
 
-/** "All 101 keywords →" */
+/** "All 101 keywords →" (reference `.more`: 13px / 700 indigo link with a trailing arrow). */
 export function FooterLink({ href, children, testId }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-1 text-[13px] font-medium text-indigo-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-indigo-400" data-testid={testId}>
-      {children} <ArrowRight className="size-3.5" aria-hidden />
+    <Link href={href} className="inline-flex items-center gap-1.5 self-start rounded-sm text-[13px] font-bold text-indigo hover:text-indigo-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40" data-testid={testId}>
+      {children} <span aria-hidden="true">→</span>
     </Link>
   )
 }
 
-/** A short explanatory sentence under a table or chart. */
+/** A short explanatory sentence under a table or chart (12px; red and semibold when it reports a problem). */
 export function Note({ children, tone, className, testId }) {
   if (!children) return null
-  return <p className={cn("text-xs leading-relaxed", tone === "bad" ? "text-red-600 dark:text-red-400" : "text-muted-foreground", className)} data-testid={testId}>{children}</p>
+  return <p className={cn("m-0 text-[12px] leading-[1.5]", tone === "bad" ? "font-semibold text-poor-ink" : "text-text-soft", className)} data-testid={testId}>{children}</p>
 }
