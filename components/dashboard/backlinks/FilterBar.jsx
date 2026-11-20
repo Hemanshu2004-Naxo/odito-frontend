@@ -21,7 +21,7 @@ import { ITEM_TYPES, LINK_TYPE_OPTIONS, PLACEMENTS, SEARCH_DEBOUNCE_MS } from ".
 function MultiToggle({ label, options, selected, onToggle, testId }) {
   return (
     <div className="min-w-0">
-      <span className="mb-1 block text-xs font-medium text-muted-foreground" id={`${testId}-label`}>{label}</span>
+      <span className="mb-1.5 block text-[12px] font-bold text-text-soft" id={`${testId}-label`}>{label}</span>
       <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={`${testId}-label`} data-testid={testId}>
         {options.map((o) => {
           const active = selected.includes(o.value)
@@ -31,7 +31,7 @@ function MultiToggle({ label, options, selected, onToggle, testId }) {
               type="button"
               aria-pressed={active}
               onClick={() => onToggle(o.value)}
-              className={cn("rounded-lg border px-2.5 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "border-[#0d1a3a] bg-[#0d1a3a] text-white dark:border-indigo-500 dark:bg-indigo-500" : "border-border/70 bg-card text-foreground hover:bg-muted")}
+              className={cn("h-8 rounded-full border-[1.5px] px-3 text-[12px] font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40", active ? "border-ink bg-ink text-white" : "border-line bg-card text-foreground hover:border-line-hover")}
             >
               {o.label}
             </button>
@@ -61,7 +61,7 @@ export default function FilterBar({ state, update, built, activeCount, onClearAl
   const compact = useIsCompactNav()
   const [open, setOpen] = useState(false)
   const notice = built.tooMany ? (
-    <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200" data-testid="bl-too-many">{built.message}</p>
+    <p role="alert" className="rounded-[12px] border border-fair-border bg-fair-surface-soft px-3 py-2 text-[13px] text-fair-ink" data-testid="bl-too-many">{built.message}</p>
   ) : null
 
   if (compact) {
@@ -70,7 +70,7 @@ export default function FilterBar({ state, update, built, activeCount, onClearAl
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button type="button" variant="outline" className="w-full justify-center sm:w-auto" data-testid="bl-filters-button">
-              <SlidersHorizontal className="size-4" aria-hidden /> Filters{activeCount ? <span className="ml-1 rounded-full bg-foreground px-1.5 text-xs text-background tabular-nums" aria-label={`${activeCount} applied`}>{activeCount}</span> : null}
+              <SlidersHorizontal className="size-4" aria-hidden /> Filters{activeCount ? <span className="ml-1 rounded-full bg-ink px-1.5 text-[11px] font-extrabold text-white tabular-nums" aria-label={`${activeCount} applied`}>{activeCount}</span> : null}
             </Button>
           </SheetTrigger>
           <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
@@ -94,8 +94,8 @@ export default function FilterBar({ state, update, built, activeCount, onClearAl
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-border/60 bg-card p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]" data-testid="bl-filter-bar">
-      <h2 className="text-[15px] font-semibold tracking-tight">Filters</h2>
+    <div className="space-y-3 rounded-[18px] border border-line bg-card p-3" data-testid="bl-filter-bar">
+      <h2 className="sr-only">Filters</h2>
       <Fields state={state} update={update} className="@min-[760px]/main:grid-cols-2 @min-[1000px]/main:grid-cols-3" />
       {notice}
     </div>

@@ -33,7 +33,7 @@ export default function BacklinksPagination({ page, pageSize, total, onPage, onP
   const gotoInvalid = goto !== "" && !(Number.isInteger(Number(goto)) && Number(goto) >= 1 && Number(goto) <= reachable)
 
   return (
-    <div className="flex flex-col gap-3 border-t border-border/60 px-5 py-3 text-sm text-muted-foreground" data-testid="bl-pagination">
+    <div className="flex flex-col gap-3 border-t border-line px-5 py-3 text-sm text-text-faint" data-testid="bl-pagination">
       <div className="flex flex-col gap-3 @min-[900px]/main:flex-row @min-[900px]/main:items-center @min-[900px]/main:justify-between">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <label className="flex items-center gap-2">
@@ -42,7 +42,7 @@ export default function BacklinksPagination({ page, pageSize, total, onPage, onP
               value={pageSize}
               onChange={(e) => onPageSize(Number(e.target.value))}
               aria-label="Rows per page"
-              className="h-8 rounded-md border border-input bg-transparent px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-8 rounded-md border border-input bg-transparent px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
               data-testid="bl-page-size"
             >
               {PAGE_SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -62,7 +62,7 @@ export default function BacklinksPagination({ page, pageSize, total, onPage, onP
                 onClick={() => onPage(p)}
                 aria-label={`Page ${p}`}
                 aria-current={p === page ? "page" : undefined}
-                className={cn("h-8 min-w-8 rounded-md border px-2 text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", p === page ? "border-foreground bg-foreground text-background" : "border-border/70 bg-card text-foreground hover:bg-muted")}
+                className={cn("h-8 min-w-8 rounded-md border px-2 text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40", p === page ? "border-foreground bg-foreground text-background" : "border-line bg-card text-foreground hover:bg-muted")}
               >
                 {p}
               </button>

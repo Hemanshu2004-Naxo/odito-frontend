@@ -28,6 +28,7 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
 }))
 
 import BacklinksDashboard from "./BacklinksDashboard"
+import { withPageHeader } from "@/test-utils/pageHeader"
 import { REAL_BROKEN, REAL_DEFAULT, REAL_LOST, REAL_NEW } from "./testFixtures"
 import { REAL_LIVE as SUMMARY } from "../backlinks-overview/testFixtures"
 
@@ -64,7 +65,7 @@ const lastList = () => listCalls().at(-1)
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(createElement(QueryClientProvider, { client }, createElement(BacklinksDashboard)))
+  return render(createElement(QueryClientProvider, { client }, withPageHeader(createElement(BacklinksDashboard))))
 }
 const rowEls = () => screen.getAllByTestId("bl-row")
 const showing = () => screen.getByTestId("bl-showing").textContent
@@ -117,8 +118,8 @@ describe("Backlinks: first load", () => {
   test("header: breadcrumb, updated, Refresh and Export", async () => {
     renderPage()
     await screen.findAllByTestId("bl-row")
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toBe("Dashboard/SEO/Off-page")
-    expect(screen.getByTestId("bl-updated").textContent).toMatch(/^Updated .*2026/)
+    expect(screen.getByTestId("page-header-breadcrumb").textContent).toBe("Dashboard / SEO / Off-page")
+    expect(screen.getByTestId("bl-updated").textContent).toMatch(/^updated .*2026/)
     expect(screen.queryByTestId("bl-refresh")).toBeNull() // data is collected and refreshed automatically: no manual button
     expect(screen.getByTestId("bl-export")).toBeTruthy()
   })
@@ -664,7 +665,7 @@ describe("Backlinks: states", () => {
     const empty = await screen.findByTestId("bl-empty")
     expect(empty.textContent).toBe("No broken backlinks found.")
     expect(empty.getAttribute("data-kind")).toBe("success")
-    expect(empty.className).toContain("emerald")
+    expect(empty.className).toContain("text-good-ink-strong")
     fireEvent.click(tab("lost"))
     await waitFor(() => expect(screen.getByTestId("bl-empty").textContent).toBe("No lost backlinks."))
     fireEvent.click(tab("new"))

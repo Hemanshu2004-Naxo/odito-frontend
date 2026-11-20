@@ -27,10 +27,7 @@ export default function BacklinksDashboard() {
   const projectId = activeProject?._id
   if (!projectId) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Backlinks</h1>
-        <div className="rounded-xl border border-dashed border-border bg-card/50 p-8 text-sm text-muted-foreground">Select a project to see its backlinks.</div>
-      </div>
+      <div className="rounded-section border border-dashed border-line bg-card p-8 text-[14px] text-text-soft">Select a project to see its backlinks.</div>
     )
   }
   // Keyed by project: nothing about the previous project's tab, filters or open rows carries over.
@@ -65,11 +62,10 @@ function ProjectBacklinks({ projectId, project }) {
   const viewKey = JSON.stringify(bl.request)
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-[18px]">
       <BacklinksHeader
         domain={domain}
         updatedAt={bl.updatedAt}
-        busy={bl.isFetching}
         rowCount={page.rows.length}
         total={page.total}
         exportDisabled={page.status !== "success" || bl.built.tooMany}

@@ -75,7 +75,7 @@ export default function ExportDialog({
               This will export <strong data-testid={`${idPrefix}-export-rows`}>{formatExact(plan.rows)}</strong> {noun}
               {plan.capped ? <> (the first {formatExact(EXPORT.maxRows)} by the current sort — {formatExact(total)} match)</> : null}.
             </p>
-            <p className="text-muted-foreground" data-testid={`${idPrefix}-export-cost`}>
+            <p className="text-text-faint" data-testid={`${idPrefix}-export-cost`}>
               The data provider is asked for them in {plan.batches} request{plan.batches === 1 ? "" : "s"} of up to {formatExact(EXPORT.batch)} rows, which costs <strong className="text-foreground">{formatCostEstimate(plan.cost)}</strong> (an estimate).
               Exporting the same view again within 24 hours costs nothing.
             </p>
@@ -87,7 +87,7 @@ export default function ExportDialog({
             <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
               <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
             </div>
-            <p className="flex items-center gap-2 tabular-nums text-muted-foreground" role="status" data-testid={`${idPrefix}-export-progress`}>
+            <p className="flex items-center gap-2 tabular-nums text-text-faint" role="status" data-testid={`${idPrefix}-export-progress`}>
               <Loader2 className="size-4 animate-spin" aria-hidden /> {formatExact(progress.done)} of {formatExact(progress.expected)} {noun}
             </p>
           </div>

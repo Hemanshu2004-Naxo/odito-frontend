@@ -43,7 +43,7 @@ function SortHead({ column, state, onSort }) {
     <button
       type="button"
       onClick={(e) => onSort(column.sort, { shift: e.shiftKey })}
-      className={cn("inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "text-foreground" : "text-muted-foreground")}
+      className={cn("inline-flex items-center gap-1 rounded px-1 py-0.5 font-extrabold hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40", active ? "text-foreground" : "text-text-faint")}
       aria-label={`Sort by ${column.label}${active ? `, currently ${dir === "asc" ? "ascending" : "descending"}${rules.length > 1 ? `, sort ${index + 1} of ${rules.length}` : ""}` : ""}. Shift-click to add a secondary sort.`}
       data-testid={`bl-sort-${column.sort}`}
     >
@@ -143,8 +143,8 @@ export default function BacklinksTable({ page, state, update, onSort, onFilterDo
       const panelId = `${baseId}-${i}`
       return (
         <Fragment key={row.id}>
-          <TableRow onClick={(e) => { if (!fromInteractive(e)) toggle(row) }} className={cn("cursor-pointer align-top", isOpen && "bg-muted/40")} data-testid="bl-row">
-            <TableCell className={cn("sticky left-0 z-10 py-3 pl-3", isOpen ? "bg-muted" : "bg-card")}>
+          <TableRow onClick={(e) => { if (!fromInteractive(e)) toggle(row) }} className={cn("cursor-pointer border-line-row align-top", isOpen && "bg-nav-hover hover:bg-nav-hover")} data-testid="bl-row">
+            <TableCell className={cn("sticky left-0 z-10 py-3 pl-3", isOpen ? "bg-nav-hover" : "bg-card")}>
               <div className="flex items-start gap-2">
                 <button
                   type="button"
@@ -152,7 +152,7 @@ export default function BacklinksTable({ page, state, update, onSort, onFilterDo
                   aria-controls={panelId}
                   aria-label={`Details for the link from ${row.sourceDomain ?? row.sourceUrl ?? "this source"}`}
                   onClick={() => toggle(row)}
-                  className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md border border-border/70 bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md text-text-faint transition-colors hover:bg-track hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
                 >
                   <ChevronRight className={cn("size-4 transition-transform", isOpen && "rotate-90")} aria-hidden />
                 </button>
@@ -162,8 +162,8 @@ export default function BacklinksTable({ page, state, update, onSort, onFilterDo
             {columns.map((c) => <TableCell key={c.key} className="py-3">{cell(c.key, row)}</TableCell>)}
           </TableRow>
           {isOpen ? (
-            <TableRow className="bg-muted/30 hover:bg-muted/30" data-testid="bl-expanded-row">
-              <TableCell colSpan={columnCount} className="whitespace-normal border-l-2 border-l-primary/60 p-0">
+            <TableRow className="border-line-row bg-zebra hover:bg-zebra" data-testid="bl-expanded-row">
+              <TableCell colSpan={columnCount} className="whitespace-normal border-l-2 border-l-indigo p-0 first:pl-0 last:pr-0">
                 <PinnedToViewport><ExpandedBacklink row={row} id={panelId} onFilterDomain={onFilterDomain} /></PinnedToViewport>
               </TableCell>
             </TableRow>
@@ -177,17 +177,17 @@ export default function BacklinksTable({ page, state, update, onSort, onFilterDo
   const filtered = activeCount > 0
 
   return (
-    <section className="rounded-2xl border border-border/60 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.04)]" aria-labelledby="bl-table-title" data-testid="bl-results">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4">
-        <h2 id="bl-table-title" className="text-[15px] font-semibold tracking-tight">Backlinks</h2>
-        <p className="flex items-center gap-2 text-sm text-muted-foreground tabular-nums" role="status" data-testid="bl-showing">
+    <section className="overflow-hidden rounded-section border border-line bg-card" aria-labelledby="bl-table-title" data-testid="bl-results">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-[18px] py-3.5">
+        <h2 id="bl-table-title" className="m-0 text-[18px]">Backlinks</h2>
+        <p className="m-0 flex items-center gap-2 text-[12px] text-text-faint tabular-nums" role="status" data-testid="bl-showing">
           {page.stale && page.isFetching ? <Loader2 className="size-3.5 animate-spin" aria-label="Updating results" /> : null}
           {showing}
         </p>
       </div>
 
       {broken && page.status === "success" && total ? (
-        <p className="mx-5 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200" data-testid="bl-broken-banner">
+        <p className="m-0 mx-[18px] mt-3 rounded-[12px] border border-poor-border bg-poor-surface-soft px-3 py-2 text-[13px] text-poor-ink" data-testid="bl-broken-banner">
           {BROKEN_BANNER(formatExact(total))}
         </p>
       ) : null}
@@ -196,32 +196,32 @@ export default function BacklinksTable({ page, state, update, onSort, onFilterDo
         <div className="p-5"><SectionError message={page.error?.message} onRetry={page.refetch} /></div>
       ) : noRows ? (
         filtered ? (
-          <div className="m-5 flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground" data-testid="bl-empty">
+          <div className="m-5 flex min-h-40 flex-col items-center justify-center gap-3 rounded-[12px] border border-dashed border-line-hover bg-card px-4 py-8 text-center text-[14px] text-text-soft" data-testid="bl-empty">
             <p>No backlinks match these filters</p>
             <Button type="button" variant="outline" size="sm" onClick={onClearAll}>Clear filters</Button>
           </div>
         ) : broken ? (
-          <div className="m-5 flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-8 text-center text-sm text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200" data-testid="bl-empty" data-kind="success">
+          <div className="m-5 flex min-h-40 flex-col items-center justify-center gap-2 rounded-[12px] border border-good-border bg-good-surface px-4 py-8 text-center text-[14px] text-good-ink-strong" data-testid="bl-empty" data-kind="success">
             <CheckCircle2 className="size-6" aria-hidden />
             <p className="font-medium">{EMPTY_TEXT.broken}</p>
           </div>
         ) : (
-          <div className="m-5 flex min-h-40 items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground" data-testid="bl-empty">
+          <div className="m-5 flex min-h-40 items-center justify-center rounded-[12px] border border-dashed border-line-hover bg-card px-4 py-8 text-center text-[14px] text-text-soft" data-testid="bl-empty">
             <p>{EMPTY_TEXT[state.tab] ?? EMPTY_TEXT.all}</p>
           </div>
         )
       ) : (
-        <div className={cn("mt-3 border-t border-border/60 transition-opacity", page.stale && "opacity-60")} aria-busy={page.status === "loading" || (page.stale && page.isFetching)}>
+        <div className={cn("mt-3 border-t border-line transition-opacity", page.stale && "opacity-60")} aria-busy={page.status === "loading" || (page.stale && page.isFetching)}>
           <Table data-testid="bl-table">
-            <TableHeader className="bg-muted/50 [&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-muted-foreground">
+            <TableHeader className="bg-surface-subtle [&_th]:text-[11px] [&_th]:font-extrabold [&_th]:uppercase [&_th]:tracking-[0.05em] [&_th]:text-text-faint">
               <TableRow>
-                <TableHead className="sticky left-0 z-10 min-w-[280px] bg-muted pl-3 align-bottom">Source</TableHead>
+                <TableHead className="sticky left-0 z-10 min-w-[280px] bg-surface-subtle pl-3 align-bottom">Linking site</TableHead>
                 {columns.map((c) => <Head key={c.key} column={c} state={state} onSort={onSort} />)}
               </TableRow>
             </TableHeader>
             <TableBody>{body}</TableBody>
           </Table>
-          <p className="px-5 pb-2 pt-1 text-xs text-muted-foreground" data-testid="bl-sort-note">
+          <p className="m-0 px-[18px] pb-2 pt-1 text-[12px] text-text-faint" data-testid="bl-sort-note">
             {effectiveSort(state).length ? "Sorted by your choice" : "Sorted by link rank, strongest first"} · Shift-click a column to add a secondary sort (up to {MAX_SORT_RULES}).
           </p>
         </div>

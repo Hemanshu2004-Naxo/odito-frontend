@@ -16,13 +16,13 @@ function Section({ title, hint, children, testId }) {
 
 const Field = ({ label, children, testId }) => (
   <div className="flex items-baseline justify-between gap-3 text-sm" data-testid={testId}>
-    <dt className="shrink-0 text-muted-foreground">{label}</dt>
+    <dt className="shrink-0 text-text-faint">{label}</dt>
     <dd className="min-w-0 break-words text-right font-medium">{children}</dd>
   </div>
 )
 
 const Chips = ({ items }) => (items.length
-  ? <span className="inline-flex flex-wrap justify-end gap-1">{items.map((t) => <span key={t} className="rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 text-xs font-medium">{t}</span>)}</span>
+  ? <span className="inline-flex flex-wrap justify-end gap-1">{items.map((t) => <span key={t} className="rounded-md border border-line bg-muted/40 px-1.5 py-0.5 text-xs font-medium">{t}</span>)}</span>
   : MISSING)
 
 const num = (v) => (v === null ? MISSING : <span className="tabular-nums">{formatExact(v)}</span>)
@@ -41,9 +41,9 @@ export default function ExpandedBacklink({ row, id, onFilterDomain }) {
         <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm leading-relaxed" data-testid="bl-context-text">
           {hasContext ? (
             <>
-              {before ? <span className="text-muted-foreground">…{before}</span> : null}
+              {before ? <span className="text-text-faint">…{before}</span> : null}
               <strong className="font-semibold text-foreground" data-testid="bl-context-anchor">{label}</strong>
-              {after ? <span className="text-muted-foreground">{after}…</span> : null}
+              {after ? <span className="text-text-faint">{after}…</span> : null}
             </>
           ) : (
             <>No surrounding text was recorded. Anchor: <strong className="font-semibold" data-testid="bl-context-anchor">{label}</strong></>
@@ -90,7 +90,7 @@ export default function ExpandedBacklink({ row, id, onFilterDomain }) {
             <ol className="list-decimal space-y-1 pl-5 text-sm">
               {row.indirectPath.map((u, i) => <li key={`${u}-${i}`} className="break-all">{u}</li>)}
             </ol>
-          ) : <p className="text-sm text-muted-foreground">The provider did not say which URLs it passes through.</p>}
+          ) : <p className="text-sm text-text-faint">The provider did not say which URLs it passes through.</p>}
         </Section>
       ) : null}
 
