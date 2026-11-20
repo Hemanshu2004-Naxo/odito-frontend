@@ -22,6 +22,7 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...p }) => <a href={hr
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
 
 import AnchorsDashboard from "./AnchorsDashboard"
+import { withPageHeader } from "@/test-utils/pageHeader"
 import { REAL_PROFILE } from "./testFixtures"
 import { REAL_LIVE as SUMMARY } from "../backlinks-overview/testFixtures"
 import { REAL_ROWS, pageEnvelope } from "../organic-keywords/testFixtures"
@@ -56,7 +57,7 @@ const bySection = (s) => calls().filter((c) => c.section === s)
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(createElement(QueryClientProvider, { client }, createElement(AnchorsDashboard)))
+  return render(createElement(QueryClientProvider, { client }, withPageHeader(createElement(AnchorsDashboard))))
 }
 const loaded = () => screen.findAllByTestId("an-cloud-item")
 const items = () => screen.getAllByTestId("an-cloud-item")
@@ -103,7 +104,7 @@ describe("Anchors: first load", () => {
     renderPage()
     expect(screen.getByRole("heading", { level: 1, name: "Anchors" })).toBeTruthy()
     await loaded()
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toBe("Dashboard/SEO/Off-page")
+    expect(screen.getByTestId("page-header-breadcrumb").textContent).toBe("Dashboard / SEO / Off-page")
     expect(screen.getByTestId("an-domain").textContent).toBe("asgeyehospital.com")
     expect(screen.getByTestId("an-about").textContent).toBe("The clickable words other sites use to link to you · 1,004 anchors")
     for (const id of ["an-settings", "an-export"]) expect(screen.getByTestId(id)).toBeTruthy()
@@ -143,6 +144,25 @@ describe("Anchors: your anchor mix", () => {
     expect(items().every((i) => i.getAttribute("data-type") === "branded")).toBe(true)
     fireEvent.click(within(mixRow("branded")).getByRole("button"))
     await waitFor(() => expect(screen.queryByTestId("an-type-filter")).toBeNull())
+  })
+})
+
+describe("Anchors: the key-number boxes", () => {
+  test("Anchors, Naked URL, Branded, Phrases and Spammy anchors; a type box shows its share, verdict and typical range, and filters the cloud", async () => {
+    renderPage()
+    await loaded()
+    const kpis = screen.getByTestId("an-kpis")
+    expect(kpis.children).toHaveLength(5)
+    expect(screen.getByTestId("an-kpi-total").textContent).toMatch(/Anchors.*1K.*Different link texts/)
+    expect(screen.getByTestId("an-kpi-naked_url").textContent).toMatch(/Naked URL.*%.*Too high · typical 15–30%/)
+    expect(screen.getByTestId("an-kpi-other").textContent).toMatch(/Phrases/)
+    expect(screen.getByTestId("an-kpi-spam").textContent).toMatch(/Spammy anchors\d+From about [\d.]+K sites/)
+    fireEvent.click(screen.getByTestId("an-kpi-naked_url"))
+    await waitFor(() => expect(screen.getByTestId("an-type-filter").textContent).toMatch(/Naked URL/))
+    expect(screen.getByTestId("an-kpi-naked_url").getAttribute("aria-pressed")).toBe("true")
+    expect(screen.getByTestId("an-kpi-naked_url").textContent).toContain("Showing")
+    fireEvent.click(screen.getByTestId("an-kpi-spam"))
+    await waitFor(() => expect(screen.getByTestId("an-type-filter").textContent).toMatch(/Spammy anchors/))
   })
 })
 

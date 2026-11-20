@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Info, X } from "lucide-react"
 import { ANCHOR_TYPES } from "@/lib/anchors/anchorConfig"
 import { useProject } from "@/contexts/ProjectContext"
@@ -11,7 +11,7 @@ import { ErrorNote } from "@/components/dashboard/shared/parts"
 import { domainFromUrl, formatExact } from "../domain-overview/format"
 import AnchorSettingsDialog from "./AnchorSettingsDialog"
 import AnchorsHeader from "./AnchorsHeader"
-import { AnchorCloud, AnchorDetail, AnchorMix, SpamBanner } from "./AnchorSections"
+import { AnchorCloud, AnchorDetail, AnchorKpis, AnchorMix, SpamBanner } from "./AnchorSections"
 import { buildCloud, buildMixAdvice, buildMixRows, buildSpamSummary, isSpamRow } from "./anchorMix"
 import { anchorsCsvFileName, buildAnchorsCsv, downloadCsv } from "./exportCsv"
 import { SETTINGS_BANNER } from "./constants"
@@ -31,10 +31,7 @@ export default function AnchorsDashboard() {
   const projectId = activeProject?._id
   if (!projectId) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Anchors</h1>
-        <div className="rounded-xl border border-dashed border-border bg-card/50 p-8 text-sm text-muted-foreground">Select a project to see its anchors.</div>
-      </div>
+      <div className="rounded-section border border-dashed border-line bg-card p-8 text-[14px] text-text-soft">Select a project to see its anchors.</div>
     )
   }
   // Keyed by project: nothing about the previous project's filters, chosen anchor or settings dialog carries over.
@@ -89,23 +86,23 @@ function ProjectAnchors({ projectId, project }) {
     cloudRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" })
   }
 
-  const exportAll = () => {
+  const exportAll = useCallback(() => {
     downloadCsv(anchorsCsvFileName(domain, "all"), buildAnchorsCsv(profile.rows))
     notify(`Exported ${formatExact(profile.rows.length)} anchors.`, "success")
-  }
+  }, [domain, profile.rows, notify])
 
+  const openSettings = useCallback(() => setSettingsOpen(true), [])
   const noDomain = profile.status === "error" && profile.error?.code === "INVALID_TARGET"
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-[18px]">
       <AnchorsHeader
         domain={domain}
         updatedAt={an.updatedAt}
         total={profile.status === "success" ? (profile.total ?? profile.rows.length) : null}
-        busy={an.isFetching}
         exportDisabled={profile.status !== "success" || !profile.rows.length}
         onExport={exportAll}
-        onSettings={() => setSettingsOpen(true)}
+        onSettings={openSettings}
       />
 
       {noDomain ? (
@@ -113,22 +110,23 @@ function ProjectAnchors({ projectId, project }) {
       ) : (
         <>
           {showBanner ? (
-            <div className="flex items-start gap-3 rounded-xl border border-sky-300/60 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100" role="status" data-testid="an-settings-banner">
+            <div className="flex items-start gap-3 rounded-[12px] border border-info-border bg-info-surface px-4 py-3 text-[13px] text-[#1E40AF] dark:text-indigo" role="status" data-testid="an-settings-banner">
               <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
               <p className="flex-1">
                 {SETTINGS_BANNER}{" "}
-                <button type="button" onClick={() => setSettingsOpen(true)} className="font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Open Anchor settings</button>
+                <button type="button" onClick={() => setSettingsOpen(true)} className="font-bold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">Open Anchor settings</button>
               </p>
-              <button type="button" onClick={dismissBanner} aria-label="Dismiss" className="grid size-6 shrink-0 place-items-center rounded hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-sky-500/20" data-testid="an-banner-dismiss">
+              <button type="button" onClick={dismissBanner} aria-label="Dismiss" className="grid size-6 shrink-0 place-items-center rounded hover:bg-info-border/40 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40" data-testid="an-banner-dismiss">
                 <X className="size-4" aria-hidden />
               </button>
             </div>
           ) : null}
 
+          <AnchorKpis profile={profile} rows={mixRows} spam={spam} total={profile.status === "success" ? (profile.total ?? profile.rows.length) : null} typeFilter={typeFilter} onType={chooseType} />
           <AnchorMix profile={profile} rows={mixRows} advice={advice} typeFilter={typeFilter} onType={chooseType} />
           <SpamBanner spam={spam} onShow={() => chooseType("spam")} />
 
-          <div ref={cloudRef} className="grid scroll-mt-4 items-start gap-4 @min-[1100px]/main:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div ref={cloudRef} className="grid scroll-mt-4 items-start gap-[18px] @min-[1100px]/main:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <AnchorCloud
               profile={profile}
               cloud={cloud}
@@ -144,7 +142,7 @@ function ProjectAnchors({ projectId, project }) {
             {profile.status === "success" ? <AnchorDetail row={selected} status="live" colors={COLORS} /> : null}
           </div>
 
-          <p className="text-xs text-muted-foreground">Data from the DataForSEO Backlinks API (backlinks/anchors), live links. Typical ranges are a general guide for natural link profiles.</p>
+          <p className="m-0 text-[12px] text-text-faint">Data from the DataForSEO Backlinks API (backlinks/anchors), live links. Typical ranges are a general guide for natural link profiles.</p>
 
           <AnchorSettingsDialog
             open={settingsOpen}
