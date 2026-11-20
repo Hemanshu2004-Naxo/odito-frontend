@@ -231,16 +231,16 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.kw-table { min-width: 1320px; }
+.kw-table { min-width: 1160px; }
 
 .kw-grid {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) 118px 118px 70px 96px 96px 104px 104px 64px 84px 92px 72px;
-  gap: 10px;
+  grid-template-columns: minmax(150px, 1fr) 100px 100px 58px 84px 84px 92px 92px 52px 76px 100px 66px;
+  gap: 8px;
 }
 
-.kw-grid--row { padding: 11px 18px; align-items: center; }
-.kw-grid--head { padding: 10px 18px; }
+.kw-grid--row { padding: 11px 14px; align-items: center; }
+.kw-grid--head { padding: 10px 14px; }
 
 .kw-c-name { min-width: 0; overflow-wrap: anywhere; }
 .kw-idx-inline { display: none; }
@@ -254,18 +254,23 @@
 
 .kw-actions-row { display: flex; gap: 4px; }
 
-/* The actions column stays in view at the right edge while the wide table scrolls sideways (otherwise Re-scan / Delete are off-screen). */
+/* Status and the actions column stay in view at the right edge while the wide table scrolls sideways (Retry / Re-scan / Delete are
+   otherwise scrolled out of sight); the other columns slide underneath them. Status sits just left of the actions column. */
 @container main (min-width: 980px) {
   .kw-grid > .kw-c-actions,
-  .kw-grid--head > div:last-child {
+  .kw-grid--head > div:last-child,
+  .kw-grid > .kw-c-m:nth-last-child(2),
+  .kw-grid--head > div:nth-last-child(2) {
     position: sticky;
-    right: 0;
     z-index: 2;
     background: var(--card);
-    box-shadow: -10px 0 8px -8px rgba(11, 30, 75, 0.12);
   }
-  .kw-grid--head > div:last-child { background: var(--surface-subtle); }
-  .kw-grid--row:hover > .kw-c-actions { background: var(--card); }
+  .kw-grid > .kw-c-actions,
+  .kw-grid--head > div:last-child { right: 0; }
+  .kw-grid > .kw-c-m:nth-last-child(2),
+  .kw-grid--head > div:nth-last-child(2) { right: 74px; box-shadow: -10px 0 8px -8px rgba(11, 30, 75, 0.12); }
+  .kw-grid--head > div:last-child,
+  .kw-grid--head > div:nth-last-child(2) { background: var(--surface-subtle); }
 }
 
 .kw-expand {
