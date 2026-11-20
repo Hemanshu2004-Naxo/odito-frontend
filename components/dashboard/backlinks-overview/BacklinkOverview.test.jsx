@@ -34,6 +34,7 @@ vi.mock("recharts", async (importOriginal) => {
 import BacklinkOverviewDashboard from "./BacklinkOverviewDashboard"
 import DomainOverviewDashboard from "../domain-overview/DomainOverviewDashboard"
 import { REAL_ALL, REAL_DOFOLLOW, REAL_LIVE, REAL_LOST } from "./testFixtures"
+import { withPageHeader } from "@/test-utils/pageHeader"
 
 const ok = (data) => ({ success: true, data })
 const apiError = (message, { status = 502, code = "PROVIDER_UNAVAILABLE" } = {}) => Object.assign(new Error(message), { status, code })
@@ -60,7 +61,7 @@ const last = () => calls().at(-1)
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(createElement(QueryClientProvider, { client }, createElement(BacklinkOverviewDashboard)))
+  return render(createElement(QueryClientProvider, { client }, withPageHeader(createElement(BacklinkOverviewDashboard))))
 }
 const text = (id) => screen.getByTestId(id).textContent
 const chart = (id) => screen.getByTestId(id)
@@ -105,7 +106,7 @@ describe("Backlink Overview: first load", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Backlink overview" })).toBeTruthy()
     expect(text("bo-domain")).toBe("asgeyehospital.com")
     expect(document.querySelectorAll(".skeleton-shimmer").length).toBeGreaterThanOrEqual(10)
-    expect(screen.getByTestId("bo-kpis").children).toHaveLength(5)
+    expect(screen.getByTestId("bo-kpis").children).toHaveLength(6)
     expect(screen.queryByRole("alert")).toBeNull()
   })
 
@@ -149,7 +150,7 @@ describe("Backlink Overview: shares its default view with the Domain Overview", 
     first.unmount()
     const before = calls().length
     expect(before).toBe(1)
-    render(createElement(QueryClientProvider, { client }, createElement(BacklinkOverviewDashboard)))
+    render(createElement(QueryClientProvider, { client }, withPageHeader(createElement(BacklinkOverviewDashboard))))
     await screen.findByTestId("bo-rank-value")
     expect(text("bo-rank-value")).toBe("353")
     expect(calls()).toHaveLength(before)
@@ -157,22 +158,20 @@ describe("Backlink Overview: shares its default view with the Domain Overview", 
 })
 
 describe("Backlink Overview: link strength (real asgeyehospital.com figures)", () => {
-  test("Domain rank 353 / 1,000 on the arc gauge", async () => {
+  test("Domain rank 353 / 1,000 (a key-number box)", async () => {
     renderPage()
     await screen.findByTestId("bo-rank-value")
     expect(text("bo-rank-value")).toBe("353")
-    expect(text("bo-rank")).toContain("Domain rank / 1,000")
-    expect(screen.getByTestId("bo-rank-gauge").getAttribute("stroke-dasharray")).toBe("35.3 100")
+    expect(text("bo-rank")).toMatch(/Domain rank.*353.*\/ 1,000/)
   })
 
-  test("Spam score 17 / 100 · Medium on the scale, and the site's own score underneath", async () => {
+  test("Spam score 17 / 100 · Medium, and the site's own score underneath", async () => {
     renderPage()
     await screen.findByTestId("bo-rank-value")
     expect(text("bo-spam-value")).toBe("17")
     expect(screen.getByTestId("bo-spam-badge").getAttribute("data-band")).toBe("medium")
     expect(text("bo-spam-badge")).toBe("Medium")
-    expect(within(screen.getByTestId("bo-spam")).getByRole("meter").getAttribute("aria-valuenow")).toBe("17")
-    expect(text("bo-spam-site")).toBe("Your own site scores 5. The score comes from the sites linking to you.")
+    expect(text("bo-spam-site")).toBe("From the sites linking to you · your own site scores 5")
   })
 })
 
@@ -187,8 +186,9 @@ describe("Backlink Overview: the tiles", () => {
     expect([value("domains"), caption("domains")]).toEqual(["4K", "3.9K main domains · 3.7K IPs"])
     expect([value("broken"), caption("broken")]).toEqual(["1.6K", "9.0% point to error pages"])
     expect(screen.getByTestId("bo-kpi-backlinks-value").getAttribute("title")).toBe("18,343")
-    await waitFor(() => expect(value("last30")).toBe("+17 / −14"))
-    expect(caption("last30")).toBe("Net gain of 3 linking sites")
+    // The 30-day new / lost count is the delta of the Linking sites box (the net gain is its tooltip).
+    await waitFor(() => expect(value("last30")).toBe("+17 new · −14 lost in 30 days"))
+    expect(screen.getByTestId("bo-kpi-last30-value").getAttribute("title")).toBe("Net gain of 3 linking sites")
     // The anchor profile is not cached: no figure is guessed, the tile says where to get it.
     await waitFor(() => expect(caption("anchors")).toBe("Open Anchors to analyse your link text"))
     expect(value("anchors")).toBe("—")
@@ -197,8 +197,8 @@ describe("Backlink Overview: the tiles", () => {
   test("broken backlinks are red when above 0, and every tile opens its list", async () => {
     renderPage()
     await screen.findByTestId("bo-rank-value")
-    expect(screen.getByTestId("bo-kpi-broken-value").className).toContain("text-red")
-    expect(screen.getByTestId("bo-kpi-backlinks-value").className).not.toContain("text-red")
+    expect(screen.getByTestId("bo-kpi-broken-value").className).toContain("text-poor-ink")
+    expect(screen.getByTestId("bo-kpi-backlinks-value").className).not.toContain("text-poor-ink")
     expect(screen.getByTestId("bo-kpi-domains").getAttribute("href")).toBe("/app/referring-domains")
     expect(screen.getByTestId("bo-kpi-broken").getAttribute("href")).toBe("/app/backlinks/list?broken=true")
     expect(screen.getByTestId("bo-kpi-backlinks").getAttribute("href")).toBe("/app/backlinks/list")
@@ -209,7 +209,7 @@ describe("Backlink Overview: the tiles", () => {
     serve({ result: { ...REAL_LIVE, broken_backlinks: 0, broken_pages: 0 } })
     renderPage()
     await screen.findByTestId("bo-rank-value")
-    expect(screen.getByTestId("bo-kpi-broken-value").className).not.toContain("text-red")
+    expect(screen.getByTestId("bo-kpi-broken-value").className).not.toContain("text-poor-ink")
     expect(value("broken")).toBe("0")
   })
 })

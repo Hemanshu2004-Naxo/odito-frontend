@@ -113,7 +113,7 @@ export const SOURCE_VIEWS = Object.freeze([
 ])
 
 /** Segment colours, in order; "Others" and unknowns are grey. */
-export const SOURCE_PALETTE = Object.freeze(["#0d1a3a", "#4f5bd5", "#22b8cf", "#2fd18b", "#f59e0b", "#a78bfa", "#ec4899", "#14b8a6", "#f97316", "#64748b"])
+export const SOURCE_PALETTE = Object.freeze(["#0B1E4B", "#4256D6", "#1FBFD6", "#2EDB98", "#EAB308", "#A97EF5", "#EC4899", "#14B8A6", "#F97316", "#64748B"])
 const GREY = "#cbd5e1"
 
 /**

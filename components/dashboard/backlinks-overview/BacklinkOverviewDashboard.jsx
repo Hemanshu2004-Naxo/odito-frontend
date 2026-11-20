@@ -8,7 +8,7 @@ import { SectionError } from "../domain-overview/SectionState"
 import { domainFromUrl } from "../domain-overview/format"
 import { useBacklinkExtras } from "@/hooks/useBacklinkExtras"
 import BacklinkOverviewHeader from "./BacklinkOverviewHeader"
-import { AboutSite, FixFirst, FollowBars, LinkSources, LinkStrengthCard, StatTiles } from "./BacklinkSections"
+import { AboutSite, FixFirst, FollowBars, KeyNumbers, LinkSources } from "./BacklinkSections"
 
 /**
  * Backlink Overview for the selected project: the whole backlink profile on one screen — authority, link counts, link quality, where the
@@ -19,10 +19,7 @@ export default function BacklinkOverviewDashboard() {
   const projectId = activeProject?._id
   if (!projectId) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Backlink overview</h1>
-        <div className="rounded-xl border border-dashed border-border bg-card/50 p-8 text-sm text-muted-foreground">Select a project to see its backlink profile.</div>
-      </div>
+      <div className="rounded-section border border-dashed border-line bg-card p-8 text-[14px] text-text-soft">Select a project to see its backlink profile.</div>
     )
   }
   // Keyed by project: nothing about the previous project's controls carries over.
@@ -40,7 +37,7 @@ function ProjectBacklinks({ projectId, project }) {
   const STATUS_WORD = { live: "Live links", lost: "Lost links", all: "Live and lost links" }
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-[18px]">
       <BacklinkOverviewHeader
         domain={domain}
         updatedAt={bl.updatedAt}
@@ -57,20 +54,17 @@ function ProjectBacklinks({ projectId, project }) {
       {noDomain ? (
         <SectionError message="This project's website URL does not have a public domain name, so its backlinks cannot be loaded. Update the project URL in Settings." />
       ) : empty ? (
-        <div className="rounded-xl border border-dashed border-border bg-card/50 p-10 text-center text-sm text-muted-foreground" data-testid="bo-empty">
+        <div className="rounded-section border-[1.5px] border-dashed border-line-hover bg-card p-10 text-center text-[14px] text-text-soft" data-testid="bo-empty">
           No backlinks found for this domain yet
         </div>
       ) : (
-        <div className={cn("space-y-5 transition-opacity", bl.stale && bl.isFetching && "opacity-60")} aria-busy={bl.status === "loading" || (bl.stale && bl.isFetching)} data-testid="bo-content">
-          <div className="grid gap-4 @min-[1100px]/main:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <LinkStrengthCard state={view} summary={summary} />
-            <StatTiles state={view} summary={summary} extras={extras} />
-          </div>
+        <div className={cn("flex flex-col gap-[18px] transition-opacity", bl.stale && bl.isFetching && "opacity-60")} aria-busy={bl.status === "loading" || (bl.stale && bl.isFetching)} data-testid="bo-content">
+          <KeyNumbers state={view} summary={summary} extras={extras} />
           <FixFirst state={view} summary={summary} />
           <FollowBars state={view} summary={summary} />
           <LinkSources state={view} summary={summary} />
           <AboutSite state={view} summary={summary} />
-          <p className="text-xs text-muted-foreground">Data from the DataForSEO Backlinks API (backlinks/summary). {STATUS_WORD[state.status] ?? ""}{state.dofollow ? ", dofollow only" : ""}.</p>
+          <p className="m-0 text-[12px] text-text-faint">Data from the DataForSEO Backlinks API (backlinks/summary). {STATUS_WORD[state.status] ?? ""}{state.dofollow ? ", dofollow only" : ""}.</p>
         </div>
       )}
     </div>

@@ -33,6 +33,8 @@ import { cn } from "@/lib/utils"
  * @param {() => void} [props.onClick]
  * @param {boolean} [props.pressed]
  * @param {string} [props.className]
+ * @param {string} [props.testId]     data-testid on the box itself (the link / button / div)
+ * @param {string} [props.ariaLabel]  accessible name when the visible text alone is not enough
  */
 export function StatBox({
   label,
@@ -50,6 +52,8 @@ export function StatBox({
   onClick,
   pressed = false,
   className,
+  testId,
+  ariaLabel,
 }) {
   const interactive = Boolean(href || onClick)
   const showArrow = Boolean(href) && !tag && !Icon
@@ -97,7 +101,7 @@ export function StatBox({
 
   if (href) {
     return (
-      <Link href={href} className={classes}>
+      <Link href={href} className={classes} data-testid={testId} aria-label={ariaLabel}>
         {body}
       </Link>
     )
@@ -108,6 +112,8 @@ export function StatBox({
         type="button"
         onClick={onClick}
         aria-pressed={pressed}
+        aria-label={ariaLabel}
+        data-testid={testId}
         className={classes}
         style={pressed ? { borderColor: accent } : undefined}
       >
@@ -115,18 +121,19 @@ export function StatBox({
       </button>
     )
   }
-  return <div className={classes}>{body}</div>
+  return <div className={classes} data-testid={testId} aria-label={ariaLabel}>{body}</div>
 }
 
 /**
  * Responsive row of StatBoxes: `repeat(auto-fit, minmax(min(<min>, 100%), 1fr))`, 12px gap.
  * The reference uses 150px on sub-pages and 130px for Dashboard's six highlights.
  *
- * @param {{ children: React.ReactNode, min?: number, label?: string, className?: string }} props
+ * @param {{ children: React.ReactNode, min?: number, label?: string, className?: string, testId?: string }} props
  */
-export function StatGrid({ children, min = 150, label = "Key numbers", className }) {
+export function StatGrid({ children, min = 150, label = "Key numbers", className, testId }) {
   return (
     <div
+      data-testid={testId}
       role="group"
       aria-label={label}
       className={cn("grid gap-3", className)}
