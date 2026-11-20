@@ -16,8 +16,8 @@ import { isBigFall } from "./trafficStory"
 
 const plain = (read, fmt = formatCompact, exact = formatExact) => (r) => <span title={exact(read(r))}>{fmt(read(r))}</span>
 const tinted = (read, tone) => (r) => <span className={tone} title={formatExact(read(r))}>{formatCompact(read(r))}</span>
-const GOOD = "text-emerald-600 dark:text-emerald-400"
-const BAD = "text-red-600 dark:text-red-400"
+const GOOD = "text-good-ink-strong"
+const BAD = "text-poor-ink"
 
 const COLUMNS = [
   { key: "month", label: "Month", cell: (r) => <span className="font-semibold" title={r.longLabel}>{r.label}</span> },
@@ -68,27 +68,27 @@ export default function MonthlyTable({ state, rows, domain, months, onExported, 
       title="Month by month"
       description="Changes compare each month with the one before"
       action={(
-        <button type="button" onClick={exportCsv} disabled={!sorted.length} className="rounded-lg border border-border/70 px-3 py-1.5 text-xs font-semibold shadow-sm hover:bg-muted disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" onClick={exportCsv} disabled={!sorted.length} className="h-9 rounded-md border border-line bg-card px-3 text-[12px] font-bold text-foreground hover:border-line-hover disabled:opacity-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
           Export CSV
         </button>
       )}
     >
       <SectionBoundary state={state} skeleton={<Skeleton />}>
-        <div className="-mx-1 overflow-x-auto">
-          <table className="w-full min-w-[980px] text-[13px]" data-testid="th-table">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] border-collapse text-[13px]" data-testid="th-table">
             <thead>
-              <tr className="bg-muted/50">
+              <tr>
                 {COLUMNS.map((c) => {
                   const active = sort.key === c.key
                   const Icon = sort.dir === "asc" ? ArrowUp : ArrowDown
                   return (
-                    <th key={c.key} scope="col" aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} className={cn("px-2 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground first:rounded-l-lg last:rounded-r-lg", c.numeric ? "text-right" : "text-left")}>
+                    <th key={c.key} scope="col" aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} className={cn("whitespace-nowrap border-b border-line bg-surface-subtle px-2 py-2.5 text-[11px] font-bold uppercase tracking-[0.05em] text-text-faint", c.numeric ? "text-right" : "text-left")}>
                       <span className={cn("inline-flex items-center gap-1", c.numeric && "justify-end")}>
                         <button
                           type="button"
                           onClick={() => onSort(c.key)}
                           aria-label={c.ariaLabel ? `Sort by ${c.ariaLabel}` : undefined}
-                          className="inline-flex items-center gap-0.5 rounded-sm uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex items-center gap-0.5 rounded-sm uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
                         >
                           {c.label}
                           {active && sort.key !== "month" ? <Icon className="size-3" aria-hidden /> : null}
@@ -102,8 +102,8 @@ export default function MonthlyTable({ state, rows, domain, months, onExported, 
             </thead>
             <tbody>
               {sorted.map((r) => (
-                <tr key={r.key} className={cn("border-b border-border/40 last:border-0", isBigFall(r) && "bg-red-50/70 dark:bg-red-500/[0.06]")} data-testid="th-row" data-fall={isBigFall(r) ? "1" : "0"}>
-                  {COLUMNS.map((c) => <td key={c.key} className={cn("px-2 py-2.5", c.numeric && "text-right tabular-nums")}>{c.cell(r)}</td>)}
+                <tr key={r.key} className={cn(isBigFall(r) ? "bg-poor-surface-soft" : "bg-card")} data-testid="th-row" data-fall={isBigFall(r) ? "1" : "0"}>
+                  {COLUMNS.map((c) => <td key={c.key} className={cn("whitespace-nowrap border-b border-line-row px-2 py-2.5", c.numeric && "text-right tabular-nums")}>{c.cell(r)}</td>)}
                 </tr>
               ))}
             </tbody>

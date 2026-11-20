@@ -30,19 +30,19 @@ export default function MovementChart({ state, range }) {
   const hasData = data.some((d) => [d.new, d.up, d.down, d.lost].some((v) => v !== null))
   return (
     <OverviewCard title="Keyword movement each month" description="Above the line: new and improved · below: declined and lost" className="h-full" testId="th-movement-card">
-      <SectionBoundary state={state} skeleton={<Skel className="h-[240px] w-full rounded-lg" />} empty={!hasData} emptyMessage="No keyword movement data for this range.">
+      <SectionBoundary state={state} skeleton={<Skel className="h-[220px] w-full rounded-lg" />} empty={!hasData} emptyMessage="No keyword movement data for this range.">
         <KeyLegend items={MOVEMENT_SERIES} label="Movement types" />
-        <div className="mt-3 h-[220px] w-full [&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground [&_.recharts-cartesian-axis-tick-value]:text-[10px]" data-testid="th-movement-chart">
+        <div className="mt-3.5 h-[220px] w-full [&_.recharts-cartesian-axis-tick-value]:fill-[var(--text-muted)] [&_.recharts-cartesian-axis-tick-value]:text-[10px]" data-testid="th-movement-chart">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} stackOffset="sign" margin={{ top: 4, right: 0, left: 0, bottom: 0 }} barCategoryGap="28%" accessibilityLayer>
               <XAxis dataKey="shortLabel" tickLine={false} axisLine={false} interval={0} minTickGap={0} />
-              <Tooltip content={<MovementTooltip />} cursor={{ fill: "var(--muted-foreground)", fillOpacity: 0.06 }} />
-              <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.5} />
+              <Tooltip content={<MovementTooltip />} cursor={{ fill: "var(--indigo)", fillOpacity: 0.06 }} />
+              <ReferenceLine y={0} stroke="var(--ink)" strokeOpacity={0.35} />
               {MOVEMENT_SERIES.map((s) => <Bar key={s.key} dataKey={s.key} stackId="movement" fill={s.color} isAnimationActive={false} />)}
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <Note className="mt-3" testId="th-movement-note">{describeMovement(range)}</Note>
+        <Note className="mt-3.5" testId="th-movement-note">{describeMovement(range)}</Note>
       </SectionBoundary>
     </OverviewCard>
   )

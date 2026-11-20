@@ -9,13 +9,13 @@ import { MISSING, formatPercent1 } from "../domain-overview/format"
  */
 export function ChangeText({ percent, direction, className, testId }) {
   if (percent === null || percent === undefined || !direction) {
-    return <span className={cn("text-muted-foreground", className)} data-testid={testId}>{MISSING}</span>
+    return <span className={cn("text-text-faint", className)} data-testid={testId}>{MISSING}</span>
   }
   const up = direction === "up"
   const down = direction === "down"
   return (
     <span
-      className={cn("inline-flex items-center gap-1 tabular-nums", up && "text-emerald-600 dark:text-emerald-400", down && "text-red-600 dark:text-red-400", !up && !down && "text-muted-foreground", className)}
+      className={cn("inline-flex items-center gap-1 tabular-nums", up && "text-good-ink-strong", down && "text-poor-ink", !up && !down && "text-text-faint", className)}
       data-testid={testId}
       data-direction={direction}
     >

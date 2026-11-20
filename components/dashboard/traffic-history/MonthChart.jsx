@@ -27,21 +27,21 @@ function MonthTooltip({ active, payload, metric }) {
 function MonthStrip({ row, onStep, canBack, canForward }) {
   const cell = (label, value, change, testId) => (
     <div className="min-w-0">
-      <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className="mt-0.5 flex items-baseline gap-1.5 text-lg font-semibold tabular-nums" data-testid={testId}>
+      <div className="text-[12px] text-text-soft">{label}</div>
+      <div className="mt-0.5 flex items-baseline gap-1.5 text-[18px] font-extrabold tabular-nums" data-testid={testId}>
         {value}
-        {change ? <ChangeText percent={change.percent} direction={change.direction} className="text-[11px] font-semibold" /> : null}
+        {change ? <ChangeText percent={change.percent} direction={change.direction} className="text-[12px] font-extrabold" /> : null}
       </div>
     </div>
   )
   return (
-    <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-muted/50 px-4 py-3 @min-[700px]/main:grid-cols-5" data-testid="th-month-strip" aria-live="polite">
+    <div className="mt-3.5 grid gap-2.5 rounded-[14px] bg-zebra p-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(140px, 100%), 1fr))" }} data-testid="th-month-strip" aria-live="polite">
       <div className="min-w-0">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Month</div>
+        <div className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-text-faint">Month</div>
         <div className="mt-0.5 flex items-center gap-1">
-          <button type="button" onClick={() => onStep(-1)} disabled={!canBack} aria-label="Previous month" className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronLeft className="size-4" aria-hidden /></button>
-          <span className="text-lg font-semibold" data-testid="th-month-label">{row.label}</span>
-          <button type="button" onClick={() => onStep(1)} disabled={!canForward} aria-label="Next month" className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronRight className="size-4" aria-hidden /></button>
+          <button type="button" onClick={() => onStep(-1)} disabled={!canBack} aria-label="Previous month" className="rounded p-0.5 text-text-faint hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"><ChevronLeft className="size-4" aria-hidden /></button>
+          <span className="text-[18px] font-extrabold" data-testid="th-month-label">{row.label}</span>
+          <button type="button" onClick={() => onStep(1)} disabled={!canForward} aria-label="Next month" className="rounded p-0.5 text-text-faint hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"><ChevronRight className="size-4" aria-hidden /></button>
         </div>
       </div>
       {cell("Traffic", formatCompact(row.traffic), row.mom.traffic, "th-month-traffic")}
@@ -65,9 +65,9 @@ export default function MonthChart({ state, range, metric, selectedKey, onSelect
 
   return (
     <OverviewCard title={m.chartTitle} description="Click a month to see its numbers · switch the metric with the boxes above" testId="th-main-card">
-      <SectionBoundary state={state} skeleton={<Skel className="h-[300px] w-full rounded-lg" />} empty={!hasData} emptyMessage="No data for this metric in this range.">
+      <SectionBoundary state={state} skeleton={<Skel className="h-[240px] w-full rounded-lg" />} empty={!hasData} emptyMessage="No data for this metric in this range.">
         <div
-          className="h-[280px] w-full cursor-pointer [&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground [&_.recharts-cartesian-axis-tick-value]:text-[11px]"
+          className="h-[240px] w-full cursor-pointer [&_.recharts-cartesian-axis-tick-value]:fill-[var(--text-muted)] [&_.recharts-cartesian-axis-tick-value]:text-[11px]"
           style={{ color: m.color }}
           data-testid="th-main-chart"
           data-metric={metric}
@@ -79,22 +79,23 @@ export default function MonthChart({ state, range, metric, selectedKey, onSelect
               onClick={(s) => { const i = s?.activeTooltipIndex; if (Number.isInteger(Number(i)) && range[Number(i)]) onSelectMonth(range[Number(i)].key) }}
               accessibilityLayer
             >
-              <CartesianGrid vertical={false} className="stroke-border" strokeOpacity={0.6} />
+              <CartesianGrid vertical={false} stroke="var(--line-row)" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={20} />
-              <YAxis tickLine={false} axisLine={false} width={48} tickFormatter={fmt(m.money)} />
+              <YAxis tickLine={false} axisLine={false} width={40} tickFormatter={fmt(m.money)} />
               <Tooltip content={<MonthTooltip metric={metric} />} cursor={{ stroke: "currentColor", strokeOpacity: 0.25 }} />
-              <Area type="linear" dataKey={metric} stroke="currentColor" strokeWidth={2.25} fill="currentColor" fillOpacity={0.12} dot={false} activeDot={{ r: 4, strokeWidth: 2 }} isAnimationActive={false} />
-              {row ? <ReferenceLine x={row.label} stroke="var(--muted-foreground)" strokeOpacity={0.6} /> : null}
-              {row && row[metric] !== null ? <ReferenceDot x={row.label} y={row[metric]} r={6} fill="var(--card)" stroke="currentColor" strokeWidth={2.5} /> : null}
+              <Area type="linear" dataKey={metric} stroke="currentColor" strokeWidth={3} fill={m.fill} fillOpacity={1} dot={false} activeDot={{ r: 4, strokeWidth: 2 }} isAnimationActive={false} />
+              {row ? <ReferenceLine x={row.label} stroke="var(--ink)" strokeOpacity={0.25} strokeWidth={2} /> : null}
+              {row && row[metric] !== null ? <ReferenceDot x={row.label} y={row[metric]} r={6} fill="var(--card)" stroke="currentColor" strokeWidth={3} /> : null}
             </AreaChart>
           </ResponsiveContainer>
         </div>
         {row ? <MonthStrip row={row} onStep={step} canBack={index > 0} canForward={index < range.length - 1} /> : null}
-        <table className="sr-only">
+        {/* sr-only on a wrapper, not the table: a table won't shrink to sr-only's 1px width and would widen the page on phones. */}
+        <div className="sr-only"><table>
           <caption>{m.chartTitle}</caption>
           <thead><tr><th scope="col">Month</th><th scope="col">{m.short}</th></tr></thead>
           <tbody>{range.map((r) => <tr key={r.key}><th scope="row">{r.longLabel}</th><td>{fmtExact(m.money)(r[metric])}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       </SectionBoundary>
     </OverviewCard>
   )

@@ -55,7 +55,7 @@ function ProjectTrafficHistory({ projectId, project }) {
   const notEnough = state.status === "success" && !vm.hasEnoughHistory
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <TrafficHistoryHeader
         domain={domain}
         market={market}
@@ -77,7 +77,7 @@ function ProjectTrafficHistory({ projectId, project }) {
           <SummaryCards state={state} summary={vm.summary} selected={metric} onSelect={setMetric} />
           {state.status === "success" ? <StoryBox parts={buildTrafficStory(vm.range)} /> : null}
           <MonthChart state={state} range={vm.range} metric={metric} selectedKey={monthKey} onSelectMonth={setPickedMonth} />
-          <div className="grid grid-cols-1 gap-4 @min-[900px]/main:grid-cols-2">
+          <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(440px, 100%), 1fr))" }}>
             <DistributionChart state={state} range={vm.range} />
             <MovementChart state={state} range={vm.range} />
           </div>

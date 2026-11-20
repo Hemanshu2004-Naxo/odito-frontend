@@ -56,7 +56,7 @@ export function Legend({ items, onToggle, hidden = new Set(), label = "Chart leg
 /** The popover every chart tooltip uses: the month first, then rows of (name, value). */
 export function TooltipShell({ title, children }) {
   return (
-    <div className="min-w-[200px] rounded-lg border bg-popover px-3 py-2 text-xs shadow-md">
+    <div className="min-w-[200px] rounded-control border border-line bg-popover px-3 py-2 text-xs shadow-popover">
       <div className="mb-1.5 font-semibold text-popover-foreground">{title}</div>
       <div className="space-y-1 text-muted-foreground">{children}</div>
     </div>

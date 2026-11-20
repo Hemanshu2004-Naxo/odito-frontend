@@ -1,69 +1,44 @@
 "use client"
 
-import Link from "next/link"
-import { Loader2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { useMemo } from "react"
+import { usePageHeader } from "@/components/layout/page-header-context"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { formatDate } from "../referring-domains/format"
 import { Skel } from "../domain-overview/SectionState"
 import { RANGE_OPTIONS } from "./mapTrafficHistory"
 
+const RANGE_CHOICES = RANGE_OPTIONS.map((n) => ({ value: n, label: `${n} months` }))
+
 /**
- * Breadcrumb + title with the range selector and Refresh on the right, then one meta line: domain · market · when the data was fetched ·
- * the months shown. The selector only changes what is SHOWN for 6 and 12 months; asking for more than has been loaded fetches once.
+ * Traffic's header (design reference "Rankings & traffic — Traffic"): "Dashboard / SEO / Rankings & traffic", the title and the
+ * 6 / 12 / 24-month selector go to the shell header; the meta line — domain · market · when the data was fetched · the months
+ * shown — stays at the top of the page. The selector only changes what is SHOWN for 6 and 12 months; asking for more than has
+ * been loaded fetches once. The reference's Refresh is left out: SEO data is collected automatically.
  */
-export default function TrafficHistoryHeader({ domain, market, updatedAt, selected, onSelect, onRefresh, busy, refreshing, loadingMore, refreshNote, shownFrom, shownTo }) {
+export default function TrafficHistoryHeader({ domain, market, updatedAt, selected, onSelect, loadingMore, shownFrom, shownTo }) {
+  const header = useMemo(() => ({
+    title: "Traffic",
+    breadcrumb: [{ label: "Dashboard", href: "/app/dashboard" }, { label: "SEO" }, { label: "Rankings & traffic", href: "/app/domain-overview" }],
+    meta: loadingMore ? <span role="status" className="text-[12px]">Loading {selected} months of history…</span> : null,
+    actions: (
+      <span data-testid="th-range">
+        <SegmentedControl label="Date range" options={RANGE_CHOICES} value={selected} onChange={onSelect} />
+      </span>
+    ),
+  }), [selected, onSelect, loadingMore])
+  usePageHeader(header)
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 @min-[800px]/main:flex-row @min-[800px]/main:items-end @min-[800px]/main:justify-between">
-        <div className="min-w-0">
-          <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground">
-            <ol className="flex flex-wrap items-center gap-1.5">
-              <li><Link href="/app/dashboard" className="hover:text-foreground hover:underline underline-offset-2">Dashboard</Link></li>
-              <li aria-hidden>/</li>
-              <li>SEO</li>
-              <li aria-hidden>/</li>
-              <li aria-current="page">Rankings &amp; traffic</li>
-            </ol>
-          </nav>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Traffic</h1>
-        </div>
-
-        <div className="flex shrink-0 flex-col items-start gap-1.5 @min-[800px]/main:items-end">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl bg-muted/70 p-1" role="group" aria-label="Date range" data-testid="th-range">
-              {RANGE_OPTIONS.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={selected === n}
-                  onClick={() => onSelect(n)}
-                  title={n === 24 ? "Loads 24 months of data the first time you pick it" : undefined}
-                  className={cn(
-                    "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selected === n ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {n} months
-                </button>
-              ))}
-            </div>
-          </div>
-          {loadingMore ? <p className="text-xs text-muted-foreground" role="status">Loading {selected} months of history…</p> : null}
-        </div>
-      </div>
-
-      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground" data-testid="th-meta">
-        <span className="sr-only">Domain: </span>
-        <span className="font-medium text-foreground" data-testid="th-domain">{domain || "—"}</span>
-        <span aria-hidden>·</span>
-        <span data-testid="th-market">{market ? `Google ${market.location}, ${market.language}` : <Skel className="inline-block h-4 w-28 align-middle" />}</span>
-        <span aria-hidden>·</span>
-        <span data-testid="th-updated">
-          {updatedAt ? <>estimated from rankings, updated {formatDate(updatedAt)}</> : <Skel className="inline-block h-4 w-40 align-middle" />}
-        </span>
-        {shownFrom && shownTo ? <><span aria-hidden>·</span><span data-testid="th-shown">Showing {shownFrom} – {shownTo}</span></> : null}
-      </p>
-    </div>
+    <p className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-text-faint" data-testid="th-meta">
+      <span className="sr-only">Domain: </span>
+      <span data-testid="th-domain">{domain || "—"}</span>
+      <span aria-hidden>·</span>
+      <span data-testid="th-market">{market ? `Google ${market.location}, ${market.language}` : <Skel className="inline-block h-4 w-28 align-middle" />}</span>
+      <span aria-hidden>·</span>
+      <span data-testid="th-updated">
+        {updatedAt ? <>estimated from rankings, updated {formatDate(updatedAt)}</> : <Skel className="inline-block h-4 w-40 align-middle" />}
+      </span>
+      {shownFrom && shownTo ? <><span aria-hidden>·</span><span data-testid="th-shown">Showing {shownFrom} – {shownTo}</span></> : null}
+    </p>
   )
 }

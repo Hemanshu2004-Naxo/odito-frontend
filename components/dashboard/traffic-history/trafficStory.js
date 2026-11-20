@@ -9,27 +9,28 @@ import { formatCompact, formatExact } from "../domain-overview/format"
 
 /** The metrics the summary cards switch the main chart between. `color` is the card's accent and the chart's series colour. */
 export const METRICS = Object.freeze([
-  { key: "traffic", label: "Organic traffic", chartTitle: "Estimated organic traffic per month", short: "Traffic", color: "#059669", money: false },
-  { key: "keywords", label: "Organic keywords", chartTitle: "Ranking keywords per month", short: "Keywords", color: "#6366f1", money: false },
-  { key: "value", label: "Traffic value", chartTitle: "Estimated traffic value per month", short: "Traffic value", color: "#8b5cf6", money: true },
-  { key: "top10", label: "Top 10 keywords", chartTitle: "Top 10 keywords per month", short: "Top 10 keywords", color: "#0d9488", money: false },
+  // Colours and tints from the design reference ("Rankings & traffic — Traffic").
+  { key: "traffic", label: "Organic traffic", chartTitle: "Estimated organic traffic per month", short: "Traffic", color: "#16A34A", fill: "#DCFCE7", money: false },
+  { key: "keywords", label: "Organic keywords", chartTitle: "Ranking keywords per month", short: "Keywords", color: "#4256D6", fill: "#ECEFFE", money: false },
+  { key: "value", label: "Traffic value", chartTitle: "Traffic value per month (USD)", short: "Traffic value", color: "#7647D1", fill: "#F1EBFD", money: true },
+  { key: "top10", label: "Top 10 keywords", chartTitle: "Keywords in Google top 10 per month", short: "Top 10 keywords", color: "#0A86A0", fill: "#E3F4FA", money: false },
 ])
 export const metricOf = (key) => METRICS.find((m) => m.key === key) ?? METRICS[0]
 
 /** "Where keywords ranked": four groups instead of six buckets, page 1 split into the top 3 and 4–10. Stacked bottom -> top. */
 export const RANK_GROUPS = Object.freeze([
-  { key: "g3", label: "Top 3", buckets: ["top1", "top3"], color: "#059669" },
-  { key: "g10", label: "4–10", buckets: ["top10"], color: "#22b8cf" },
-  { key: "g20", label: "11–20", buckets: ["top20"], color: "#6c7ff2" },
-  { key: "g100", label: "21–100", buckets: ["top50", "top100"], color: "var(--muted-foreground)", opacity: 0.22 },
+  { key: "g3", label: "Top 3", buckets: ["top1", "top3"], color: "#16A34A" },
+  { key: "g10", label: "4–10", buckets: ["top10"], color: "#1FBFD6" },
+  { key: "g20", label: "11–20", buckets: ["top20"], color: "#7286F5" },
+  { key: "g100", label: "21–100", buckets: ["top50", "top100"], color: "#D7DAE5" },
 ])
 
 /** Movement colours of the reference: dark / light green above the line, crimson / pink below it. */
 export const MOVEMENT_SERIES = Object.freeze([
-  { key: "new", label: "New", color: "#0f8a5f" },
-  { key: "up", label: "Improved", color: "#34d399" },
-  { key: "down", label: "Declined", color: "#be123c" },
-  { key: "lost", label: "Lost", color: "#f4a3b4" },
+  { key: "new", label: "New", color: "#16A34A" },
+  { key: "up", label: "Improved", color: "#2EDB98" },
+  { key: "down", label: "Declined", color: "#B91C1C" },
+  { key: "lost", label: "Lost", color: "#F7A1B2" },
 ])
 
 /** A month's count in one ranking group (null when none of its buckets is known). */

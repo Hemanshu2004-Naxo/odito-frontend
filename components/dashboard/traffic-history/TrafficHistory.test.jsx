@@ -15,6 +15,7 @@ vi.mock("@/services/domainOverviewService", () => ({
 vi.mock("@/contexts/ProjectContext", () => ({ useProject: () => ({ activeProject: project.current }) }))
 
 import TrafficHistoryDashboard from "./TrafficHistoryDashboard"
+import { withPageHeader } from "@/test-utils/pageHeader"
 import { REAL_ITEMS, OLDER_ITEMS, envelope } from "./testFixtures"
 
 const ok = (data) => ({ success: true, data })
@@ -30,7 +31,7 @@ const calls = () => svc.getSection.mock.calls.map(([pid, section, opts]) => ({ p
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(createElement(QueryClientProvider, { client }, createElement(TrafficHistoryDashboard)))
+  return render(createElement(QueryClientProvider, { client }, withPageHeader(createElement(TrafficHistoryDashboard))))
 }
 
 const rows = () => within(screen.getByTestId("th-table")).getAllByTestId("th-row")
@@ -94,7 +95,7 @@ describe("Traffic History: summary cards", () => {
     expect(card("traffic").textContent).toMatch(/Organic traffic.*100\.9K/)
     expect(screen.getByTestId("th-change-traffic").getAttribute("data-direction")).toBe("down")
     expect(screen.getByTestId("th-change-traffic").textContent).toMatch(/48\.4%/)
-    expect(screen.getByTestId("th-change-traffic").className).toMatch(/red/)
+    expect(screen.getByTestId("th-change-traffic").className).toMatch(/text-poor-ink/)
     expect(card("traffic").textContent).toMatch(/vs Oct 25/)
     expect(screen.getByTestId("th-peak-traffic").textContent).toBe("Peak 195.8K (Oct 25)")
 
@@ -108,7 +109,7 @@ describe("Traffic History: summary cards", () => {
 
     expect(card("top10").textContent).toMatch(/1\.5K/)
     expect(screen.getByTestId("th-change-top10").getAttribute("data-direction")).toBe("up")
-    expect(screen.getByTestId("th-change-top10").className).toMatch(/emerald/)
+    expect(screen.getByTestId("th-change-top10").className).toMatch(/text-good-ink/)
     expect(screen.getByTestId("th-change-top10").textContent).toMatch(/20\.6%/)
     expect(screen.getByTestId("th-peak-top10").textContent).toBe("Peak 1.5K (Jan 26)")
   })
@@ -130,12 +131,10 @@ describe("Traffic History: summary cards", () => {
     expect(screen.getByTestId("th-peak-traffic").textContent).toBe("Peak 166.6K (May 26)")
   })
 
-  test("four columns wide, two at medium, one on a phone", async () => {
+  test("the four cards fill the row at 200px or more each (four wide, then fewer as space runs out)", async () => {
     renderPage()
-    const cls = (await screen.findByTestId("th-summary")).className
-    expect(cls).toMatch(/\bgrid-cols-1\b/)
-    expect(cls).toMatch(/@min-\[560px\]\/main:grid-cols-2/)
-    expect(cls).toMatch(/@min-\[1100px\]\/main:grid-cols-4/)
+    const summary = await screen.findByTestId("th-summary")
+    expect(summary.style.gridTemplateColumns).toBe("repeat(auto-fit, minmax(min(200px, 100%), 1fr))")
     expect(screen.getByTestId("th-summary").children).toHaveLength(4)
   })
 })
@@ -232,7 +231,7 @@ describe("Traffic History: charts", () => {
     expect(screen.getByTestId("th-main-chart").getAttribute("data-metric")).toBe("keywords")
     expect(screen.getByRole("heading", { name: "Ranking keywords per month" })).toBeTruthy()
     fireEvent.click(card("top10"))
-    expect(screen.getByRole("heading", { name: "Top 10 keywords per month" })).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Keywords in Google top 10 per month" })).toBeTruthy()
   })
 
   test("the month strip starts on the latest month and the arrows step through the range", async () => {
@@ -281,14 +280,14 @@ describe("Traffic History: monthly table", () => {
     const up = cells(r[0])[2].querySelector("[data-direction]")
     expect(up.getAttribute("data-direction")).toBe("up")
     expect(up.textContent).toMatch(/▲.*62\.3%/)
-    expect(up.className).toMatch(/emerald/)
+    expect(up.className).toMatch(/text-good-ink/)
     expect(cells(r[0])[5].textContent).toBe("$25.1K")
 
     const aug = r.find((row) => cells(row)[0].textContent === "Aug 26")
     const down = cells(aug)[2].querySelector("[data-direction]")
     expect(down.getAttribute("data-direction")).toBe("down")
     expect(down.textContent).toMatch(/▼.*31\.1%/)
-    expect(down.className).toMatch(/red/)
+    expect(down.className).toMatch(/text-poor-ink/)
 
     const oldest = r.at(-1)
     expect(cells(oldest)[0].textContent).toBe("Oct 25")
@@ -348,7 +347,7 @@ describe("Traffic History: monthly table", () => {
   test("the table scrolls sideways on a narrow screen instead of squashing", async () => {
     renderPage()
     const table = await screen.findByTestId("th-table")
-    expect(table.className).toMatch(/min-w-\[980px\]/)
+    expect(table.className).toMatch(/min-w-\[820px\]/)
     expect(table.parentElement.className).toMatch(/overflow-x-auto/)
   })
 })

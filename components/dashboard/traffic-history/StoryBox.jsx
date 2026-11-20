@@ -6,12 +6,12 @@ import { Sparkles } from "lucide-react"
 export default function StoryBox({ parts }) {
   if (!parts?.length) return null
   return (
-    <div className="flex items-start gap-3 rounded-2xl border border-sky-200/70 bg-sky-50/80 px-4 py-3.5 dark:border-sky-500/20 dark:bg-sky-500/[0.07]" data-testid="th-story">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sky-600 text-white" aria-hidden>
+    <div className="flex items-start gap-3 rounded-tile border border-info-border bg-info-surface px-4 py-3.5" data-testid="th-story">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-teal text-white" aria-hidden>
         <Sparkles className="size-4" />
       </span>
-      <p className="text-sm leading-relaxed text-foreground/85">
-        {parts.map((p, i) => (p.strong ? <strong key={i} className="font-semibold text-foreground">{p.text}</strong> : <span key={i}>{p.text}</span>))}
+      <p className="m-0 text-[14px] leading-[1.55] text-foreground">
+        {parts.map((p, i) => (p.strong ? <strong key={i} className="font-extrabold">{p.text}</strong> : <span key={i}>{p.text}</span>))}
       </p>
     </div>
   )
