@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useProject } from '@/contexts/ProjectContext'
 import {
   useAnalyticsStatus,
@@ -19,12 +19,14 @@ import {
 } from '@/hooks/useDashboardQueries'
 import {
   CATEGORICAL_COLORS,
-  CONVERSION_CATEGORY_STYLE,
-  DEFAULT_CONVERSION_STYLE,
   formatPercent,
   formatDuration,
 } from '@/lib/analyticsChartConfig'
 import { buildAnalyticsKpisFromTrends } from '@/lib/analyticsTrends'
+import { csvCell, downloadCsv } from '@/components/dashboard/referring-domains/exportCsv'
+import {
+  RANGE_PHRASE, actionRows, analyticsToCsv, channelRows, deviceRows, insightSentence, landingRows,
+} from '@/components/dashboard/google-visibility/analytics/analyticsView'
 
 import AnalyticsHeader from '@/components/dashboard/google-visibility/analytics/AnalyticsHeader'
 import AnalyticsFilters from '@/components/dashboard/google-visibility/analytics/AnalyticsFilters'
@@ -34,10 +36,8 @@ import AnalyticsPropertyCard from '@/components/dashboard/google-visibility/anal
 import AnalyticsOverviewCards from '@/components/dashboard/google-visibility/analytics/AnalyticsOverviewCards'
 import TrafficChartCard from '@/components/dashboard/google-visibility/analytics/TrafficChartCard'
 import TrafficSourcesCard from '@/components/dashboard/google-visibility/analytics/TrafficSourcesCard'
-import TopChannelsCard from '@/components/dashboard/google-visibility/analytics/TopChannelsCard'
-import TopPagesCard from '@/components/dashboard/google-visibility/analytics/TopPagesCard'
+import { AnKpis, AnInsight, AnChannels, AnDevices, AnActions, AnLandingPages } from '@/components/dashboard/google-visibility/analytics/AnalyticsOverview'
 import AnalyticsStatRow from '@/components/dashboard/google-visibility/analytics/AnalyticsStatRow'
-import DeviceBreakdownCard from '@/components/dashboard/google-visibility/analytics/DeviceBreakdownCard'
 import TopCountriesCard from '@/components/dashboard/google-visibility/analytics/TopCountriesCard'
 import BrowserOSCard from '@/components/dashboard/google-visibility/analytics/BrowserOSCard'
 import RealtimeUsersCard from '@/components/dashboard/google-visibility/analytics/RealtimeUsersCard'
@@ -125,7 +125,6 @@ export default function GoogleAnalyticsPage() {
   const breakdowns = breakdownsQuery.data?.data
 
   const pagesQuery = useAnalyticsPages(projectId, { limit: 10 }, { enabled: selected })
-  const pages = pagesQuery.data?.data?.rows || []
 
   const eventsQuery = useAnalyticsEvents(projectId, range, { enabled: selected })
   const events = eventsQuery.data?.data
@@ -159,10 +158,22 @@ export default function GoogleAnalyticsPage() {
     () => (breakdowns?.sources || []).map((s, i) => ({ ...s, color: CATEGORICAL_COLORS[i % CATEGORICAL_COLORS.length] })),
     [breakdowns]
   )
-  const channels = useMemo(
-    () => (breakdowns?.channels || []).map((c, i) => ({ ...c, color: CATEGORICAL_COLORS[i % CATEGORICAL_COLORS.length] })),
-    [breakdowns]
-  )
+  const channelTable = useMemo(() => channelRows(breakdowns?.channels), [breakdowns])
+  const deviceTable = useMemo(() => deviceRows(breakdowns?.devices), [breakdowns])
+  const landingTable = useMemo(() => landingRows(pagesQuery.data?.data?.rows), [pagesQuery.data])
+  const actionTable = useMemo(() => actionRows(conversions?.conversions), [conversions])
+  const insight = useMemo(() => insightSentence(channelTable, deviceTable), [channelTable, deviceTable])
+  const visitorsKpi = kpis.find((k) => k.key === 'users')
+
+  // "Export CSV": the channel, device and landing-page tables on screen, built here - no request.
+  const hasExportRows = channelTable.length + deviceTable.length + landingTable.length > 0
+  const exportCsv = useCallback(() => {
+    if (!hasExportRows) return
+    downloadCsv(
+      `analytics-${new Date().toISOString().slice(0, 10)}.csv`,
+      analyticsToCsv({ channels: channelTable, devices: deviceTable, pages: landingTable }, csvCell),
+    )
+  }, [hasExportRows, channelTable, deviceTable, landingTable])
 
   const audienceStats = useMemo(() => {
     if (!trends?.totals) return []
@@ -182,14 +193,6 @@ export default function GoogleAnalyticsPage() {
     ]
   }, [trends])
 
-  const conversionStats = useMemo(
-    () => (conversions?.conversions || []).map((c) => {
-      const style = CONVERSION_CATEGORY_STYLE[c.label] || DEFAULT_CONVERSION_STYLE
-      return { key: c.key, icon: style.icon, color: style.color, value: c.count.toLocaleString(), label: c.label, trend: c.trend }
-    }),
-    [conversions]
-  )
-
   if (statusQuery.isLoading) {
     return <div className="flex-1"><AnalyticsLoadingState /></div>
   }
@@ -197,9 +200,7 @@ export default function GoogleAnalyticsPage() {
   if (statusQuery.isError) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Google Analytics</h1>
-        </div>
+        <AnalyticsHeader connected={false} />
         <AnalyticsErrorState
           message="Couldn't load your Analytics connection status."
           onRetry={() => statusQuery.refetch()}
@@ -212,12 +213,7 @@ export default function GoogleAnalyticsPage() {
   if (!connected) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Google Analytics</h1>
-          <p className="text-muted-foreground">
-            Monitor website traffic, user behaviour and business performance from Google Analytics.
-          </p>
-        </div>
+        <AnalyticsHeader connected={false} />
         <AnalyticsEmptyState variant={isReconnect ? 'reconnect' : 'connect'} />
       </div>
     )
@@ -247,15 +243,18 @@ export default function GoogleAnalyticsPage() {
   }
 
   return (
-    <div className="flex-1 space-y-6 pb-10">
+    <div className="flex flex-1 flex-col gap-[18px] pb-10">
       <AnalyticsHeader
         connected={connected}
         propertyName={property?.propertyName}
         lastSyncedAt={status?.lastSyncAt}
         syncing={syncMutation.isPending}
+        rangeLabel={RANGE_PHRASE[range]}
+        exportDisabled={!hasExportRows}
         onSync={() => syncMutation.mutate()}
         gaPropertyUrl={property?.propertyId ? `https://analytics.google.com/analytics/web/#/p${property.propertyId}` : undefined}
         onChangeProperty={handleOpenChangeProperty}
+        onExport={exportCsv}
       />
 
       <ChangePropertyModal
@@ -269,55 +268,61 @@ export default function GoogleAnalyticsPage() {
         selecting={selectMutation.isPending}
       />
 
-      <div className="space-y-6 min-w-0">
-        <AnalyticsFilters range={range} onRangeChange={setRange} />
+      <AnalyticsFilters range={range} onRangeChange={setRange} />
 
-        <AnalyticsPropertyCard
-          brandAsset={brandAsset}
-          siteName={property?.propertyName}
-          siteUrl={property?.websiteUrl}
-          property={property}
-        />
+      <AnKpis
+        visitors={trends?.totals ? trends.totals.users : null}
+        visitorsKpi={visitorsKpi}
+        channels={channelTable}
+        loading={trendsQuery.isLoading || breakdownsQuery.isLoading}
+      />
 
-        <AnalyticsOverviewCards kpis={kpis} loading={trendsQuery.isLoading} />
+      <AnInsight text={insight} />
 
-        <TrafficChartCard data={trends?.series || []} seriesConfig={trendSeriesConfig} loading={trendsQuery.isLoading} />
+      <AnChannels rows={channelTable} loading={breakdownsQuery.isLoading} />
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <TrafficSourcesCard sources={sources} rangeLabel={rangeLabel} loading={breakdownsQuery.isLoading} />
-          <TopChannelsCard channels={channels} rangeLabel={rangeLabel} loading={breakdownsQuery.isLoading} />
-        </div>
-
-        <TopPagesCard pages={pages} rangeLabel={rangeLabel} loading={pagesQuery.isLoading} />
-
-        <AnalyticsStatRow title="Audience" stats={audienceStats} loading={trendsQuery.isLoading} />
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <TopCountriesCard countries={breakdowns?.countries || []} rangeLabel={rangeLabel} loading={breakdownsQuery.isLoading} />
-          <DeviceBreakdownCard devices={breakdowns?.devices || []} loading={breakdownsQuery.isLoading} />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <BrowserOSCard browsers={breakdowns?.browsers || []} operatingSystems={breakdowns?.operatingSystems || []} loading={breakdownsQuery.isLoading} />
-          <RealtimeUsersCard
-            activeUsers={realtime?.activeUsers}
-            topPages={realtime?.topPages || []}
-            topCountries={realtime?.topCountries || []}
-            deviceSplit={realtime?.deviceSplit || []}
-            loading={realtimeQuery.isLoading}
-          />
-        </div>
-
-        {conversionStats.length > 0 && <AnalyticsStatRow title="Conversions" stats={conversionStats} loading={conversionsQuery.isLoading} />}
-
-        <EventsCard events={events?.events || []} rangeLabel={rangeLabel} loading={eventsQuery.isLoading} />
-
-        {/* Full-width, standalone, last section - same placement Search
-            Console's RecentActivityCard uses (see
-            app/app/google-visibility/search-console/page.jsx), instead of
-            being squeezed into a 2-col grid alongside Events. */}
-        <RecentActivityCard activity={activity?.activity || []} />
+      <div className="grid items-start gap-[18px]" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))' }}>
+        <AnDevices rows={deviceTable} loading={breakdownsQuery.isLoading} />
+        <AnActions rows={actionTable} loading={conversionsQuery.isLoading} />
       </div>
+
+      <AnLandingPages rows={landingTable} loading={pagesQuery.isLoading} />
+
+      <p className="m-0 text-xs text-text-faint" data-testid="an-footnote">
+        Data from the Google Analytics Data API (GA4). Channels and landing pages cover {rangeLabel}; the change under Visitors compares the second half of the range with the first half.
+      </p>
+
+      <AnalyticsPropertyCard
+        brandAsset={brandAsset}
+        siteName={property?.propertyName}
+        siteUrl={property?.websiteUrl}
+        property={property}
+      />
+
+      <AnalyticsOverviewCards kpis={kpis} loading={trendsQuery.isLoading} />
+
+      <TrafficChartCard data={trends?.series || []} seriesConfig={trendSeriesConfig} loading={trendsQuery.isLoading} />
+
+      <TrafficSourcesCard sources={sources} rangeLabel={rangeLabel} loading={breakdownsQuery.isLoading} />
+
+      <AnalyticsStatRow title="Audience" stats={audienceStats} loading={trendsQuery.isLoading} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <TopCountriesCard countries={breakdowns?.countries || []} rangeLabel={rangeLabel} loading={breakdownsQuery.isLoading} />
+        <BrowserOSCard browsers={breakdowns?.browsers || []} operatingSystems={breakdowns?.operatingSystems || []} loading={breakdownsQuery.isLoading} />
+      </div>
+
+      <RealtimeUsersCard
+        activeUsers={realtime?.activeUsers}
+        topPages={realtime?.topPages || []}
+        topCountries={realtime?.topCountries || []}
+        deviceSplit={realtime?.deviceSplit || []}
+        loading={realtimeQuery.isLoading}
+      />
+
+      <EventsCard events={events?.events || []} rangeLabel={rangeLabel} loading={eventsQuery.isLoading} />
+
+      <RecentActivityCard activity={activity?.activity || []} />
     </div>
   )
 }
