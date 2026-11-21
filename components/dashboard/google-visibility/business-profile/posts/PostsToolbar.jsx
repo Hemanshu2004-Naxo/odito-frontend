@@ -10,13 +10,12 @@ import {
 } from '@/components/ui/select'
 import { Search, X, SlidersHorizontal } from 'lucide-react'
 
+/** Search, topic and sort. The status filter is the pills above the table (PostsList.jsx). */
 export default function PostsToolbar({
   search,
   onSearchChange,
   topicType,
   onTopicTypeChange,
-  state,
-  onStateChange,
   sort,
   onSortChange
 }) {
@@ -55,19 +54,6 @@ export default function PostsToolbar({
             <SelectItem value="EVENT">Events</SelectItem>
             <SelectItem value="OFFER">Offers</SelectItem>
             <SelectItem value="ALERT">Alerts</SelectItem>
-          </SelectContent>
-        </Select>
-
-        {/* State filter */}
-        <Select value={state} onValueChange={onStateChange}>
-          <SelectTrigger className="h-9 w-[120px] text-xs">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">All Status</SelectItem>
-            <SelectItem value="LIVE">Live</SelectItem>
-            <SelectItem value="PROCESSING">Processing</SelectItem>
-            <SelectItem value="REJECTED">Rejected</SelectItem>
           </SelectContent>
         </Select>
 
