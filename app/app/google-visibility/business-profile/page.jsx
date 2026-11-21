@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useProject } from '@/contexts/ProjectContext'
 import {
   useBusinessProfileStatus,
@@ -10,6 +10,7 @@ import {
   useBusinessProfileDetails,
   useBusinessProfileTrends,
   useBusinessProfileMedia,
+  useBusinessProfileRating,
   useSyncBusinessProfile,
   useProjectBrandAsset,
 } from '@/hooks/useDashboardQueries'
@@ -18,11 +19,15 @@ import {
   buildCustomerActionsFromTrends,
 } from '@/lib/businessProfileTrends'
 import { buildRecentActivityFromSyncTimestamps } from '@/lib/businessProfileActivity'
+import { csvCell, downloadCsv } from '@/components/dashboard/referring-domains/exportCsv'
+import { awaitingReply, completeness, monthlyRows, monthlyToCsv, totalActions } from '@/components/dashboard/google-visibility/business-profile/profileView'
 
 import BusinessProfileHeader from '@/components/dashboard/google-visibility/business-profile/BusinessProfileHeader'
 import BusinessProfileSetupPanel from '@/components/dashboard/google-visibility/business-profile/BusinessProfileSetupPanel'
 import ChangeLocationModal from '@/components/dashboard/google-visibility/business-profile/ChangeLocationModal'
 import BusinessSummaryCard from '@/components/dashboard/google-visibility/business-profile/BusinessSummaryCard'
+import BusinessProfileTabs from '@/components/dashboard/google-visibility/business-profile/BusinessProfileTabs'
+import { BpKpis, BpAttention, BpMonthly, BpCompleteness } from '@/components/dashboard/google-visibility/business-profile/BusinessProfileOverview'
 import PerformanceKPIGrid from '@/components/dashboard/google-visibility/business-profile/PerformanceKPIGrid'
 import PerformanceTrendsCard from '@/components/dashboard/google-visibility/business-profile/PerformanceTrendsCard'
 import PhotosGalleryCard from '@/components/dashboard/google-visibility/business-profile/PhotosGalleryCard'
@@ -143,6 +148,25 @@ export default function BusinessProfilePage() {
   const brandAssetQuery = useProjectBrandAsset(projectId, { enabled: selected })
   const brandAsset = brandAssetQuery.data?.data
 
+  // Review figures (rating, count, how many have a reply) - the same endpoint the Reviews page reads; not requested until a location is set.
+  const ratingQuery = useBusinessProfileRating(selected ? projectId : null)
+  const rating = ratingQuery.data?.data?.available === false ? null : ratingQuery.data?.data
+
+  // The month-by-month table needs ~5 months of days: the 12-month range of the same trends endpoint (shared with the range switch below).
+  const yearTrendsQuery = useBusinessProfileTrends(projectId, '365', { enabled: selected })
+  const monthly = useMemo(() => monthlyRows(yearTrendsQuery.data?.data?.series), [yearTrendsQuery.data])
+
+  const mediaTotal = photoCategory === '' && media?.available !== false
+    ? (media?.totalMediaItemCount ?? media?.pagination?.total ?? null)
+    : null
+  const profileCompleteness = useMemo(() => completeness({ details, mediaTotal }), [details, mediaTotal])
+  const awaiting = awaitingReply(ratingQuery.data?.data)
+
+  const exportMonthly = useCallback(() => {
+    if (!monthly.length) return
+    downloadCsv(`business-profile-monthly-${new Date().toISOString().slice(0, 10)}.csv`, monthlyToCsv(monthly, csvCell))
+  }, [monthly])
+
   const kpis = useMemo(() => buildKpisFromTrends(trends), [trends])
   const customerActions = useMemo(() => buildCustomerActionsFromTrends(trends), [trends])
   const recentActivity = useMemo(
@@ -158,9 +182,7 @@ export default function BusinessProfilePage() {
   if (statusQuery.isError) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Google Business Profile</h1>
-        </div>
+        <BusinessProfileHeader connected={false} />
         <div className="max-w-md mx-auto mt-10 text-center text-sm text-muted-foreground">
           Couldn't load your Business Profile connection status. Please refresh the page.
         </div>
@@ -171,12 +193,7 @@ export default function BusinessProfilePage() {
   if (!connected) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Google Business Profile</h1>
-          <p className="text-muted-foreground">
-            Monitor your business performance, local visibility and customer engagement from Google Business Profile.
-          </p>
-        </div>
+        <BusinessProfileHeader connected={false} />
         <BusinessProfileEmptyState variant={isReconnect ? 'reconnect' : 'connect'} />
       </div>
     )
@@ -209,17 +226,27 @@ export default function BusinessProfilePage() {
     return <div className="flex-1"><BusinessProfileLoadingState /></div>
   }
 
+  const actions = totalActions(trends?.totals)
+  const reviewTotal = rating?.syncedReviewCount ?? rating?.totalReviewCount ?? details?.totalReviewCount
+  const tabBadges = {
+    overview: typeof actions === 'number' && actions > 0 ? `${actions.toLocaleString('en-US')} actions` : null,
+    reviews: typeof reviewTotal === 'number' ? reviewTotal.toLocaleString('en-US') : null,
+  }
+
   return (
-    <div className="flex-1 space-y-6 pb-10">
+    <div className="flex flex-1 flex-col gap-[18px] pb-10">
       <BusinessProfileHeader
         connected={connected}
         businessName={details?.businessName}
+        category={details?.primaryCategory}
         currentLocation={details?.address}
         lastSyncedAt={status?.lastSyncAt}
         syncing={syncMutation.isPending}
         onSync={() => syncMutation.mutate()}
         mapsUrl={details?.mapsUri}
         onChangeLocation={handleOpenChangeLocation}
+        onExport={exportMonthly}
+        exportDisabled={monthly.length === 0}
       />
 
       <ChangeLocationModal
@@ -236,6 +263,26 @@ export default function BusinessProfilePage() {
         selecting={selectMutation.isPending}
         currentLocationId={status?.businessLocationId}
       />
+
+      <BusinessProfileTabs current="overview" badges={tabBadges} />
+
+      <BpKpis
+        rating={rating?.averageRating ?? details?.averageRating}
+        reviewCount={reviewTotal}
+        totals={trends?.totals}
+        series={trends?.series}
+        loading={trendsQuery.isLoading}
+      />
+
+      <BpAttention awaiting={awaiting} />
+
+      <BpMonthly rows={monthly} loading={yearTrendsQuery.isLoading} />
+
+      <BpCompleteness items={profileCompleteness.items} percent={profileCompleteness.percent} />
+
+      <p className="m-0 text-xs text-text-faint" data-testid="bp-footnote">
+        Data from the Google Business Profile Performance API. The boxes cover {RANGE_LABELS[range]}; the change under each compares the second half of that range with the first half.
+      </p>
 
       <BusinessSummaryCard details={details} brandAsset={brandAsset} onOpenReviews={() => setReviewsOpen(true)} />
 
