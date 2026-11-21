@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useProject } from '@/contexts/ProjectContext'
 import {
   useSearchConsoleStatus,
@@ -16,7 +16,8 @@ import {
 } from '@/hooks/useDashboardQueries'
 import { buildKpisFromSeries } from '@/lib/searchConsoleTrends'
 import { buildRecentActivityFromSyncTimestamps } from '@/lib/searchConsoleActivity'
-import { formatCountryLabel, formatDeviceLabel, formatSearchAppearanceLabel } from '@/lib/searchConsoleFormatters'
+import { formatSearchAppearanceLabel } from '@/lib/searchConsoleFormatters'
+import { csvCell, downloadCsv } from '@/components/dashboard/referring-domains/exportCsv'
 
 import SearchConsoleHeader from '@/components/dashboard/google-visibility/search-console/SearchConsoleHeader'
 import SearchConsoleEmptyState from '@/components/dashboard/google-visibility/search-console/SearchConsoleEmptyState'
@@ -24,10 +25,8 @@ import SearchConsoleLoadingState from '@/components/dashboard/google-visibility/
 import SearchConsoleSetupPanel from '@/components/dashboard/google-visibility/search-console/SearchConsoleSetupPanel'
 import ChangeSiteModal from '@/components/dashboard/google-visibility/search-console/ChangeSiteModal'
 import PropertySummaryCard from '@/components/dashboard/google-visibility/search-console/PropertySummaryCard'
-import KPIGrid from '@/components/dashboard/google-visibility/search-console/KPIGrid'
-import SearchTrendsCard from '@/components/dashboard/google-visibility/search-console/SearchTrendsCard'
-import TopPagesTable from '@/components/dashboard/google-visibility/search-console/TopPagesTable'
-import TopQueriesTable from '@/components/dashboard/google-visibility/search-console/TopQueriesTable'
+import { ScKpis, ScTrendChart, ScPerformanceTable } from '@/components/dashboard/google-visibility/search-console/SearchConsoleOverview'
+import { RANGE_OPTIONS, buildTableRows, tableToCsv } from '@/components/dashboard/google-visibility/search-console/performanceView'
 import DimensionBreakdownList from '@/components/dashboard/google-visibility/search-console/DimensionBreakdownList'
 import SearchAppearanceEmptyState from '@/components/dashboard/google-visibility/search-console/SearchAppearanceEmptyState'
 import SitemapsTable from '@/components/dashboard/google-visibility/search-console/SitemapsTable'
@@ -53,6 +52,8 @@ import RecentActivityCard from '@/components/dashboard/google-visibility/search-
 export default function SearchConsolePage() {
   const { activeProjectId: projectId } = useProject()
   const [range, setRange] = useState('30')
+  const [metric, setMetric] = useState('clicks')
+  const [tab, setTab] = useState('queries')
   const [changeSiteOpen, setChangeSiteOpen] = useState(false)
 
   const statusQuery = useSearchConsoleStatus(projectId)
@@ -117,6 +118,24 @@ export default function SearchConsolePage() {
   const kpis = useMemo(() => buildKpisFromSeries(trendsSeries), [trendsSeries])
   const recentActivity = useMemo(() => buildRecentActivityFromSyncTimestamps(status), [status])
 
+  const tableRows = useMemo(() => buildTableRows(tab, {
+    queries: queriesQuery.data?.data?.rows,
+    pages: data?.rows,
+    countries: countryQuery.data?.data?.rows,
+    devices: deviceQuery.data?.data?.rows,
+  }), [tab, queriesQuery.data, data, countryQuery.data, deviceQuery.data])
+  const tabLoading = (tab === 'queries' && queriesQuery.isLoading)
+    || (tab === 'pages' && dataQuery.isLoading)
+    || (tab === 'countries' && countryQuery.isLoading)
+    || (tab === 'devices' && deviceQuery.isLoading)
+
+  // "Export CSV": the rows of the table that is showing, built here from data already on screen - no request.
+  const exportRows = useCallback(() => {
+    if (!tableRows.length) return
+    downloadCsv(`search-console-${tab}-${new Date().toISOString().slice(0, 10)}.csv`, tableToCsv(tab, tableRows, csvCell))
+  }, [tab, tableRows])
+  const rangeLabel = `Last ${RANGE_OPTIONS.find((o) => o.value === range)?.label.toLowerCase() || `${range} days`}`
+
   // Initial connection/selection status still loading - whole page is a skeleton.
   if (statusQuery.isLoading) {
     return <div className="flex-1"><SearchConsoleLoadingState /></div>
@@ -125,9 +144,7 @@ export default function SearchConsolePage() {
   if (statusQuery.isError) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Search Console</h1>
-        </div>
+        <SearchConsoleHeader connected={false} />
         <div className="max-w-md mx-auto mt-10 text-center text-sm text-muted-foreground">
           Couldn't load your Search Console connection status. Please refresh the page.
         </div>
@@ -138,12 +155,7 @@ export default function SearchConsolePage() {
   if (!connected) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Search Console</h1>
-          <p className="text-muted-foreground">
-            Monitor your website's search performance, indexing and visibility across Google Search.
-          </p>
-        </div>
+        <SearchConsoleHeader connected={false} />
         <SearchConsoleEmptyState variant="connect" />
       </div>
     )
@@ -174,14 +186,17 @@ export default function SearchConsolePage() {
   }
 
   return (
-    <div className="flex-1 space-y-6 pb-10">
+    <div className="flex flex-1 flex-col gap-[18px] pb-10">
       <SearchConsoleHeader
         connected={connected}
         siteUrl={status?.search_console_site_url}
         lastSyncedAt={status?.last_sync_at}
         syncing={syncMutation.isPending}
+        rangeLabel={rangeLabel}
+        exportDisabled={tableRows.length === 0}
         onSync={() => syncMutation.mutate()}
         onChangeSite={() => setChangeSiteOpen(true)}
+        onExport={exportRows}
       />
 
       <ChangeSiteModal
@@ -195,6 +210,22 @@ export default function SearchConsolePage() {
         selecting={selectMutation.isPending}
       />
 
+      <ScKpis kpis={kpis} metric={metric} onPick={setMetric} />
+
+      <ScTrendChart
+        series={trendsSeries}
+        metric={metric}
+        range={range}
+        onRangeChange={setRange}
+        loading={trendsQuery.isLoading}
+      />
+
+      <ScPerformanceTable tab={tab} onTab={setTab} rows={tableRows} loading={tabLoading} />
+
+      <p className="m-0 text-xs text-text-faint" data-testid="sc-footnote">
+        Data from the Google Search Console API. The change under each box compares the second half of the date range with the first half.
+      </p>
+
       <PropertySummaryCard
         siteUrl={status?.search_console_site_url}
         googleEmail={status?.google_email}
@@ -202,36 +233,6 @@ export default function SearchConsolePage() {
         latestDataDate={status?.latest_data_date}
         brandAsset={brandAsset}
       />
-
-      <KPIGrid kpis={kpis} />
-
-      <SearchTrendsCard
-        series={trendsSeries}
-        range={range}
-        onRangeChange={setRange}
-        loading={trendsQuery.isLoading}
-      />
-
-      <TopPagesTable rows={data?.rows || []} loading={dataQuery.isLoading} />
-
-      <TopQueriesTable rows={queriesQuery.data?.data?.rows || []} loading={queriesQuery.isLoading} />
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <DimensionBreakdownList
-          title="Country Performance"
-          subtitle="Top countries by clicks"
-          rows={countryQuery.data?.data?.rows || []}
-          loading={countryQuery.isLoading}
-          labelFormatter={formatCountryLabel}
-        />
-        <DimensionBreakdownList
-          title="Device Performance"
-          subtitle="Clicks by device category"
-          rows={deviceQuery.data?.data?.rows || []}
-          loading={deviceQuery.isLoading}
-          labelFormatter={formatDeviceLabel}
-        />
-      </div>
 
       <DimensionBreakdownList
         title="Search Appearance"

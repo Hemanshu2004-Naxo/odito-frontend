@@ -1,89 +1,86 @@
 "use client"
 
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { Download, ExternalLink, Loader2, RefreshCw, Repeat } from 'lucide-react'
+import { usePageHeader } from '@/components/layout/page-header-context'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { CheckCircle2, ExternalLink, RefreshCw, Loader2, Repeat } from 'lucide-react'
 import { formatRelativeTime as formatSyncTime } from '@/lib/formatRelativeTime'
 
 /**
- * Page header. Two render modes, driven by whether `siteUrl` is present -
- * mirrors components/dashboard/google-visibility/business-profile/BusinessProfileHeader.jsx.
+ * Search Console's header (design reference "Google data — Search Console"), rendered by the shell: "Dashboard / SEO / Google data", the title,
+ * the property and when it was last synced on the right, and the actions: Refresh data, Change property, Open in Search Console and Export CSV
+ * (the rows of the table that is showing, built in the browser). Renders nothing itself.
  *
- * - Onboarding (no site selected yet): title, subtitle, bare Connected badge.
- * - Dashboard (site selected): adds the site URL/last-synced line and actions.
+ * Two modes, driven by `siteUrl`: before a property is chosen only the connection status is shown; afterwards the property, sync time and actions.
+ * The click handlers go through a ref so a new function from the page on every render does not rebuild the header (that would loop).
  */
 export default function SearchConsoleHeader({
   connected,
   siteUrl,
   lastSyncedAt,
   syncing,
+  rangeLabel,
+  exportDisabled = true,
   onSync,
   onChangeSite,
+  onExport,
 }) {
   const hasSelection = !!siteUrl
   const consoleUrl = siteUrl
     ? `https://search.google.com/search-console?resource_id=${encodeURIComponent(siteUrl)}`
     : null
 
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Search Console</h1>
-        <p className="text-muted-foreground max-w-lg">
-          Monitor your website's search performance, indexing and visibility across Google Search.
-        </p>
+  const handlers = useRef({ onSync, onChangeSite, onExport })
+  useEffect(() => { handlers.current = { onSync, onChangeSite, onExport } })
+  const sync = useCallback(() => handlers.current.onSync?.(), [])
+  const change = useCallback(() => handlers.current.onChangeSite?.(), [])
+  const exportRows = useCallback(() => handlers.current.onExport?.(), [])
+  const canChange = Boolean(onChangeSite)
+  const canExport = Boolean(onExport)
 
-        {hasSelection && (
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span className="font-medium text-foreground">{siteUrl}</span>
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2.5">
-        {connected && (
-          <Badge variant="success" className="gap-1.5 px-2.5 py-1">
-            <CheckCircle2 className="h-3 w-3" />
-            Connected
-          </Badge>
-        )}
-
-        {hasSelection && (
+  const header = useMemo(() => ({
+    title: 'Search Console',
+    breadcrumb: [{ label: 'Dashboard', href: '/app/dashboard' }, { label: 'SEO' }, { label: 'Google data', href: '/app/google-visibility/search-console' }],
+    meta: (
+      <span className="block text-right text-[12px] leading-[1.5] text-text-faint" data-testid="sc-meta">
+        {hasSelection ? (
           <>
-            {lastSyncedAt && (
-              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                Synced {formatSyncTime(lastSyncedAt)}
-              </span>
-            )}
-
-            <Button size="sm" onClick={onSync} disabled={syncing} className="gap-2">
-              {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              {syncing ? 'Refreshing…' : 'Refresh Data'}
-            </Button>
-
-            {onChangeSite && (
-              <Button variant="outline" size="sm" onClick={onChangeSite} className="gap-2">
-                <Repeat className="h-4 w-4" />
-                Change Property
-              </Button>
-            )}
-
-            <Button variant="outline" size="sm" className="gap-2" asChild={!!consoleUrl}>
-              {consoleUrl ? (
-                <a href={consoleUrl} target="_blank" rel="noreferrer">
-                  <ExternalLink className="h-4 w-4" />
-                  Open in Search Console
-                </a>
-              ) : (
-                <>
-                  <ExternalLink className="h-4 w-4" />
-                  Open in Search Console
-                </>
-              )}
-            </Button>
+            <span className="block"><strong className="text-foreground" data-testid="sc-property">{siteUrl}</strong>{connected ? ' · connected' : ''}</span>
+            <span className="block">
+              {rangeLabel}
+              {lastSyncedAt ? <span data-testid="sc-synced">{rangeLabel ? ' · ' : ''}synced {formatSyncTime(lastSyncedAt)}</span> : null}
+            </span>
           </>
+        ) : (
+          <span className="block">{connected ? 'Connected' : 'Monitor your website’s search performance on Google'}</span>
         )}
-      </div>
-    </div>
-  )
+      </span>
+    ),
+    actions: hasSelection ? (
+      <>
+        <Button type="button" variant="outline" onClick={sync} disabled={syncing} data-testid="sc-refresh">
+          {syncing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
+          {syncing ? 'Refreshing…' : 'Refresh data'}
+        </Button>
+        {canChange ? (
+          <Button type="button" variant="outline" onClick={change} data-testid="sc-change-property">
+            <Repeat className="size-4" aria-hidden /> Change property
+          </Button>
+        ) : null}
+        <Button type="button" variant="outline" asChild>
+          <a href={consoleUrl} target="_blank" rel="noreferrer">
+            <ExternalLink className="size-4" aria-hidden /> Open in Search Console
+          </a>
+        </Button>
+        {canExport ? (
+          <Button type="button" variant="outline" onClick={exportRows} disabled={exportDisabled} data-testid="sc-export">
+            <Download className="size-4" aria-hidden /> Export CSV
+          </Button>
+        ) : null}
+      </>
+    ) : null,
+  }), [connected, siteUrl, lastSyncedAt, syncing, rangeLabel, exportDisabled, hasSelection, consoleUrl, canChange, canExport, sync, change, exportRows])
+
+  usePageHeader(header)
+  return null
 }
