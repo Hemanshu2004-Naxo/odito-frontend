@@ -32,19 +32,19 @@ export default function HistoryContent() {
         <Panel>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs text-muted-foreground">
+              <thead className="text-xs text-text-faint">
                 <tr>
                   <th className="py-2 pr-3 font-medium">Run</th><th className="py-2 pr-3 font-medium">Status</th><th className="py-2 pr-3 font-medium">Questions</th>
                   <th className="py-2 pr-3 font-medium">AI Overview</th><th className="py-2 pr-3 font-medium">Mentions</th><th className="py-2 pr-3 font-medium">Citations</th>
                   <th className="py-2 pr-3 font-medium">Pages</th><th className="py-2 pr-3 font-medium">Cost</th><th className="py-2 font-medium" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/40">
+              <tbody className="divide-y divide-line-row">
                 {runs.map((r) => (
                   <tr key={r.id}>
-                    <td className="py-2.5 pr-3"><div>{formatDateTime(r.createdAt)}</div><div className="text-xs text-muted-foreground">{r.location?.name || "—"} · {DEVICES[r.location?.device] || "—"} · v{r.questionSetVersion}</div></td>
-                    <td className="py-2.5 pr-3"><StatusMark status={r.status} />{r.failureCode && r.status !== "completed" ? <div className="text-xs text-muted-foreground">{errorText(r.failureCode)}</div> : null}</td>
-                    <td className="py-2.5 pr-3 tabular-nums">{processedCount(r.questionStats)}/{r.progress?.total ?? QUESTIONS_PER_RUN}<div className="text-xs text-muted-foreground">{r.questionStats?.succeeded ?? 0} searched{r.questionStats?.failed ? ` · ${r.questionStats.failed} failed` : ""}{r.questionStats?.skipped ? ` · ${r.questionStats.skipped} not sent` : ""}</div></td>
+                    <td className="py-2.5 pr-3"><div>{formatDateTime(r.createdAt)}</div><div className="text-xs text-text-faint">{r.location?.name || "—"} · {DEVICES[r.location?.device] || "—"} · v{r.questionSetVersion}</div></td>
+                    <td className="py-2.5 pr-3"><StatusMark status={r.status} />{r.failureCode && r.status !== "completed" ? <div className="text-xs text-text-faint">{errorText(r.failureCode)}</div> : null}</td>
+                    <td className="py-2.5 pr-3 tabular-nums">{processedCount(r.questionStats)}/{r.progress?.total ?? QUESTIONS_PER_RUN}<div className="text-xs text-text-faint">{r.questionStats?.succeeded ?? 0} searched{r.questionStats?.failed ? ` · ${r.questionStats.failed} failed` : ""}{r.questionStats?.skipped ? ` · ${r.questionStats.skipped} not sent` : ""}</div></td>
                     <td className="py-2.5 pr-3 tabular-nums">{pct(r.metrics?.aiOverview?.rate)}</td>
                     <td className="py-2.5 pr-3 tabular-nums">{pct(r.metrics?.brandMention?.rate)}</td>
                     <td className="py-2.5 pr-3 tabular-nums">{pct(r.metrics?.websiteCitation?.rate)}</td>
@@ -57,7 +57,7 @@ export default function HistoryContent() {
             </table>
           </div>
           {page > 1 || page < totalPages ? (
-            <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
+            <div className="mt-4 flex items-center justify-between text-sm text-text-faint">
               <span>Page {page}</span>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Newer</Button>

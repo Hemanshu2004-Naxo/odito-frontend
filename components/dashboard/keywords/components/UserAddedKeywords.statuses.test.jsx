@@ -35,6 +35,19 @@ describe("keyword table statuses", () => {
     expect(complete.querySelector('[data-testid="desktop-not-ranked-note"]').textContent).toBe("Not in top 100")
   })
 
+  it("desktop: a rank kept through a failed scan is 'Last known #N · <date>' in grey and the status is Scan Error, not Page 1", () => {
+    const stale = row({ current_rank: 4, last_scan_status: "error", last_scan_error: "Ranking check temporarily unavailable.",
+      desktop_scan: { status: "scan_error", rank_stale: true, current_rank: 4, last_successful_scan_at: "2026-11-29T10:00:00Z" } })
+    expect(screen.getByTestId("desktop-stale-rank").textContent).toBe("Last known #4 · Nov 29")
+    expect(stale.textContent).toMatch(/Scan Error/)
+    expect(stale.textContent).not.toMatch(/Page 1/)
+  })
+
+  it("desktop: 'checked top N' under a rank found in a shallower check", () => {
+    row({ current_rank: 3, desktop_scan: { status: "partial_success", depth_reached: 9, requested_depth: 100 } })
+    expect(screen.getByTestId("desktop-checked-top").textContent).toBe("checked top 9")
+  })
+
   it("a real scan_error still shows Scan Error (and no not-ranked note); null is never shown as rank 0", () => {
     const failed = row({ current_rank: null, last_scan_status: "error", last_scan_error: "Ranking check timed out. Please try again." })
     expect(failed.textContent).toMatch(/Scan Error/)

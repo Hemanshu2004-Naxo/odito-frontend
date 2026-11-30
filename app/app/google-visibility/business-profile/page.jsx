@@ -108,20 +108,7 @@ export default function BusinessProfilePage() {
     )
   }
 
-  useEffect(() => {
-    // Onboarding only: in the Change Location modal (`selected`) a lone
-    // location is the current one, so it must not be re-selected silently.
-    if (
-      !selected &&
-      selectedAccountId &&
-      locations.length === 1 &&
-      !selectMutation.isPending &&
-      !selectMutation.isSuccess
-    ) {
-      selectLocationAndSync(selectedAccountId, locations[0].locationId)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedAccountId, locations])
+  // Choosing the location (even when there is only one) is the user's click: it starts the first sync, so opening the page never does.
 
   function handleOpenChangeLocation() {
     setSelectedAccountId(null)
@@ -136,6 +123,7 @@ export default function BusinessProfilePage() {
   const details = detailsQuery.data?.data
 
   const trendsQuery = useBusinessProfileTrends(projectId, range, { enabled: selected })
+  const trendsNotSynced = trendsQuery.error?.code === 'NOT_SYNCED'
   const trends = trendsQuery.data?.data
 
   const mediaQuery = useBusinessProfileMedia(projectId, { page: 1, limit: 24, category: photoCategory }, { enabled: selected })
@@ -288,6 +276,7 @@ export default function BusinessProfilePage() {
 
       <ReviewsDrawer open={reviewsOpen} onOpenChange={setReviewsOpen} projectId={projectId} />
 
+      {trendsNotSynced ? <p role="status" className="m-0 rounded-[12px] border border-info-border bg-info-surface px-4 py-3 text-[13px]" data-testid="bp-not-synced">No saved performance figures yet. Press <strong>Sync</strong> to collect them; after that, switching ranges reads the saved figures.</p> : null}
       <PerformanceKPIGrid kpis={kpis} />
 
       <PerformanceTrendsCard

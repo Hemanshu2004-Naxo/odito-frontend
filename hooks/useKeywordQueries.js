@@ -21,11 +21,24 @@ export function useKeywords(projectId) {
   })
 }
 
+/** Saved positions now vs. the start of the selected range (database only; changing the range never checks a ranking). */
+export function useRankingComparison(projectId, range) {
+  return useQuery({
+    queryKey: ['keywords', projectId, 'comparison', range],
+    queryFn: () => apiService.getRankingComparison(projectId, range),
+    enabled: !!projectId,
+    staleTime: staleTimes.STANDARD,
+    retry: false,
+    refetchOnWindowFocus: false,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey?.[1] === projectId ? previous : undefined),
+  })
+}
+
 /**
  * One tracked keyword's expanded-row data. `enabled` is true only while the row is open, so nothing is fetched for a collapsed row and
  * nothing is fetched on page load. The key carries the project AND the keyword id: a project switch can never show another project's
- * answer, and re-opening a row inside `staleTime` is answered from memory (and the server answers a repeat from its own cache, so a
- * stale refetch never buys the provider call again). The ranking list above is a separate query and never waits for this one.
+ * answer, and re-opening a row inside `staleTime` is answered from memory. Opening a row only READS what is saved; the search data is
+ * bought only by the user's explicit "Get search data" (useCollectKeywordDetails). The ranking list above is a separate query and never waits for this one.
  * No abort signal on purpose: collapsing a row mid-load must not cancel a request the server is already paying for.
  */
 export function useTrackedKeywordDetails({ projectId, keywordId, enabled }) {
@@ -179,6 +192,17 @@ export function useDeleteKeyword(projectId) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey })
       queryClient.removeQueries({ queryKey: queryKeys.keywords.details(projectId) })
+    },
+  })
+}
+
+/** The user's explicit "Get search data" for one tracked keyword: at most one billed call, then the row shows the saved answer. */
+export function useCollectKeywordDetails(projectId, keywordId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiService.refreshTrackedKeywordDetails(projectId, keywordId),
+    onSuccess: (res) => {
+      queryClient.setQueryData(queryKeys.keywords.detail(projectId, keywordId), res)
     },
   })
 }

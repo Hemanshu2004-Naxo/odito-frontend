@@ -5,8 +5,7 @@ import AppMain from "@/components/layout/AppMain"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { AuthGuard } from "@/components/guards/AuthGuard"
 import { ProjectAuditGuard } from "@/components/guards/ProjectAuditGuard"
-import SeoScanBar from "@/components/dashboard/seo-scan/SeoScanBar"
-import PageHistory from "@/components/dashboard/history/PageHistory"
+import ReportBar from "@/components/dashboard/reporting/ReportBar"
 import DesignJobsWatcher from "@/components/social-media/DesignJobsWatcher"
 
 // Every route under /app/* is an authenticated, per-user application screen
@@ -39,8 +38,7 @@ export default function DashboardGroupLayout({ children }) {
               <div className="@container/main flex flex-1 flex-col">
                 <AppMain>
                   <ProjectAuditGuard>
-                    <SeoScanBar />
-                    <PageHistory />
+                    <ReportBar />
                     {/* "your design is done" - a design job keeps running on the server when its page is left */}
                     <DesignJobsWatcher />
                     {children}

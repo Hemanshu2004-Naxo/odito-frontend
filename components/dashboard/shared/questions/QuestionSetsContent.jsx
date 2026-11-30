@@ -32,12 +32,12 @@ export function SetRow({ set, basePath = "/app/google-ai-overview" }) {
           {missing.length ? <Pill tone="warn">{missing.length} missing {missing.length === 1 ? "detail" : "details"}</Pill> : null}
           {warnings.length ? <Pill tone="warn">{warnings.length} {warnings.length === 1 ? "warning" : "warnings"}</Pill> : null}
         </div>
-        <p className="mt-0.5 text-xs text-muted-foreground">
+        <p className="mt-0.5 text-xs text-text-faint">
           {formatDateTime(set.createdAt)} · {GENERATED_BY_LABELS[set.generatedBy] || set.generatedBy}
           {set.status === "approved" && set.approvedAt ? ` · approved ${formatDateTime(set.approvedAt)}` : ""}
         </p>
       </div>
-      <div className="text-sm tabular-nums text-muted-foreground">
+      <div className="text-sm tabular-nums text-text-faint">
         {set.counts?.enabled ?? 0} of {set.counts?.total ?? 0} questions enabled
         <span className="ml-2 text-xs">({set.counts?.visibility ?? 0} visibility · {set.counts?.brandReputation ?? 0} brand)</span>
       </div>
@@ -94,7 +94,7 @@ export default function QuestionSetsContent({ basePath = "/app/google-ai-overvie
       })}
 
       {page > 1 || hasNextPage ? (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <div className="flex items-center justify-between text-sm text-text-faint">
           <span>Page {page}</span>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Newer</Button>

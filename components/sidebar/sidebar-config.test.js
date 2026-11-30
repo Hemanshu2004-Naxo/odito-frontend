@@ -1,17 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { sidebarSections, primaryNavItems, getSidebarGroups, getPrimaryNavItems, weeklyVideoCard, bottomNavItems } from './sidebar-config'
+import * as sidebarConfig from './sidebar-config'
+import { sidebarSections, primaryNavItems, getSidebarGroups, getPrimaryNavItems, bottomNavItems } from './sidebar-config'
 
 const section = (id) => sidebarSections.find((s) => s.id === id)
 const flat = (s) => s.items.map((i) => [i.label, i.href])
 
 describe('sidebar config: top level (design reference)', () => {
-  it('Dashboard first; AI Agent is configured but hidden until /app/agent exists', () => {
+  it('Dashboard first, then AI Agent (/app/agent exists since Phase 5)', () => {
     expect(primaryNavItems.map((i) => [i.label, i.href])).toEqual([
       ['Dashboard', '/app/dashboard'],
       ['AI Agent', '/app/agent'],
     ])
-    expect(primaryNavItems[1]).toMatchObject({ badge: 'New', hidden: true })
-    expect(getPrimaryNavItems().map((i) => i.label)).toEqual(['Dashboard'])
+    expect(primaryNavItems[1]).toMatchObject({ badge: 'New' })
+    expect(primaryNavItems[1].hidden).toBeFalsy()
+    expect(getPrimaryNavItems().map((i) => i.label)).toEqual(['Dashboard', 'AI Agent'])
   })
 
   it('groups in order: SEO, then Report and History; Leads and Social Media stay hidden', () => {
@@ -38,8 +40,8 @@ describe('sidebar config: top level (design reference)', () => {
     ])
   })
 
-  it('bottom: the weekly video card links to the AI Video Report; Settings stays', () => {
-    expect(weeklyVideoCard.href).toBe('/app/ai-video')
+  it('bottom: only Settings; the "Your 3-min video brief" card was removed', () => {
+    expect(sidebarConfig.weeklyVideoCard).toBeUndefined()
     expect(bottomNavItems.find((i) => i.id === 'settings').href).toBe('/app/settings')
   })
 })

@@ -5,34 +5,47 @@ import { cn } from "@/lib/utils"
 import { StatBox, StatGrid } from "@/components/ui/stat-box"
 import { Skeleton } from "@/components/ui/skeleton"
 import { buildRankingSummary, linePoints } from "./rankingSummary"
+import MetricDelta from "@/components/dashboard/reporting/MetricDelta"
+import { reportRange } from "@/lib/reporting/ranges"
 
 const fmt = (n) => (n === null || n === undefined ? "–" : n.toFixed(1))
-const DELTA_INK = { good: "text-good-ink-strong", poor: "text-poor-ink", muted: "text-text-faint" }
-const DELTA_INK_DARK = { good: "text-mint", poor: "text-[#F87171]", muted: "text-[#B9C4E8]" }
 
-/** The five key-number boxes (design reference "Keyword ranking"). */
-export function RankingKpis({ summary, device, loading }) {
+const positionDelta = (c, dev, testId) => (
+  <MetricDelta current={c[dev].now} baseline={c[dev].before} baselineAt={c.baselineAt} range={c.range} good="down" digits={1} percent={false} loading={c.status === "loading"} failed={c.status === "error"} updating={c.updating} testId={testId} />
+)
+
+/**
+ * The five key-number boxes (design reference "Keyword ranking"). Average positions are compared with the start of the selected range over the
+ * keywords known at both ends; Improved / Dropped count those keywords on the selected device.
+ */
+export function RankingKpis({ summary, device, loading, comparison }) {
   if (loading) return <StatGrid>{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-[118px] rounded-stat" />)}</StatGrid>
   const dev = device === "mobile" ? "mobile" : "desktop"
+  const c = comparison
+  const span = reportRange(c.range).label
+  const own = c[dev]
+  const counted = c.status === "success" && own.n > 0
   return (
     <StatGrid label="Key numbers" className="[&>*]:min-w-0">
       <div data-testid="kw-kpi-total" className="grid"><StatBox label="Tracked keywords" value={summary.total} sub="Manual tracking" accent="var(--ink)" /></div>
-      <div data-testid="kw-kpi-desktop" className="grid"><StatBox label="Avg. desktop position" value={fmt(summary.avgNow.desktop)} delta={summary.desktopDelta.text} deltaClassName={DELTA_INK[summary.desktopDelta.tone]} sub="Lower is better" accent="var(--blue)" /></div>
-      <div data-testid="kw-kpi-mobile" className="grid"><StatBox label="Avg. mobile position" value={fmt(summary.avgNow.mobile)} delta={summary.mobileDelta.text} deltaClassName={DELTA_INK[summary.mobileDelta.tone]} sub="Lower is better" accent="var(--good)" /></div>
-      <div data-testid="kw-kpi-improved" className="grid"><StatBox label="Improved this week" value={summary.improved} sub={`On ${dev}`} accent="var(--good)" valueClassName="text-good-ink-strong" /></div>
-      <div data-testid="kw-kpi-dropped" className="grid"><StatBox label="Dropped this week" value={summary.dropped} sub={`${summary.fresh} new this week`} accent="var(--poor)" valueClassName="text-poor-ink" /></div>
+      <div data-testid="kw-kpi-desktop" className="grid"><StatBox label="Avg. desktop position" value={fmt(summary.avgNow.desktop)} delta={positionDelta(c, "desktop", "kw-delta-desktop")} sub="Lower is better" accent="var(--blue)" /></div>
+      <div data-testid="kw-kpi-mobile" className="grid"><StatBox label="Avg. mobile position" value={fmt(summary.avgNow.mobile)} delta={positionDelta(c, "mobile", "kw-delta-mobile")} sub="Lower is better" accent="var(--good)" /></div>
+      <div data-testid="kw-kpi-improved" className="grid"><StatBox label={`Improved in ${span}`} value={counted ? own.improved : "–"} sub={counted ? `Of ${own.n} checked then and now · ${dev}` : "No comparison data"} accent="var(--good)" valueClassName="text-good-ink-strong" /></div>
+      <div data-testid="kw-kpi-dropped" className="grid"><StatBox label={`Dropped in ${span}`} value={counted ? own.dropped : "–"} sub={counted ? `Of ${own.n} checked then and now · ${dev}` : "No comparison data"} accent="var(--poor)" valueClassName="text-poor-ink" /></div>
     </StatGrid>
   )
 }
 
-const POINT_LABELS = ["Last month", "Last week", "Now"]
+const shortDate = (d) => (d === "now" ? "Now" : new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }))
 
 /**
- * The navy summary band: average desktop and mobile position at the three points the tracked list holds (last month, last week, now).
- * It is NOT a 12-week series — that exists per keyword only inside an opened row — and the band says so in its labels.
+ * The navy summary band: average desktop and mobile position over the selected range, after each day a ranking was checked (from the saved
+ * ranking history), ending at the current list.
  */
-export function RankingSummaryBand({ summary }) {
-  const { desktop, mobile } = summary.trend
+export function RankingSummaryBand({ summary, comparison }) {
+  const pts = comparison.points
+  const desktop = pts.map((p) => p.desktop)
+  const mobile = pts.map((p) => p.mobile)
   const all = [...desktop, ...mobile].filter((v) => v !== null)
   const hasTrend = all.length >= 2
   const lo = hasTrend ? Math.max(1, Math.floor(Math.min(...all)) - 2) : 1
@@ -46,7 +59,7 @@ export function RankingSummaryBand({ summary }) {
     <section aria-label="Ranking summary" className="grid gap-5 rounded-[24px] bg-[#0B1E4B] p-[22px] text-white" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))" }} data-testid="kw-band">
       <div className="flex min-w-0 flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[12px] font-extrabold uppercase tracking-[0.07em] text-on-ink-muted">Average position · last month to now</span>
+          <span className="text-[12px] font-extrabold uppercase tracking-[0.07em] text-on-ink-muted">Average position · last {reportRange(comparison.range).label}</span>
           <span className="flex gap-3 text-[12px] text-[#D7DEF7]">
             <span className="inline-flex items-center gap-[5px]"><span className="h-[3px] w-3.5 rounded-sm bg-[#9FAEFF]" />Desktop</span>
             <span className="inline-flex items-center gap-[5px]"><span className="h-[3px] w-3.5 rounded-sm bg-mint" />Mobile</span>
@@ -63,11 +76,11 @@ export function RankingSummaryBand({ summary }) {
               </svg>
             </div>
             <span className="flex justify-between pl-7 text-[11px] text-on-ink-muted">
-              <span>{POINT_LABELS[0]}</span><span>Higher on the chart = better</span><span>{POINT_LABELS[2]}</span>
+              <span>{shortDate(pts[0]?.date ?? "now")}</span><span>Higher on the chart = better</span><span>Now</span>
             </span>
           </>
         ) : (
-          <p className="m-0 flex h-[170px] items-center text-[13px] text-on-ink-muted" data-testid="kw-band-empty">The trend appears once the tracked keywords have a last-week or last-month position to compare with.</p>
+          <p className="m-0 flex h-[170px] items-center text-[13px] text-on-ink-muted" data-testid="kw-band-empty">No saved ranking check in this range to draw a trend from.</p>
         )}
         <span className="flex items-start gap-2.5 rounded-[14px] bg-mint/10 p-3 text-[13px] leading-[1.5] text-[#E4F9F0]">
           <Sparkles className="mt-0.5 size-4 flex-none text-mint" strokeWidth={2.2} aria-hidden />
@@ -76,13 +89,13 @@ export function RankingSummaryBand({ summary }) {
       </div>
       <div className="flex min-w-0 flex-col justify-center gap-3">
         {[
-          { key: "desktop", label: "Desktop", icon: Monitor, ink: "text-[#9FAEFF]", value: summary.avgNow.desktop, delta: summary.desktopDelta },
-          { key: "mobile", label: "Mobile", icon: Smartphone, ink: "text-mint", value: summary.avgNow.mobile, delta: summary.mobileDelta },
+          { key: "desktop", label: "Desktop", icon: Monitor, ink: "text-[#9FAEFF]", value: summary.avgNow.desktop },
+          { key: "mobile", label: "Mobile", icon: Smartphone, ink: "text-mint", value: summary.avgNow.mobile },
         ].map((t) => (
           <div key={t.key} className="flex flex-col gap-1 rounded-[16px] bg-white/[0.06] p-4">
             <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.07em]", t.ink)}><t.icon className="size-3.5" aria-hidden />{t.label} · average position</span>
             <span className="text-[34px] font-extrabold leading-none tracking-[-0.03em]">{fmt(t.value)}</span>
-            <span className={cn("text-[12px] font-bold", DELTA_INK_DARK[t.delta.tone])}>{t.delta.text}</span>
+            <span className="[&_*]:!text-current text-[12px] font-bold text-[#D7DEF7]">{positionDelta(comparison, t.key)}</span>
           </div>
         ))}
       </div>

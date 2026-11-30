@@ -27,10 +27,10 @@ function InputsSummary({ inputs }) {
     ["Category", inputs?.categories], ["Services", inputs?.services], ["Cities", inputs?.cities], ["Areas", inputs?.areas],
     ["Customer types", inputs?.customerTypes], ["Problems", inputs?.problems], ["Requirements", inputs?.requirements], ["Buying requirements", inputs?.buyingRequirements],
   ].filter(([, v]) => Array.isArray(v) && v.length)
-  if (!rows.length) return <p className="text-sm text-muted-foreground">No business details were confirmed for this set.</p>
+  if (!rows.length) return <p className="text-sm text-text-faint">No business details were confirmed for this set.</p>
   return (
     <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-      {rows.map(([k, v]) => <div key={k}><dt className="text-muted-foreground">{k}</dt><dd>{v.join(", ")}</dd></div>)}
+      {rows.map(([k, v]) => <div key={k}><dt className="text-text-faint">{k}</dt><dd>{v.join(", ")}</dd></div>)}
     </dl>
   )
 }
@@ -78,7 +78,7 @@ export default function QuestionSetDetailContent({ basePath = "/app/google-ai-ov
   if (error || !set) {
     return (
       <div className="space-y-4">
-        <Link href={`${basePath}/questions`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" aria-hidden />All question sets</Link>
+        <Link href={`${basePath}/questions`} className="inline-flex items-center gap-1 text-sm text-text-faint hover:text-foreground"><ArrowLeft className="size-4" aria-hidden />All question sets</Link>
         <ErrorNote>{error ? describeQuestionError(error) : "Question set not found."}</ErrorNote>
       </div>
     )
@@ -116,7 +116,7 @@ export default function QuestionSetDetailContent({ basePath = "/app/google-ai-ov
 
   return (
     <div className="space-y-6">
-      <Link href={`${basePath}/questions`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href={`${basePath}/questions`} className="inline-flex items-center gap-1 text-sm text-text-faint hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden />All question sets
       </Link>
 
@@ -128,8 +128,8 @@ export default function QuestionSetDetailContent({ basePath = "/app/google-ai-ov
 
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={STATUS_TONE[set.status]}>{SET_STATUS_LABELS[set.status] || set.status}</Pill>
-        <span className="text-sm text-muted-foreground tabular-nums">{set.counts.enabled} of {set.counts.total} questions enabled</span>
-        {isApproved && set.approvedAt ? <span className="text-sm text-muted-foreground">Approved {formatDateTime(set.approvedAt)}</span> : null}
+        <span className="text-sm text-text-faint tabular-nums">{set.counts.enabled} of {set.counts.total} questions enabled</span>
+        {isApproved && set.approvedAt ? <span className="text-sm text-text-faint">Approved {formatDateTime(set.approvedAt)}</span> : null}
       </div>
 
       {approve.error ? <ErrorNote>{describeQuestionError(approve.error)}</ErrorNote> : null}
@@ -153,10 +153,10 @@ export default function QuestionSetDetailContent({ basePath = "/app/google-ai-ov
         <Panel title="Before you approve" description="What the server could not use, and what it ignored or changed.">
           {missing.length ? (
             <ul className="space-y-1 text-sm">
-              {missing.map((m) => <li key={m}><span className="font-medium">{MISSING_INFO_TEXT[m] || m}</span> <span className="text-muted-foreground">not confirmed. {MISSING_INFO_EFFECT[m] || ""}</span></li>)}
+              {missing.map((m) => <li key={m}><span className="font-medium">{MISSING_INFO_TEXT[m] || m}</span> <span className="text-text-faint">not confirmed. {MISSING_INFO_EFFECT[m] || ""}</span></li>)}
             </ul>
           ) : null}
-          {warnings.length ? <ul className={`space-y-1 text-sm text-muted-foreground ${missing.length ? "mt-3" : ""}`}>{warnings.map((w) => <li key={w}>{setWarningText(w)}</li>)}</ul> : null}
+          {warnings.length ? <ul className={`space-y-1 text-sm text-text-faint ${missing.length ? "mt-3" : ""}`}>{warnings.map((w) => <li key={w}>{setWarningText(w)}</li>)}</ul> : null}
         </Panel>
       ) : null}
 

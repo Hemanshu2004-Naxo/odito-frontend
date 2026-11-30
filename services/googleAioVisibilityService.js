@@ -12,8 +12,15 @@ export const googleAioVisibilityService = {
   getQuestionSelection: (projectId, { device = 'desktop' } = {}) => apiService.get(`${base(projectId)}/question-selection?device=${encodeURIComponent(device)}`),
   listRuns: (projectId, { page = 1, limit = 10 } = {}) => apiService.get(`${base(projectId)}/runs?page=${page}&limit=${limit}`),
   getRun: (projectId, runId) => apiService.get(`${base(projectId)}/runs/${runId}`),
-  /** Only the device (and optionally exactly five question ids) are sent; location, language and limits are the server's. */
-  startRun: (projectId, { device = 'desktop', questionIds } = {}) => apiService.post(`${base(projectId)}/runs`, questionIds ? { device, questionIds } : { device }),
+  /**
+   * Only the device (and optionally exactly five question ids) are sent; location, language and limits are the server's.
+   * includeClaude (boolean) also asks the same five questions to Claude: five more paid requests. Left out when not given.
+   */
+  startRun: (projectId, { device = 'desktop', questionIds, includeClaude } = {}) => apiService.post(`${base(projectId)}/runs`, {
+    device,
+    ...(questionIds ? { questionIds } : {}),
+    ...(typeof includeClaude === 'boolean' ? { includeClaude } : {}),
+  }),
   cancelRun: (projectId, runId) => apiService.post(`${base(projectId)}/runs/${runId}/cancel`, {}),
   /** Re-sends ONLY the failed questions of a finished run (same run); answered questions are not searched again. */
   retryFailed: (projectId, runId) => apiService.post(`${base(projectId)}/runs/${runId}/retry-failed`, {}),

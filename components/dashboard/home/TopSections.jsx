@@ -12,12 +12,12 @@ import { formatCompact, formatInt, toneVar } from "./homeData"
 
 /**
  * Six boxes (reference "Key highlights · last 28 days"). Each value is real or "—".
- * @param {{ rangeLabel: string, top10: number|null, keywords: number|null, traffic: number|null, trafficChange: {percent:number|null, basis:string|null}|null,
+ * Organic traffic is compared with the saved figures at the start of the selected range (`trafficDelta`, the reports' MetricDelta).
+ * @param {{ rangeLabel: string, top10: number|null, keywords: number|null, traffic: number|null, trafficDelta: React.ReactNode,
  *   clicks: number|null, clicksChange: number|null, pagesCrawled: number|null, linkingSites: number|null, last30: {new:number|null, lost:number|null}|null,
  *   rating: number|null, reviews: number|null }} props
  */
 export function KeyHighlights(p) {
-  const tc = p.trafficChange?.percent
   return (
     <section aria-labelledby="kh" className="flex flex-col gap-3">
       <h2 id="kh" className="m-0 text-[13px] font-bold uppercase text-text-faint" style={{ letterSpacing: "0.08em" }}>
@@ -27,8 +27,7 @@ export function KeyHighlights(p) {
         <StatBox label="Keywords in top 10" value={formatInt(p.top10)} icon={TrendingUp} accent="#0B1E4B" href="/app/organic-keywords"
           delta={p.keywords !== null ? `of ${formatInt(p.keywords)} ranking` : "No ranking data yet"} />
         <StatBox label="Organic traffic" value={formatCompact(p.traffic)} icon={Users} accent="#16A34A" href="/app/traffic-history"
-          delta={tc !== null && tc !== undefined ? `${tc > 0 ? "↑" : "↓"} ${Math.abs(tc).toFixed(1)}% ${p.trafficChange?.basis ?? ""}` : "Estimated visits / month"}
-          deltaClassName={tc !== null && tc !== undefined ? changeTextClass(tc > 0) : "text-text-soft"} />
+          delta={p.traffic === null ? "Estimated visits / month" : p.trafficDelta} />
         <StatBox label="Clicks from Google" value={formatCompact(p.clicks)} icon={MousePointer2} accent="#4256D6" href="/app/google-visibility/search-console"
           delta={p.clicks === null ? "Search Console not connected" : p.clicksChange !== null ? `${p.clicksChange > 0 ? "↑" : "↓"} ${Math.abs(Math.round(p.clicksChange))}%` : p.rangeLabel}
           deltaClassName={p.clicksChange !== null && p.clicks !== null ? changeTextClass(p.clicksChange > 0) : "text-text-soft"} />

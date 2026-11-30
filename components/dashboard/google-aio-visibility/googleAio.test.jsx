@@ -27,6 +27,7 @@ import RunDialog from "./RunDialog"
 import LiveRunProgress, { progressNumbers } from "./LiveRunProgress"
 import { safeHref, pct, basis, describeStartError } from "./format"
 import { sidebarSections as SIDEBAR_GROUPS } from "../../sidebar/sidebar-config"
+import { withPageHeader } from "@/test-utils/pageHeader"
 
 const rate = (count, denominator) => ({ count, denominator, rate: denominator ? Math.round((count / denominator) * 10000) / 10000 : null })
 const overview = (o = {}) => ({
@@ -57,8 +58,8 @@ beforeEach(() => {
 
 describe("overview page", () => {
   test("no run yet: proper empty state, no fabricated zero figures", () => {
-    render(<GoogleAioDashboard />)
-    expect(screen.getByRole("heading", { name: "Google AI Overview Visibility" })).toBeInTheDocument()
+    render(withPageHeader(<GoogleAioDashboard />))
+    expect(screen.getByRole("heading", { name: "AI Visibility" })).toBeInTheDocument()
     expect(screen.getByText("No Google AI Overview run yet")).toBeInTheDocument()
     expect(screen.queryByText("AI Overview appearance")).toBeNull()
     expect(screen.queryByText("0%")).toBeNull()
@@ -66,7 +67,7 @@ describe("overview page", () => {
 
   test("a finished run shows the five figures computed by the server, with their denominators", () => {
     h.summary = { isLoading: false, data: { data: { latest: null, active: null, overview: overview() } } }
-    render(<GoogleAioDashboard />)
+    render(withPageHeader(<GoogleAioDashboard />))
     expect(screen.getAllByText("AI Overview appearance")[0]).toBeInTheDocument()
     expect(screen.getByText("80%")).toBeInTheDocument()
     expect(screen.getByText("4 of 5 questions")).toBeInTheDocument()
@@ -76,7 +77,7 @@ describe("overview page", () => {
     expect(screen.getByText("33%")).toBeInTheDocument()
     expect(screen.getByText("1 of 3 overviews with sources")).toBeInTheDocument()
     expect(screen.getAllByText("Unique cited pages")[0]).toBeInTheDocument()
-    expect(screen.getAllByText("Unique cited pages")[0].parentElement).toHaveTextContent("2")
+    expect(screen.getByTestId("aio-kpi-pages")).toHaveTextContent("2")
     expect(screen.getAllByText("Questions processed")[0]).toBeInTheDocument()
     expect(screen.getByText("5/5")).toBeInTheDocument()
     expect(screen.getByText("5 searched")).toBeInTheDocument()
@@ -86,7 +87,7 @@ describe("overview page", () => {
 
   test("a partial run says how many questions were searched and never calls failures 'no AI Overview'", () => {
     h.summary = { isLoading: false, data: { data: { latest: null, active: null, overview: overview({ status: "partial", partial: true, questionsAnswered: 4, questionsFailed: 1 }) } } }
-    render(<GoogleAioDashboard />)
+    render(withPageHeader(<GoogleAioDashboard />))
     expect(screen.getByText("5/5")).toBeInTheDocument() // 4 searched + 1 failed: all five settled
     expect(screen.getByText("4 searched · 1 failed")).toBeInTheDocument()
     expect(screen.getByText(/4 of 5 questions were searched \(1 failed\)/)).toBeInTheDocument()
@@ -94,25 +95,25 @@ describe("overview page", () => {
 
   test("the page carries no ChatGPT label or link", () => {
     h.summary = { isLoading: false, data: { data: { latest: null, active: null, overview: overview() } } }
-    const { container } = render(<GoogleAioDashboard />)
+    const { container } = render(withPageHeader(<GoogleAioDashboard />))
     expect(container.textContent).not.toMatch(/chatgpt/i)
     expect(container.innerHTML).not.toMatch(/chatgpt/i)
   })
 
   test("the run button is disabled without an approved set and while a run is active", () => {
     h.approved = { isLoading: false, data: { data: null } }
-    const { rerender } = render(<GoogleAioDashboard />)
+    const { rerender } = render(withPageHeader(<GoogleAioDashboard />))
     expect(screen.getByRole("button", { name: "Run 5 questions" })).toBeDisabled()
     h.approved = { isLoading: false, data: { data: { id: "s2", version: 2 } } }
     h.summary = { isLoading: false, data: { data: { latest: null, active: { id: "r2", status: "running", progress: { completed: 1, total: 5 }, questionStats: { succeeded: 1, failed: 0, skipped: 0 } }, overview: null } } }
-    rerender(<GoogleAioDashboard />)
+    rerender(withPageHeader(<GoogleAioDashboard />))
     expect(screen.getByRole("button", { name: "Run in progress" })).toBeDisabled()
     expect(screen.getByText("· 1/5 questions")).toBeInTheDocument()
   })
 
   test("the question table distinguishes an absent AI Overview from a failed request", () => {
     h.summary = { isLoading: false, data: { data: { latest: null, active: null, overview: overview() } } }
-    render(<GoogleAioDashboard />)
+    render(withPageHeader(<GoogleAioDashboard />))
     expect(screen.getByText("AI Overview shown")).toBeInTheDocument()
     expect(screen.getByText("No AI Overview")).toBeInTheDocument()
     expect(screen.getByText("Request failed")).toBeInTheDocument()
@@ -121,7 +122,7 @@ describe("overview page", () => {
   test("a failed question offers 'Retry failed (1)', which retries only that run's failed questions", () => {
     h.retry.mutate.mockClear()
     h.summary = { isLoading: false, data: { data: { latest: null, active: null, overview: overview() } } }
-    render(<GoogleAioDashboard />)
+    render(withPageHeader(<GoogleAioDashboard />))
     const btn = screen.getByRole("button", { name: "Retry failed (1)" })
     expect(btn).toBeEnabled()
     fireEvent.click(btn)
@@ -130,11 +131,11 @@ describe("overview page", () => {
 
   test("no retry button while a run is in progress or when nothing failed", () => {
     h.summary = { isLoading: false, data: { data: { latest: null, active: { id: "r2", status: "running", progress: { completed: 0, total: 5 } }, overview: overview() } } }
-    render(<GoogleAioDashboard />)
+    render(withPageHeader(<GoogleAioDashboard />))
     expect(screen.getByRole("button", { name: "Retry failed (1)" })).toBeDisabled()
     const saved = h.evidence
     h.evidence = { isLoading: false, data: { data: saved.data.data.map((r) => ({ ...r, observation: "ai_overview" })) } }
-    render(<GoogleAioDashboard />)
+    render(withPageHeader(<GoogleAioDashboard />))
     expect(screen.queryAllByRole("button", { name: /Retry failed/ })).toHaveLength(1)
     h.evidence = saved
   })
@@ -151,7 +152,7 @@ describe("statuses are distinct and explained", () => {
   test("failed, not-sent and cancelled questions each show their own reason; found / absent show none", () => {
     h.summary = { isLoading: false, data: { data: { latest: null, active: null, overview: overview({ status: "partial", partial: true, questionsAnswered: 2, questionsFailed: 1, questionsSkipped: 1, questionsCancelled: 1 }) } } }
     h.evidence = { isLoading: false, data: { data: rows } }
-    render(<GoogleAioDashboard />)
+    render(withPageHeader(<GoogleAioDashboard />))
     expect(screen.getByText("AI Overview shown")).toBeInTheDocument()
     expect(screen.getByText("No AI Overview")).toBeInTheDocument()
     expect(screen.getByText("Request failed")).toBeInTheDocument()
@@ -166,7 +167,7 @@ describe("statuses are distinct and explained", () => {
   })
   test("processed is below 5/5 while any question has not settled", () => {
     h.summary = { isLoading: false, data: { data: { latest: null, active: null, overview: overview({ status: "partial", partial: true, questionsAnswered: 3, questionsFailed: 0, questionsSkipped: 0 }) } } }
-    render(<GoogleAioDashboard />)
+    render(withPageHeader(<GoogleAioDashboard />))
     expect(screen.getByText("3/5")).toBeInTheDocument()
   })
   test("evidence of a failed question shows the provider diagnostics, never credentials", () => {
@@ -256,13 +257,13 @@ describe("evidence", () => {
 describe("answers & citations and routes", () => {
   test("results page lists the five-question run and loads evidence lazily", () => {
     h.summary = { isLoading: false, data: { data: { latest: null, active: null, overview: overview() } } }
-    render(<ResultsContent />)
+    render(withPageHeader(<ResultsContent />))
     expect(screen.getByRole("heading", { name: "Answers & citations" })).toBeInTheDocument()
     expect(screen.getAllByRole("button", { name: "Show" })).toHaveLength(3)
     expect(screen.getByText("Request failed")).toBeInTheDocument()
   })
   test("results page without any run has an empty state", () => {
-    render(<ResultsContent />)
+    render(withPageHeader(<ResultsContent />))
     expect(screen.getByText("No results yet")).toBeInTheDocument()
   })
   test("every route module compiles and exports a page", async () => {
@@ -284,7 +285,7 @@ describe("history", () => {
       { id: "r1", status: "completed", createdAt: "2026-10-28T10:00:00Z", questionSetVersion: 2, location: { name: "Nashik,Maharashtra,India", device: "desktop" }, questionStats: { succeeded: 5, failed: 0 }, progress: { total: 5 }, metrics: { aiOverview: { rate: 0.8 }, brandMention: { rate: 0.5 }, websiteCitation: { rate: 0.33 }, uniqueCitedPages: { count: 2 } }, totalCost: { amount: 0.056, unit: "USD", unknownCount: 0 } },
       { id: "r0", status: "failed", failureCode: "GOOGLE_AIO_AUTH_FAILED", createdAt: "2026-10-27T10:00:00Z", questionSetVersion: 2, location: { name: "Nashik,Maharashtra,India", device: "mobile" }, questionStats: { succeeded: 0, failed: 1 }, progress: { total: 5 }, metrics: null, totalCost: null },
     ], meta: { totalPages: 1 } } }
-    render(<HistoryContent />)
+    render(withPageHeader(<HistoryContent />))
     const rows = screen.getAllByRole("row")
     expect(within(rows[1]).getByText("80%")).toBeInTheDocument()
     expect(within(rows[1]).getByText("5/5")).toBeInTheDocument()
@@ -292,19 +293,29 @@ describe("history", () => {
     expect(screen.getAllByRole("link", { name: "Evidence" })[0]).toHaveAttribute("href", "/app/google-ai-overview/results?runId=r1")
   })
   test("empty history has an empty state", () => {
-    render(<HistoryContent />)
+    render(withPageHeader(<HistoryContent />))
     expect(screen.getByText("No runs yet")).toBeInTheDocument()
   })
 })
 
 describe("run dialog", () => {
-  test("shows exactly five questions and the verified location; starts with only the device", () => {
+  test("shows exactly five questions and the verified location; starts with only the device and the Claude choice", () => {
     render(<RunDialog open onOpenChange={() => {}} projectId="p1" active={null} />)
     expect(screen.getAllByText(/Question number \d in Nashik\?/)).toHaveLength(5)
     expect(screen.getByText("Nashik,Maharashtra,India")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Run 5 questions" }))
     expect(h.start.mutate).toHaveBeenCalledTimes(1)
-    expect(h.start.mutate.mock.calls[0][0]).toEqual({ device: "desktop" })
+    expect(h.start.mutate.mock.calls[0][0]).toEqual({ device: "desktop", includeClaude: true })
+  })
+  test("Also ask Claude is ticked by default, says it costs five more requests, and unticking runs Google only", () => {
+    render(<RunDialog open onOpenChange={() => {}} projectId="p1" active={null} />)
+    const box = screen.getByLabelText(/Also ask Claude the same 5 questions/)
+    expect(box).toBeChecked()
+    expect(screen.getByText(/Adds 5 more paid requests/)).toBeInTheDocument()
+    fireEvent.click(box)
+    expect(box).not.toBeChecked()
+    fireEvent.click(screen.getByRole("button", { name: "Run 5 questions" }))
+    expect(h.start.mutate.mock.calls[0][0]).toEqual({ device: "desktop", includeClaude: false })
   })
   test("cannot start when the server says the selection is not ready (e.g. city not found)", () => {
     h.selection = { isLoading: false, data: { data: { ready: false, questions: [], problem: { code: "LOCATION_NOT_FOUND" } } } }
@@ -341,12 +352,15 @@ describe("helpers and navigation", () => {
     expect(describeStartError({ status: 422, details: { code: "NOT_ENOUGH_QUESTIONS" } })).toMatch(/fewer than five/)
     expect(describeStartError({ status: 409 })).toMatch(/already in progress/)
   })
-  test("the sidebar group is Google AI Overview and nothing in the sidebar links to ChatGPT Visibility", () => {
+  test("AI Visibility sits in the AI search group with its three pages reachable, and nothing in the sidebar links to ChatGPT Visibility", () => {
     const labels = SIDEBAR_GROUPS.map((g) => g.label)
-    expect(labels).toContain("Google AI Overview")
+    expect(labels).toContain("AI search")
     expect(labels).not.toContain("ChatGPT Visibility")
-    const group = SIDEBAR_GROUPS.find((g) => g.id === "google-ai-overview")
-    expect(group.items.map((i) => i.href)).toEqual(["/app/google-ai-overview", "/app/google-ai-overview/questions", "/app/google-ai-overview/results", "/app/google-ai-overview/history"])
+    const group = SIDEBAR_GROUPS.find((g) => g.id === "ai-search")
+    const aiVisibility = group.items.find((i) => i.id === "google-ai-overview-overview")
+    expect(aiVisibility.label).toBe("AI Visibility")
+    // the overview and its Questions, Answers & citations and History pages, in this order (the children are the group's former items)
+    expect([aiVisibility.href, ...aiVisibility.children.map((c) => c.href)]).toEqual(["/app/google-ai-overview", "/app/google-ai-overview/questions", "/app/google-ai-overview/results", "/app/google-ai-overview/history"])
     expect(JSON.stringify(SIDEBAR_GROUPS)).not.toMatch(/chatgpt-visibility/)
   })
 })

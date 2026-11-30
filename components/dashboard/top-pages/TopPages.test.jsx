@@ -9,6 +9,12 @@ const svc = vi.hoisted(() => ({ getSection: vi.fn() }))
 const csv = vi.hoisted(() => ({ downloadCsv: vi.fn() }))
 const stream = vi.hoisted(() => ({ downloadStreamedExport: vi.fn(), saveBlob: vi.fn() }))
 const project = vi.hoisted(() => ({ current: { _id: "p1", main_url: "https://www.asgeyehospital.com" } }))
+const scanSvc = vi.hoisted(() => ({ saved: {}, compare: null }))
+vi.mock("@/services/seoScanService", async () => {
+  const { comparisonAnswer } = await import("@/test-utils/reportComparison")
+  scanSvc.compare = vi.fn(async (_pid, q) => comparisonAnswer(q, scanSvc.saved))
+  return { default: scanSvc, seoScanService: scanSvc }
+})
 vi.mock("@/services/domainOverviewService", () => ({
   default: svc,
   domainOverviewService: svc,
@@ -133,11 +139,11 @@ describe("Top Pages: first load", () => {
     renderPage()
     await screen.findByTestId("tp-summary")
     expect(screen.getByTestId("tp-summary-scope").textContent).toBe("Whole profile (live links)")
-    await waitFor(() => expect(screen.getByTestId("tp-sum-all").textContent).toBe("Linked pagesShowing518Your pages other sites link to"))
-    await waitFor(() => expect(screen.getByTestId("tp-sum-broken").textContent).toBe("Wasted backlinks1.6KPoint to error pages"))
-    expect(screen.getByTestId("tp-sum-errors").textContent).toBe("Error pages24xx or 5xx · links wasted")
-    expect(screen.getByTestId("tp-sum-redirects").textContent).toBe("Redirected403xx · links still count")
-    expect(screen.getByTestId("tp-sum-working").textContent).toBe("Working4762xx OK") // 518 − 2 − 40
+    await waitFor(() => expect(screen.getByTestId("tp-sum-all").textContent).toBe("Linked pagesShowing518No comparison dataYour pages other sites link to"))
+    await waitFor(() => expect(screen.getByTestId("tp-sum-broken").textContent).toBe("Wasted backlinks1.6KNo comparison dataPoint to error pages"))
+    expect(screen.getByTestId("tp-sum-errors").textContent).toBe("Error pages2No comparison data4xx or 5xx · links wasted")
+    expect(screen.getByTestId("tp-sum-redirects").textContent).toBe("Redirected40No comparison data3xx · links still count")
+    expect(screen.getByTestId("tp-sum-working").textContent).toBe("Working476No comparison data2xx OK") // 518 − 2 − 40
     expect(screen.getByTestId("tp-sum-all").getAttribute("aria-pressed")).toBe("true") // the All tab is open
     expect(screen.getByTestId("tp-about").textContent).toBe("Your pages that other sites link to · 518 pages")
   })

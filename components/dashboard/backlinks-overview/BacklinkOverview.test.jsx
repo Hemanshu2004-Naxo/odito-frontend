@@ -6,6 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 // Only the HTTP layer is mocked: the real hook (URL state, query keys, cancellation), mapping and components run.
 const svc = vi.hoisted(() => ({ getSection: vi.fn() }))
 const project = vi.hoisted(() => ({ current: { _id: "p1", main_url: "https://www.asgeyehospital.com" } }))
+const scanSvc = vi.hoisted(() => ({ saved: {}, compare: null }))
+vi.mock("@/services/seoScanService", async () => {
+  const { comparisonAnswer } = await import("@/test-utils/reportComparison")
+  scanSvc.compare = vi.fn(async (_pid, q) => comparisonAnswer(q, scanSvc.saved))
+  return { default: scanSvc, seoScanService: scanSvc }
+})
 vi.mock("@/services/domainOverviewService", () => ({
   default: svc,
   domainOverviewService: svc,
@@ -113,7 +119,7 @@ describe("Backlink Overview: first load", () => {
   test("header: updated, profile age, Refresh, Download PDF, Live / Lost / All (Live selected) and Dofollow only (off)", async () => {
     renderPage()
     await screen.findByTestId("bo-rank-value")
-    expect(text("bo-updated")).toMatch(/^Updated .*2026/)
+    expect(screen.queryByTestId("bo-updated")).toBeNull() // "last updated" is the report bar's, once
     expect(text("bo-since")).toBe("Backlink profile since Mar 2019")
     expect(screen.queryByTestId("bo-refresh")).toBeNull() // data is collected and refreshed automatically: no manual button
     expect(text("bo-pdf")).toBe("Download PDF")
@@ -171,7 +177,7 @@ describe("Backlink Overview: link strength (real asgeyehospital.com figures)", (
     expect(text("bo-spam-value")).toBe("17")
     expect(screen.getByTestId("bo-spam-badge").getAttribute("data-band")).toBe("medium")
     expect(text("bo-spam-badge")).toBe("Medium")
-    expect(text("bo-spam-site")).toBe("From the sites linking to you · your own site scores 5")
+    expect(text("bo-spam-site")).toBe("Medium · From the sites linking to you · your own site scores 5")
   })
 })
 

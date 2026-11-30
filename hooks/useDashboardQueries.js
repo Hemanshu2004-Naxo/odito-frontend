@@ -169,6 +169,9 @@ export function usePageSpeedRescan(projectId) {
 }
 
 
+/** Google reports are read from what the last Sync saved; "not synced yet" (404 NOT_SYNCED) is an answer, so it is not retried. */
+const retryUnlessNotSynced = (count, error) => error?.code !== 'NOT_SYNCED' && error?.status !== 404 && count < 2
+
 // ==================== PROJECTS QUERIES ====================
 
 export function useProjects(page = 1, limit = 50, enabled = true) {
@@ -946,7 +949,10 @@ export function useReplyToBusinessProfileReview(projectId) {
   }
 
   return useMutation({
-    mutationFn: ({ reviewId, reply }) => apiService.replyToBusinessProfileReview(projectId, reviewId, reply),
+    // draftId only when posting an AI agent draft; every other caller makes exactly the same call as before.
+    mutationFn: ({ reviewId, reply, draftId }) => (draftId
+      ? apiService.replyToBusinessProfileReview(projectId, reviewId, reply, draftId)
+      : apiService.replyToBusinessProfileReview(projectId, reviewId, reply)),
     onSuccess: (res) => {
       patchCachedReview(res?.data?.review)
       refresh()
@@ -1072,6 +1078,7 @@ export function useBusinessProfileTrends(projectId, range = '30', { enabled = tr
     queryKey: queryKeys.businessProfile.trends(projectId, range),
     queryFn: () => apiService.getBusinessProfileTrends(projectId, range),
     enabled: !!projectId && enabled,
+    retry: retryUnlessNotSynced,
     staleTime: staleTimes.STANDARD,
   })
 }
@@ -1687,6 +1694,7 @@ export function useAnalyticsProperty(projectId, { enabled = true } = {}) {
     queryKey: queryKeys.analytics.property(projectId),
     queryFn: () => apiService.getAnalyticsPropertyDetails(projectId),
     enabled: !!projectId && enabled,
+    retry: retryUnlessNotSynced,
     staleTime: staleTimes.STATIC, // property facts rarely change
   })
 }
@@ -1697,6 +1705,7 @@ export function useAnalyticsTrends(projectId, range = '30', { enabled = true } =
     queryKey: queryKeys.analytics.trends(projectId, range),
     queryFn: () => apiService.getAnalyticsTrends(projectId, range),
     enabled: !!projectId && enabled,
+    retry: retryUnlessNotSynced,
     staleTime: staleTimes.STANDARD,
   })
 }
@@ -1707,6 +1716,7 @@ export function useAnalyticsBreakdowns(projectId, range = '30', { enabled = true
     queryKey: queryKeys.analytics.breakdowns(projectId, range),
     queryFn: () => apiService.getAnalyticsBreakdowns(projectId, range),
     enabled: !!projectId && enabled,
+    retry: retryUnlessNotSynced,
     staleTime: staleTimes.STANDARD,
   })
 }
@@ -1733,6 +1743,7 @@ export function useAnalyticsEvents(projectId, range = '30', { enabled = true } =
     queryKey: queryKeys.analytics.events(projectId, range),
     queryFn: () => apiService.getAnalyticsEventsList(projectId, range),
     enabled: !!projectId && enabled,
+    retry: retryUnlessNotSynced,
     staleTime: staleTimes.STANDARD,
   })
 }
@@ -1743,12 +1754,13 @@ export function useAnalyticsConversions(projectId, range = '30', { enabled = tru
     queryKey: queryKeys.analytics.conversions(projectId, range),
     queryFn: () => apiService.getAnalyticsConversionsList(projectId, range),
     enabled: !!projectId && enabled,
+    retry: retryUnlessNotSynced,
     staleTime: staleTimes.STANDARD,
   })
 }
 
 /**
- * Realtime active-user snapshot. Short staleTime + refetchInterval - this
+ * Realtime active-user snapshot, asked for only when the user presses "Check now". Short staleTime + refetchInterval - this
  * is the one Analytics query that's genuinely always-live, never served
  * from the 10-minute backend cache (see analyticsService.js's
  * getAnalyticsRealtimeData), so the frontend polls it on its own short
@@ -1758,6 +1770,7 @@ export function useAnalyticsRealtime(projectId, { enabled = true } = {}) {
   return useQuery({
     queryKey: queryKeys.analytics.realtime(projectId),
     queryFn: () => apiService.getAnalyticsRealtime(projectId),
+    // Live by nature: only after the user asks for it ("Check now"), then every 30 s while the page is open.
     enabled: !!projectId && enabled,
     staleTime: staleTimes.REALTIME,
     refetchInterval: enabled ? 30 * 1000 : false,
@@ -1770,6 +1783,7 @@ export function useAnalyticsHealth(projectId, range = '30', { enabled = true } =
     queryKey: queryKeys.analytics.health(projectId, range),
     queryFn: () => apiService.getAnalyticsHealth(projectId, range),
     enabled: !!projectId && enabled,
+    retry: retryUnlessNotSynced,
     staleTime: staleTimes.STANDARD,
   })
 }

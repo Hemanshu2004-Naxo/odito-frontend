@@ -55,7 +55,7 @@ function QuestionRow({ question, editable, onToggle, onSave }) {
             <div>
               <label htmlFor={`edit-${question.id}`} className="sr-only">Edit question</label>
               <Textarea id={`edit-${question.id}`} value={text} rows={3} onChange={(e) => setText(e.target.value)} aria-invalid={tooShort || tooLong ? true : undefined} />
-              <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
+              <div className="mt-1 flex items-center justify-between text-xs text-text-faint">
                 <span>{tooShort ? `At least ${MIN} characters.` : tooLong ? `At most ${MAX} characters.` : "The server checks the wording before saving."}</span>
                 <span className="tabular-nums">{trimmed.length}/{MAX}</span>
               </div>
@@ -69,7 +69,7 @@ function QuestionRow({ question, editable, onToggle, onSave }) {
           )}
 
           {!editing ? (
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-faint">
               {question.source === "user" ? <Pill tone="neutral">Edited by you</Pill> : null}
               {question.source === "openai" ? <Pill>Reworded by OpenAI</Pill> : null}
               {!question.enabled ? <Pill>Off</Pill> : null}
@@ -78,7 +78,7 @@ function QuestionRow({ question, editable, onToggle, onSave }) {
               {question.selectionReason ? <span className="truncate" title={question.selectionReason}>{question.selectionReason}</span> : null}
             </div>
           ) : null}
-          {error ? <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p> : null}
+          {error ? <p role="alert" className="mt-1 text-xs text-poor-ink">{error}</p> : null}
         </div>
         {editable && !editing ? (
           <Button variant="ghost" size="icon-sm" aria-label={`Edit question: ${question.text}`} disabled={busy} onClick={() => { setText(question.text); setEditing(true) }}>

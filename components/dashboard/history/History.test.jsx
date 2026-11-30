@@ -3,14 +3,18 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
-const api = vi.hoisted(() => ({ list: vi.fn(), start: vi.fn(), refresh: vi.fn(), freshness: vi.fn(), changes: vi.fn(), comparison: vi.fn(), keywordHistory: vi.fn() }))
+const api = vi.hoisted(() => ({ list: vi.fn(), start: vi.fn(), refresh: vi.fn(), status: vi.fn(), compare: vi.fn(), freshness: vi.fn(), changes: vi.fn(), comparison: vi.fn(), keywordHistory: vi.fn() }))
 vi.mock("@/services/seoScanService", () => ({ default: api, seoScanService: api }))
 vi.mock("@/lib/apiService", () => ({ default: { request: vi.fn() } }))
+vi.mock("@/contexts/ProjectContext", () => ({ useProject: () => ({ activeProject: { _id: "p1" } }) }))
+vi.mock("next/navigation", () => ({ usePathname: () => "/app/organic-keywords" }))
+vi.mock("@/lib/socketService", () => ({ default: { state: "disconnected", addEventListener: vi.fn(), removeEventListener: vi.fn(), joinProject: vi.fn(), onConnectionStateChange: vi.fn(() => () => {}) }, ConnectionState: { CONNECTED: "connected" } }))
 
-import { ProjectPageHistory } from "./ProjectPageHistory"
+import { ProjectReportBar } from "../reporting/ReportBar"
+import { __resetReportRangeForTests } from "@/hooks/useReportRange"
 import ChangesPanel from "./ChangesPanel"
 import DatasetFreshness from "./DatasetFreshness"
-import { SnapshotDeltas, KeyedSnapshotDeltas } from "./SnapshotDeltas"
+import { KeyedSnapshotDeltas } from "./SnapshotDeltas"
 import KeywordLookup from "./KeywordLookup"
 import { HISTORY_ROUTES, historyRouteFor } from "./routes"
 
@@ -22,18 +26,17 @@ const wrap = (ui) => {
 const ok = (data) => Promise.resolve({ success: true, data })
 const keywordSpec = HISTORY_ROUTES.find((r) => r.page === "organic-keywords").panels[0]
 const domainSpec = HISTORY_ROUTES.find((r) => r.page === "referring-domains").panels[0]
-const overviewSpec = HISTORY_ROUTES.find((r) => r.page === "domain-overview").panels[0]
 const competitorSpec = HISTORY_ROUTES.find((r) => r.page === "competitors").panels[0]
 
-beforeEach(() => { for (const f of Object.values(api)) f.mockReset() })
+beforeEach(() => { for (const f of Object.values(api)) f.mockReset(); api.list.mockReturnValue(ok({ scans: [] })); __resetReportRangeForTests() })
 
 const ds = (over) => ({ id: "keywords-dataset", state: "fresh", lastSuccessfulAt: "2026-11-05T09:00:00Z", rows: 3000, providerTotal: 13591, truncated: true, lastError: null, ...over })
 
 describe("which pages have a history section", () => {
-  it("covers all nine SEO pages, each with its freshness datasets and at least one panel", () => {
+  it("covers all nine SEO pages (the before / now tables are gone: those comparisons live in the cards)", () => {
     const pages = HISTORY_ROUTES.map((r) => r.page).sort()
     expect(pages).toEqual(["anchors", "backlinks", "competitors", "domain-overview", "offpage-overview", "organic-keywords", "referring-domains", "top-pages", "traffic"])
-    for (const r of HISTORY_ROUTES) expect(r.panels.length).toBeGreaterThan(0)
+    for (const r of HISTORY_ROUTES) expect(r.panels.every((p) => p.type !== "snapshot")).toBe(true)
   })
   it("matches the longest route prefix and ignores other pages", () => {
     expect(historyRouteFor("/app/backlinks/list").page).toBe("backlinks")
@@ -45,51 +48,88 @@ describe("which pages have a history section", () => {
   })
 })
 
-describe("PageHistory", () => {
-  it("is collapsed and makes NO request until it is opened; opening reads stored data only", async () => {
-    api.freshness.mockReturnValue(ok({ datasets: [ds()] }))
-    api.changes.mockReturnValue(ok({ hasData: false }))
-    api.keywordHistory.mockReturnValue(ok({}))
-    wrap(<ProjectPageHistory projectId="p1" route={historyRouteFor("/app/organic-keywords")} />)
-    expect(screen.queryByTestId("dataset-freshness")).toBeNull()
-    expect(api.freshness).not.toHaveBeenCalled()
-    expect(api.changes).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("button", { name: /history & data freshness/i }))
-    await screen.findByTestId("dataset-freshness")
-    expect(api.freshness).toHaveBeenCalledWith("p1", "organic-keywords", expect.anything())
-    await waitFor(() => expect(api.changes).toHaveBeenCalledWith("p1", { dataset: "keywords", status: null, period: "previous" }, expect.anything()))
-    expect(api.start).not.toHaveBeenCalled()
-  })
+const pageStatus = (over = {}) => ok({ page: "organic-keywords", state: "fresh", activity: "idle", lastUpdatedAt: new Date(Date.now() - 5 * 60_000).toISOString(), hasData: true, lastError: null, scan: null, datasets: [{ id: "keywords-dataset" }], ...over })
+const noComparison = (q) => ok({ range: q?.range ?? "30d", parts: { "rank-overview": { latest: null, baseline: null, series: [], history: 0 } } })
 
-  it("the optional refresh is informational + rate-limited: it asks the server to queue ONE page refresh, never the provider", async () => {
-    api.freshness.mockReturnValue(ok({ datasets: [] }))
-    api.changes.mockReturnValue(ok({ hasData: false }))
-    api.keywordHistory.mockReturnValue(ok({}))
-    api.refresh.mockResolvedValue({ success: true, data: { accepted: true, scan: { id: "s1" } } })
-    wrap(<ProjectPageHistory projectId="p1" route={historyRouteFor("/app/organic-keywords")} defaultOpen />)
-    expect(await screen.findByText(/data updates by itself/i)).toBeInTheDocument()
+describe("ReportBar", () => {
+  const bar = (path = "/app/organic-keywords") => wrap(<ProjectReportBar projectId="p1" route={historyRouteFor(path)} />)
+
+  it("reads the page status and says when the saved data was last updated; it never starts or queues anything by itself", async () => {
+    api.status.mockReturnValue(pageStatus())
+    api.compare.mockImplementation((_p, q) => noComparison(q))
+    bar()
+    expect(await screen.findByTestId("report-status")).toHaveTextContent("Last updated 5 minutes ago")
+    expect(api.status).toHaveBeenCalledWith("p1", "organic-keywords", expect.anything())
     expect(api.refresh).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByTestId("refresh-now-button"))
-    await waitFor(() => expect(api.refresh).toHaveBeenCalledWith("p1", "organic-keywords"))
-    expect(await screen.findByText(/update started/i)).toBeInTheDocument()
     expect(api.start).not.toHaveBeenCalled()
   })
 
-  it("a refresh the server refuses (cooldown / running) says so and keeps the data", async () => {
-    api.freshness.mockReturnValue(ok({ datasets: [] }))
-    api.changes.mockReturnValue(ok({ hasData: false }))
-    api.keywordHistory.mockReturnValue(ok({}))
-    api.refresh.mockRejectedValue(Object.assign(new Error("x"), { status: 409, code: "COOLDOWN", data: { accepted: false, reason: "COOLDOWN", retryAt: "2026-11-05T13:00:00Z" } }))
-    wrap(<ProjectPageHistory projectId="p1" route={historyRouteFor("/app/organic-keywords")} defaultOpen />)
-    fireEvent.click(await screen.findByTestId("refresh-now-button"))
-    expect(await screen.findByText(/refreshed manually recently/i)).toBeInTheDocument()
+  it("nothing saved: says so and offers 'Collect data' - one explicit refresh of this page", async () => {
+    api.status.mockReturnValue(pageStatus({ state: "missing", hasData: false, lastUpdatedAt: null }))
+    api.compare.mockImplementation((_p, q) => noComparison(q))
+    api.refresh.mockResolvedValue({ success: true, data: { accepted: true, scan: { id: "s1" } } })
+    bar()
+    expect(await screen.findByTestId("report-status")).toHaveTextContent("No saved data yet")
+    fireEvent.click(screen.getByRole("button", { name: /Collect data/ }))
+    await waitFor(() => expect(api.refresh).toHaveBeenCalledWith("p1", "organic-keywords"))
+    expect(api.start).not.toHaveBeenCalled()
   })
 
-  it("shows the page's note about derived figures", async () => {
+  it("a failed collection is reported next to Refresh, and the saved results stay", async () => {
+    api.status.mockReturnValue(pageStatus({ state: "stale", lastError: { code: "PROVIDER_RATE_LIMITED", at: "2026-11-05T11:00:00Z" } }))
+    api.compare.mockImplementation((_p, q) => noComparison(q))
+    bar()
+    expect(await screen.findByTestId("report-refresh-note")).toHaveTextContent("The last refresh failed: the data service was busy. Showing the saved results.")
+    expect(screen.getByTestId("report-status")).toHaveTextContent(/Last updated/)
+  })
+
+  it("a refresh the server refuses (data still fresh, refreshed recently) says so", async () => {
+    api.status.mockReturnValue(pageStatus())
+    api.compare.mockImplementation((_p, q) => noComparison(q))
+    api.refresh.mockRejectedValue(Object.assign(new Error("x"), { status: 409, code: "COOLDOWN", data: { accepted: false, reason: "COOLDOWN", retryAt: "2026-11-05T13:00:00Z" } }))
+    bar()
+    fireEvent.click(await screen.findByTestId("report-refresh"))
+    expect(await screen.findByTestId("report-refresh-note")).toHaveTextContent(/refreshed recently/)
+  })
+
+  it("a running collection shows its progress; the saved data stays on screen", async () => {
+    api.status.mockReturnValue(pageStatus({ activity: "collecting", scan: { id: "s1", status: "running", totalDatasets: 4, datasetsCompleted: 1, datasetsFailed: 0, datasets: [{ id: "keywords-dataset", status: "running" }] } }))
+    api.list.mockReturnValue(ok({ scans: [{ id: "s1", status: "running", totalDatasets: 4, datasetsCompleted: 1, datasetsFailed: 0, datasets: [{ id: "keywords-dataset", status: "running" }] }] }))
+    api.compare.mockImplementation((_p, q) => noComparison(q))
+    bar()
+    expect(await screen.findByText("Updating (1 of 4). Showing saved data.")).toBeTruthy()
+    expect(screen.getByTestId("report-refresh")).toBeDisabled()
+  })
+
+  it("the range control appears only when the report has saved history; picking a range reads the comparison, nothing else", async () => {
+    api.status.mockReturnValue(pageStatus())
+    api.compare.mockImplementation((_p, q) => noComparison(q))
+    const first = bar()
+    await screen.findByTestId("report-status")
+    await waitFor(() => expect(api.compare).toHaveBeenCalled())
+    expect(screen.queryByTestId("report-range")).toBeNull()
+    first.unmount()
+    api.compare.mockImplementation((_p, q) => ok({ range: q.range, parts: { "rank-overview": { latest: null, baseline: null, series: [], history: 2 } } }))
+    bar()
+    const range = await screen.findByTestId("report-range")
+    expect(within(range).getAllByRole("button").map((b) => b.textContent)).toEqual(["7 days", "30 days", "90 days", "12 months"])
+    expect(within(range).getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(within(range).getByRole("button", { name: "7 days" }))
+    await waitFor(() => expect(api.compare).toHaveBeenLastCalledWith("p1", { parts: ["rank-overview"], range: "7d" }, expect.anything()))
+    expect(within(range).getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true")
+    expect(api.refresh).not.toHaveBeenCalled()
+  })
+
+  it("details open on demand (nothing is read until then) and keep the page's note", async () => {
+    api.status.mockReturnValue(pageStatus())
+    api.compare.mockImplementation((_p, q) => noComparison(q))
     api.freshness.mockReturnValue(ok({ datasets: [] }))
     api.comparison.mockReturnValue(ok({ latest: null, previous: null }))
-    wrap(<ProjectPageHistory projectId="p1" route={historyRouteFor("/app/backlinks/anchors")} defaultOpen />)
+    wrap(<ProjectReportBar projectId="p1" route={historyRouteFor("/app/backlinks/anchors")} />)
+    fireEvent.click(await screen.findByTestId("report-status"))
+    await screen.findByTestId("report-details")
     expect(await screen.findByRole("note")).toHaveTextContent(/counted from the stored backlinks/i)
+    expect(api.freshness).toHaveBeenCalledWith("p1", "anchors", expect.anything())
   })
 })
 
@@ -176,7 +216,7 @@ describe("ChangesPanel (keywords)", () => {
     api.changes.mockImplementation((pid, { period }) => (period === "previous" ? ok(data) : new Promise((r) => setTimeout(() => r({ success: true, data: { ...data, period, caveat: "At least one of these scans stored only part of the provider's data (a row cap)." } }), 30))))
     wrap(<ChangesPanel projectId="p1" spec={keywordSpec} />)
     await screen.findByTestId("change-range")
-    fireEvent.click(screen.getByRole("radio", { name: "7 days ago" }))
+    fireEvent.click(screen.getByRole("button", { name: "7 days ago" }))
     expect(screen.getByTestId("change-range")).toBeTruthy() // previous data still shown while loading
     await waitFor(() => expect(api.changes).toHaveBeenCalledWith("p1", { dataset: "keywords", status: null, period: "week" }, expect.anything()))
     expect(await screen.findByRole("note")).toHaveTextContent(/row cap/)
@@ -193,37 +233,6 @@ describe("ChangesPanel (keywords)", () => {
     expect(screen.getByTestId("change-list")).toHaveTextContent("ref100.example.net")
     expect(screen.getByTestId("change-list")).toHaveTextContent("+7")
     expect(screen.getByRole("button", { name: /More backlinks/ })).toHaveTextContent("20")
-  })
-})
-
-describe("SnapshotDeltas", () => {
-  const snap = (organic, capturedAt) => ({ capturedAt, data: { organic } })
-
-  it("shows before, now, absolute and percentage change; a metric missing in either snapshot is '—', not 0", async () => {
-    api.comparison.mockReturnValue(ok({ period: "previous", latest: snap({ etv: 1500, count: 300, estimated_paid_traffic_cost: null, pos_1: 12 }, "2026-11-05T09:00:00Z"), previous: snap({ etv: 1000, count: 300, estimated_paid_traffic_cost: 50 }, "2026-11-01T09:00:00Z") }))
-    wrap(<SnapshotDeltas projectId="p1" spec={overviewSpec} />)
-    expect(await screen.findByTestId("snapshot-range")).toHaveTextContent("Nov 1, 2026 → Nov 5, 2026")
-    const row = (name) => screen.getByRole("row", { name: new RegExp(name) })
-    expect(row("Estimated organic traffic")).toHaveTextContent("1,000")
-    expect(row("Estimated organic traffic")).toHaveTextContent("1,500")
-    expect(row("Estimated organic traffic")).toHaveTextContent("+500 (+50%)")
-    expect(row("Ranking keywords")).toHaveTextContent("no change")
-    expect(row("Traffic value")).toHaveTextContent("—") // unavailable in the newer snapshot
-    expect(row("Keywords in position 1")).toHaveTextContent("—") // unavailable in the older one
-    expect(row("Traffic value")).not.toHaveTextContent("-50")
-  })
-
-  it("with one snapshot: not enough history, but what is stored now is still shown", async () => {
-    api.comparison.mockReturnValue(ok({ period: "previous", latest: snap({ etv: 1500, count: 300 }, "2026-11-05T09:00:00Z"), previous: null }))
-    wrap(<SnapshotDeltas projectId="p1" spec={overviewSpec} />)
-    expect(await screen.findByTestId("not-enough-history")).toBeTruthy()
-    expect(screen.getByRole("row", { name: /Estimated organic traffic/ })).toHaveTextContent("1,500")
-  })
-
-  it("nothing stored yet", async () => {
-    api.comparison.mockReturnValue(ok({ period: "previous", latest: null, previous: null }))
-    wrap(<SnapshotDeltas projectId="p1" spec={overviewSpec} />)
-    expect(await screen.findByText(/No domain metrics have been collected yet/)).toBeTruthy()
   })
 })
 

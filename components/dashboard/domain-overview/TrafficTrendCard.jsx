@@ -8,19 +8,21 @@ import OverviewCard, { FooterLink } from "./OverviewCard"
 import { SectionBoundary, Skel } from "./SectionState"
 import { MISSING, formatCompact, formatExact } from "./format"
 import { describeTrend } from "./overviewInsights"
+import { seriesSpan } from "@/lib/reporting/organicSeries"
+import { reportRange } from "@/lib/reporting/ranges"
 
 const METRICS = [
-  { key: "etv", label: "Traffic", title: "Organic traffic: last 12 months", axis: "Estimated monthly visits from Google", stroke: "#16A34A", fill: "var(--good-surface-strong)" },
-  { key: "count", label: "Keywords", title: "Ranking keywords: last 12 months", axis: "Keywords in Google top 100, by month", stroke: "#4256D6", fill: "var(--indigo-surface)" },
+  { key: "etv", label: "Traffic", title: "Organic traffic", axis: "Estimated monthly visits from Google", stroke: "#16A34A", fill: "var(--good-surface-strong)" },
+  { key: "count", label: "Keywords", title: "Ranking keywords", axis: "Keywords in Google top 100", stroke: "#4256D6", fill: "var(--indigo-surface)" },
 ]
 
-/** One tooltip for the hovered month: the month, then traffic and keywords (both, whichever is plotted). */
+/** One tooltip for the hovered point: its date, then traffic and keywords (both, whichever is plotted). */
 function TrendTooltip({ active, payload }) {
   if (!active || !payload?.length) return null
   const p = payload[0].payload
   return (
     <div className="rounded-control border border-line bg-popover px-3 py-2 text-xs shadow-popover">
-      <div className="mb-1.5 font-semibold text-popover-foreground">{p.label}</div>
+      <div className="mb-1.5 font-semibold text-popover-foreground">{p.longLabel}</div>
       <div className="space-y-1 text-muted-foreground">
         <div className="flex items-center justify-between gap-6"><span>Traffic</span><span className="font-medium tabular-nums text-popover-foreground">{formatExact(p.etv)}</span></div>
         <div className="flex items-center justify-between gap-6"><span>Keywords</span><span className="font-medium tabular-nums text-popover-foreground">{formatExact(p.count)}</span></div>
@@ -57,16 +59,28 @@ export function CardToggle({ label, options, value, onChange, disabled = false }
   )
 }
 
+/** What the chart was drawn from, and what is missing. */
+export function describeSeries(series, range) {
+  const span = seriesSpan(series.points)
+  if (!span) return null
+  const source = series.source === "monthly" ? "monthly history and the latest saved result" : `${series.points.length} saved ${series.points.length === 1 ? "result" : "results"}`
+  if (series.baseline) return `${span}, from ${source}.`
+  return `${span}, from ${source}. Nothing saved reaches back ${reportRange(range).label}.`
+}
+
 /**
- * "Organic traffic: last 12 months" (API 2). A green area chart that switches between traffic and keyword count, a plain-language
- * summary of the year underneath, and a plain table of the same numbers for screen readers. The whole card opens Traffic History.
+ * Organic traffic (or keywords) over the selected range, from saved data: the same points the cards above are compared on - the first is
+ * their baseline, the last their current figure. While another range is read the current chart stays, dimmed. A plain table of the same numbers
+ * is there for screen readers. The whole card opens Traffic History.
  */
-export default function TrafficTrendCard({ state, trend }) {
+export default function TrafficTrendCard({ state, series, range, updating = false }) {
   const router = useRouter()
   const [metric, setMetric] = useState("etv")
   const active = METRICS.find((m) => m.key === metric)
-  const hasData = trend.some((p) => p.etv !== null || p.count !== null)
-  const summary = describeTrend(trend, metric)
+  const points = series.points
+  const hasData = points.some((p) => p.etv !== null || p.count !== null)
+  const note = describeSeries(series, range)
+  const summary = series.source === "monthly" ? describeTrend(points, metric) : null
 
   const toggle = <CardToggle label="Metric shown in the chart" options={METRICS.map((m) => ({ value: m.key, label: m.label }))} value={metric} onChange={setMetric} />
 
@@ -77,21 +91,24 @@ export default function TrafficTrendCard({ state, trend }) {
   return (
     <div onClick={open} className="min-w-0 cursor-pointer rounded-section transition-shadow hover:shadow-stat-hover" data-testid="do-trend-card">
       <OverviewCard
-        title={active.title}
+        title={`${active.title}: last ${reportRange(range).label}`}
         description={active.axis}
         action={toggle}
         className="h-full"
         footer={<FooterLink href={TRAFFIC_HISTORY_HREF}>Full traffic history</FooterLink>}
       >
-        <SectionBoundary state={state} skeleton={<ChartSkeleton />} empty={!hasData} emptyMessage="No traffic history yet for this domain.">
+        <SectionBoundary state={state} skeleton={<ChartSkeleton />} empty={!hasData} emptyMessage="No saved traffic for this range yet.">
           <div
-            className="h-[210px] w-full [&_.recharts-cartesian-axis-tick-value]:fill-[var(--text-muted)] [&_.recharts-cartesian-axis-tick-value]:text-[11px]"
+            className={cn("h-[210px] w-full transition-opacity [&_.recharts-cartesian-axis-tick-value]:fill-[var(--text-muted)] [&_.recharts-cartesian-axis-tick-value]:text-[11px]", updating && "opacity-50")}
+            aria-busy={updating}
             data-testid="do-trend-chart"
+            data-source={series.source}
           >
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
+              <AreaChart data={points} margin={{ top: 8, right: 14, left: 0, bottom: 0 }} accessibilityLayer>
                 <CartesianGrid vertical={false} stroke="var(--line-row)" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} />
+                {/* A time axis: saved results are not evenly spaced, so the gaps between them are drawn as they are. */}
+                <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={points.map((p) => p.t)} tickFormatter={(v) => points.find((p) => p.t === v)?.label ?? ""} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} />
                 <YAxis tickLine={false} axisLine={false} width={34} tickFormatter={formatCompact} />
                 <Tooltip content={<TrendTooltip />} cursor={{ stroke: active.stroke, strokeOpacity: 0.25 }} />
                 <Area
@@ -101,23 +118,24 @@ export default function TrafficTrendCard({ state, trend }) {
                   strokeWidth={3}
                   fill={active.fill}
                   fillOpacity={1}
-                  dot={false}
+                  dot={points.length <= 8 ? { r: 3.5, strokeWidth: 2, fill: "var(--card)" } : false}
                   activeDot={{ r: 4, strokeWidth: 2 }}
                   isAnimationActive={false}
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
+          {note ? <p className="m-0 mt-2 text-[12px] text-text-faint" data-testid="do-trend-note">{note}</p> : null}
           {summary ? (
             <p className="mt-3.5 rounded-control bg-zebra px-3 py-2.5 text-[13px] text-body-text" data-testid="do-trend-summary">{summary}</p>
           ) : null}
           {/* sr-only on a wrapper, not the table: a table won't shrink to sr-only's 1px width and would widen the page on phones. */}
           <div className="sr-only"><table>
-            <caption>Organic traffic and ranking keywords by month</caption>
-            <thead><tr><th scope="col">Month</th><th scope="col">Est. monthly traffic</th><th scope="col">Ranking keywords</th></tr></thead>
+            <caption>Organic traffic and ranking keywords by date</caption>
+            <thead><tr><th scope="col">Date</th><th scope="col">Est. monthly traffic</th><th scope="col">Ranking keywords</th></tr></thead>
             <tbody>
-              {trend.map((p) => (
-                <tr key={p.key}><th scope="row">{p.label}</th><td>{p.etv === null ? MISSING : formatExact(p.etv)}</td><td>{p.count === null ? MISSING : formatExact(p.count)}</td></tr>
+              {points.map((p) => (
+                <tr key={p.key}><th scope="row">{p.longLabel}</th><td>{p.etv === null ? MISSING : formatExact(p.etv)}</td><td>{p.count === null ? MISSING : formatExact(p.count)}</td></tr>
               ))}
             </tbody>
           </table></div>

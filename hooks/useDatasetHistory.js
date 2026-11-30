@@ -7,10 +7,10 @@ import { staleTimes } from "@/lib/query/stale-times"
 /**
  * Stored history for the history panels. Every query here reads MongoDB through the backend (never the provider), is enabled only while its
  * panel is open, keeps the previous answer on screen while another period loads, and is refreshed (not guessed) when a scan finishes
- * (useSeoScan invalidates these roots). Query roots: dataset-changes | snapshot-comparison | dataset-freshness | keyword-history.
+ * (useSeoScan invalidates these roots). Query roots: report-comparison (useReportComparison) | dataset-changes | snapshot-comparison | dataset-freshness | keyword-history.
  */
 
-export const HISTORY_ROOTS = ["dataset-changes", "snapshot-comparison", "dataset-freshness", "keyword-history"]
+export const HISTORY_ROOTS = ["report-comparison", "dataset-changes", "snapshot-comparison", "dataset-freshness", "keyword-history"]
 
 const base = { retry: false, refetchOnWindowFocus: false, staleTime: staleTimes.STANDARD, placeholderData: keepPreviousData }
 

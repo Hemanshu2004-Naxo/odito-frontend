@@ -263,8 +263,8 @@ export default function PageSpeedPageContent() {
   if (!activeProjectId) return null
   if (loading) return <PageSpeedSkeleton />
 
-  // State 3 — Running (show over stale data so user sees progress)
-  if (isRunning) return <RunningState />
+  // State 3 — Running with nothing saved yet. With saved results, they stay on screen and a notice says a new test is running.
+  if (isRunning && !hasData) return <RunningState />
 
   // State 2 — Failed AND no previous data to display
   if (hasFailed && !hasData) {
@@ -298,6 +298,11 @@ export default function PageSpeedPageContent() {
 
   return (
     <div className="flex flex-col gap-[18px]">
+      {isRunning ? (
+        <div role="status" className="psx-notice" data-testid="ps-running-over-saved">
+          <span>A new test is running. These are the saved results{testedLabel ? ` from ${testedLabel}` : ''}; they update when it finishes.</span>
+        </div>
+      ) : null}
       <PerfKpis data={pagespeedData} device={device} onDevice={setDevice} />
 
       {/* Partial-success warning */}

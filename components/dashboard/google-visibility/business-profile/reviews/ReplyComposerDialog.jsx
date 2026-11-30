@@ -30,13 +30,13 @@ import {
  * button is disabled, so a double click can't send twice (the backend also
  * rejects a concurrent duplicate).
  */
-export default function ReplyComposerDialog({ review, open, onOpenChange, onSubmit, isPending, error }) {
-  const [text, setText] = useState('')
+export default function ReplyComposerDialog({ review, open, onOpenChange, onSubmit, isPending, error, initialText = '' }) {
+  const [text, setText] = useState(initialText)
 
-  // Fresh composer every time it opens for a review.
+  // Fresh composer every time it opens for a review (pre-filled with `initialText`, e.g. an AI agent draft to edit).
   useEffect(() => {
-    if (open) setText('')
-  }, [open, review?.google_review_id])
+    if (open) setText(initialText || '')
+  }, [open, review?.google_review_id, initialText])
 
   const trimmed = text.trim()
   const bytes = replyByteLength(text)

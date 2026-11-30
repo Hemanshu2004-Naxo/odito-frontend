@@ -41,6 +41,7 @@ import QuestionSetDetailContent from "./questions/QuestionSetDetailContent"
 import ListField from "./questions/ListField"
 import { validateEntry } from "./questions/inputs"
 import { describeQuestionError } from "./format"
+import { withPageHeader } from "@/test-utils/pageHeader"
 
 const q = (o = {}) => ({
   id: "q1", group: "visibility", text: "Which companies offer LASIK surgery in Ahmedabad?", intent: "discovery", service: "LASIK surgery", location: "Ahmedabad",
@@ -90,7 +91,7 @@ describe("question sets list", () => {
   test("groups sets by status with version, method, counts, missing details and warnings", () => {
     h.sets.data.data[0].missingBusinessInformation = ["customer_problems", "requirements"]
     h.sets.data.data[0].warnings = ["language_not_applied_templates_are_english"]
-    render(createElement(QuestionSetsContent))
+    render(withPageHeader(createElement(QuestionSetsContent)))
     expect(screen.getByRole("heading", { name: "Approved" })).toBeTruthy()
     expect(screen.getByRole("heading", { name: "Drafts" })).toBeTruthy()
     expect(screen.getByRole("heading", { name: "Archived" })).toBeTruthy()
@@ -103,29 +104,29 @@ describe("question sets list", () => {
 
   test("empty and error states are explicit, with no sample data", () => {
     h.sets = { isLoading: false, data: { data: [] } }
-    const { unmount } = render(createElement(QuestionSetsContent))
+    const { unmount } = render(withPageHeader(createElement(QuestionSetsContent)))
     expect(screen.getByText("No question sets yet")).toBeTruthy()
     expect(screen.queryByText(/Version \d/)).toBeNull()
     unmount()
     h.sets = { isLoading: false, error: apiError(401, "x"), data: undefined }
-    render(createElement(QuestionSetsContent))
+    render(withPageHeader(createElement(QuestionSetsContent)))
     expect(screen.getByRole("alert").textContent).toMatch(/session has expired/)
   })
 
   test("loading shows a skeleton; the page leads with the business profile questions are generated from", () => {
     h.sets = { isLoading: true }
-    const { container, unmount } = render(createElement(QuestionSetsContent))
+    const { container, unmount } = render(withPageHeader(createElement(QuestionSetsContent)))
     expect(container.querySelector("[aria-busy='true']")).toBeTruthy()
     unmount()
     h.sets = { isLoading: false, data: { data: [] } }
-    render(createElement(QuestionSetsContent))
+    render(withPageHeader(createElement(QuestionSetsContent)))
     expect(screen.getByRole("heading", { name: "Business profile" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Generate draft questions" })).toBeTruthy()
   })
 
   test("pagination: 'Older' is offered only when a full page came back", () => {
     h.sets.data.data = Array.from({ length: 10 }, (_, i) => set({ id: `x${i}`, version: 20 - i, status: "archived" }))
-    render(createElement(QuestionSetsContent))
+    render(withPageHeader(createElement(QuestionSetsContent)))
     expect(screen.getByRole("button", { name: "Older" }).disabled).toBe(false)
   })
 })
@@ -134,7 +135,7 @@ describe("question sets list", () => {
 describe("question set detail: draft review", () => {
   test("a draft shows grouped questions with enable switches and edit controls, missing details and warnings", () => {
     h.set.data.data = set({ missingBusinessInformation: ["customer_types"], warnings: ["language_not_applied_templates_are_english"] })
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     expect(screen.getByRole("heading", { name: /Discovery \(1\/1\)/ })).toBeTruthy()
     expect(screen.getByRole("heading", { name: /Problem solving/ })).toBeTruthy()
     expect(screen.getByRole("heading", { name: /Brand reputation/ })).toBeTruthy()
@@ -145,13 +146,13 @@ describe("question set detail: draft review", () => {
   })
 
   test("disabling a question sends only { enabled } for that question to the server", async () => {
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     fireEvent.click(screen.getAllByRole("switch")[0])
     await waitFor(() => expect(h.update.mutateAsync).toHaveBeenCalledWith({ questionId: "q1", changes: { enabled: false } }))
   })
 
   test("editing: validates length, saves the new text, and shows the server's refusal while keeping what was typed", async () => {
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     fireEvent.click(screen.getAllByRole("button", { name: /Edit question/ })[0])
     const box = screen.getByRole("textbox")
     fireEvent.change(box, { target: { value: "too short" } })
@@ -171,7 +172,7 @@ describe("question set detail: draft review", () => {
   })
 
   test("approve asks for confirmation, then calls the server once; the page does not decide approval itself", () => {
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     fireEvent.click(screen.getByRole("button", { name: "Approve" }))
     const dialog = screen.getByRole("alertdialog")
     expect(within(dialog).getByText(/Approve version 3\?/)).toBeTruthy()
@@ -185,13 +186,13 @@ describe("question set detail: draft review", () => {
   test("approve is disabled with no enabled visibility question, and conflicts / limits come from the server's message", () => {
     h.set.data.data = set({ questions: [q({ enabled: false }), q({ id: "b1", group: "brand_reputation", intent: "brand_reputation", enabled: true })] })
     h.approve.error = apiError(409, "This question set changed.", { code: "VISIBILITY_QUESTION_SET_STATE" })
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     expect(screen.getByRole("button", { name: "Approve" }).disabled).toBe(true)
     expect(screen.getAllByRole("alert").some((n) => /changed/.test(n.textContent))).toBe(true)
   })
 
   test("discard confirms and then calls the server", () => {
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     fireEvent.click(screen.getByRole("button", { name: "Discard draft" }))
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard" }))
     expect(h.discard.mutate).toHaveBeenCalledTimes(1)
@@ -199,7 +200,7 @@ describe("question set detail: draft review", () => {
 
   test("buttons are disabled while a request is in flight (no duplicate submission)", () => {
     h.approve.isPending = true
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     expect(screen.getByRole("button", { name: "Approving…" }).disabled).toBe(true)
     expect(screen.getByRole("button", { name: "Discard draft" }).disabled).toBe(true)
   })
@@ -208,7 +209,7 @@ describe("question set detail: draft review", () => {
 describe("question set detail: immutability and access", () => {
   test("an approved set is read-only: no switches, no edit buttons, no approve; a new draft is the supported path", () => {
     h.set.data.data = set({ status: "approved", approvedAt: "2026-10-23T10:00:00Z" })
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     expect(screen.queryAllByRole("switch").length).toBe(0)
     expect(screen.queryAllByRole("button", { name: /Edit question/ }).length).toBe(0)
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull()
@@ -219,7 +220,7 @@ describe("question set detail: immutability and access", () => {
 
   test("an archived set is read-only and cannot be run", () => {
     h.set.data.data = set({ status: "archived" })
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     expect(screen.queryAllByRole("switch").length).toBe(0)
     expect(screen.queryByRole("link", { name: /Go to the overview to run/ })).toBeNull()
     expect(screen.getByText(/archived and read-only/)).toBeTruthy()
@@ -227,17 +228,17 @@ describe("question set detail: immutability and access", () => {
 
   test("another project's set (404) and an expired session (401) are explained, not shown as empty", () => {
     h.set = { isLoading: false, error: apiError(404, "Question set not found"), data: undefined }
-    const { unmount } = render(createElement(QuestionSetDetailContent))
+    const { unmount } = render(withPageHeader(createElement(QuestionSetDetailContent)))
     expect(screen.getByRole("alert").textContent).toMatch(/not available to your account/)
     unmount()
     h.set = { isLoading: false, error: apiError(401, "x"), data: undefined }
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     expect(screen.getByRole("alert").textContent).toMatch(/session has expired/)
   })
 
   test("a changed business profile is flagged, and OpenAI fallback is explained", () => {
     h.set.data.data = set({ profileChanged: true, fallbackReason: "CHATGPT_AUTH_FAILED" })
-    render(createElement(QuestionSetDetailContent))
+    render(withPageHeader(createElement(QuestionSetDetailContent)))
     expect(screen.getByText(/business profile has changed/)).toBeTruthy()
     expect(screen.getByText(/built-in templates/)).toBeTruthy()
   })

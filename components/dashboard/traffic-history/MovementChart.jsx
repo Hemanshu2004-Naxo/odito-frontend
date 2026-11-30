@@ -29,7 +29,7 @@ export default function MovementChart({ state, range }) {
   const data = buildMovement(range).map((d, i) => ({ ...d, shortLabel: shortMonth(range[i]) }))
   const hasData = data.some((d) => [d.new, d.up, d.down, d.lost].some((v) => v !== null))
   return (
-    <OverviewCard title="Keyword movement each month" description="Above the line: new and improved · below: declined and lost" className="h-full" testId="th-movement-card">
+    <OverviewCard title="Keyword movement each month" description="Above the line: new and improved · below: declined and lost · last 12 months" className="h-full" testId="th-movement-card">
       <SectionBoundary state={state} skeleton={<Skel className="h-[220px] w-full rounded-lg" />} empty={!hasData} emptyMessage="No keyword movement data for this range.">
         <KeyLegend items={MOVEMENT_SERIES} label="Movement types" />
         <div className="mt-3.5 h-[220px] w-full [&_.recharts-cartesian-axis-tick-value]:fill-[var(--text-muted)] [&_.recharts-cartesian-axis-tick-value]:text-[10px]" data-testid="th-movement-chart">

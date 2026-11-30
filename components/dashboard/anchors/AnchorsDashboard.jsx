@@ -98,7 +98,6 @@ function ProjectAnchors({ projectId, project }) {
     <div className="flex flex-col gap-[18px]">
       <AnchorsHeader
         domain={domain}
-        updatedAt={an.updatedAt}
         total={profile.status === "success" ? (profile.total ?? profile.rows.length) : null}
         exportDisabled={profile.status !== "success" || !profile.rows.length}
         onExport={exportAll}

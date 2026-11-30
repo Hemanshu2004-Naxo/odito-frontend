@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, ExternalLink, Layers, MapPin, Minus 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useTrackedKeywordDetails } from "@/hooks/useKeywordQueries"
+import { useCollectKeywordDetails, useTrackedKeywordDetails } from "@/hooks/useKeywordQueries"
 import InfoHint from "../../referring-domains/InfoHint"
 import { formatDateTime } from "../../referring-domains/format"
 import { MISSING, formatCompact, formatExact } from "../../domain-overview/format"
@@ -44,8 +44,9 @@ function Notice({ tone = "muted", children, testId }) {
 
 /** Why the provider figures are missing, in plain words. null when they are there. */
 const METRICS_NOTICE = {
+  not_collected: "Search volume, difficulty and CPC have not been collected for this keyword yet.",
   no_data: "The data provider has no search data for this keyword in this market, so volume and difficulty are not shown. This is not the same as zero searches.",
-  error: "Search volume, difficulty and CPC could not be loaded right now. Your rankings below are unaffected. Collapse and re-open this row to try again.",
+  error: "Search volume, difficulty and CPC could not be loaded right now. Your rankings below are unaffected.",
   rate_limited: "Too many keyword lookups in a short time. Volume and difficulty will load when you re-open this row in a few minutes.",
   not_configured: "Keyword research data is not enabled on this server, so volume and difficulty are not shown.",
   unavailable: "Search volume and difficulty are not available for this keyword.",
@@ -65,9 +66,14 @@ export function Delta({ value, label }) {
   )
 }
 
+const shortDate = (dt) => (dt ? dt.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null)
+/** "Last known #N · <date>": a position kept through a failed check, never presented as a current ranking. */
+const lastKnown = (d) => `Last known #${d.position}${d.lastVerifiedAt ? ` · ${shortDate(d.lastVerifiedAt)}` : ""}`
+const positionText = (d) => (d.position !== null ? (d.stale ? lastKnown(d) : `#${d.position}`) : d.status === "not_ranked" ? "Not ranked" : d.status === "scan_error" ? "Scan failed" : "Not checked")
+
 const RANK_COPY = {
   not_collected: (d, name) => ({ main: "Not checked", sub: `${name} ranking has not been collected for this keyword yet. Rescan it to collect it.` }),
-  scan_error: (d) => ({ main: d.position !== null ? `#${d.position}` : "Scan failed", sub: d.position !== null ? `Previous position retained. The most recent check failed, so this is not newly verified${d.lastVerifiedAt ? ` — last verified ${d.lastVerifiedAt.toLocaleDateString()}` : ""}.` : "The last check failed, so the position is unknown. This is not a confirmed ranking." }),
+  scan_error: (d) => ({ main: d.position !== null ? lastKnown(d) : "Scan failed", sub: d.position !== null ? `Previous position retained. The most recent check failed, so this is not newly verified${d.lastVerifiedAt ? ` — last verified ${d.lastVerifiedAt.toLocaleDateString()}` : ""}.` : "The last check failed, so the position is unknown. This is not a confirmed ranking." }),
   not_ranked: (d) => ({
     main: "Not ranked",
     // Verified only to the depth the response established: a complete check says "top N"; a short one says exactly how many results came back.
@@ -87,12 +93,14 @@ function DeviceRank({ name, d }) {
   const copy = RANK_COPY[d.status](d, name)
   // Why a check could not verify the ranking (provider failure, partial coverage, redirect links with no readable destination).
   const reason = d.status === "scan_error" && d.error ? d.error : null
-  const tone = d.status === "ranked" ? "text-foreground" : d.status === "scan_error" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"
+  // A retained (stale) position is grey, like an unknown: only a fresh observation gets the normal ink.
+  const tone = d.status === "ranked" ? "text-foreground" : d.status === "scan_error" && !d.stale ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"
   return (
     <div className="min-w-0 rounded-lg border border-border/60 bg-card px-3 py-2.5" data-testid={`rank-${name.toLowerCase()}`} data-status={d.status}>
       <div className="text-xs text-muted-foreground">{name}</div>
       <div className={cn("mt-0.5 text-lg font-semibold tabular-nums", tone)}>{copy.main}</div>
       {copy.sub ? <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{copy.sub}</p> : null}
+      {d.status === "ranked" && d.checkedTop !== null ? <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground" data-testid={`rank-checked-top-${name.toLowerCase()}`} title="Fewer positions were checked than this keyword is tracked for; a position beyond them is not known.">checked top {d.checkedTop}</p> : null}
       {reason ? <p className="mt-0.5 text-[11px] leading-4 text-amber-800 dark:text-amber-300" data-testid={`rank-reason-${name.toLowerCase()}`}>{reason}</p> : null}
       {d.status === "ranked" || d.status === "scan_error" ? (
         <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
@@ -168,18 +176,19 @@ function DetailsError({ error, onRetry }) {
 
 export default function TrackedKeywordDetails({ projectId, keywordId, keyword, id }) {
   const query = useTrackedKeywordDetails({ projectId, keywordId, enabled: true })
+  const collect = useCollectKeywordDetails(projectId, keywordId)
   const d = query.data ? mapTrackedKeywordDetails(query.data) : null
 
   return (
     <div id={id} role="region" aria-label={`Details for ${keyword}`} className="px-4 py-4 @min-[980px]/main:pl-14" data-testid="kw-details">
       {query.isPending ? <DetailsSkeleton /> : null}
       {query.isError ? <DetailsError error={query.error} onRetry={() => query.refetch()} /> : null}
-      {d ? <Loaded d={d} keyword={keyword} /> : null}
+      {d ? <Loaded d={d} keyword={keyword} collect={collect} /> : null}
     </div>
   )
 }
 
-function Loaded({ d, keyword }) {
+function Loaded({ d, keyword, collect }) {
   // The provider answered but reported no volume (too few searches to measure): say so, because "—" alone could read as "not loaded".
   const noVolumeReported = d.availability.keywordMetrics === "ok" && d.volume === null
   const metricsNotice = noVolumeReported ? NO_VOLUME_NOTICE : (METRICS_NOTICE[d.availability.keywordMetrics] ?? null)
@@ -189,6 +198,12 @@ function Loaded({ d, keyword }) {
   return (
     <div className="grid gap-5">
       {metricsNotice ? <Notice tone={noVolumeReported || d.availability.keywordMetrics === "no_data" || d.availability.keywordMetrics === "unavailable" ? "muted" : "warn"} testId="kw-metrics-notice">{metricsNotice}</Notice> : null}
+      {d.availability.keywordMetrics === "not_collected" || d.availability.keywordMetrics === "error" ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => collect.mutate()} disabled={collect.isPending} data-testid="kw-collect-metrics">{collect.isPending ? "Getting search data…" : "Get search data"}</Button>
+          {collect.isError ? <span role="alert" className="text-poor-ink">{collect.error?.message || "Could not get the search data. Please try again."}</span> : null}
+        </div>
+      ) : null}
 
       {/* A. overview */}
       <Section title="Overview">
@@ -208,10 +223,10 @@ function Loaded({ d, keyword }) {
             {d.intent ? <span className="inline-flex items-center gap-1.5"><IntentBadge intent={d.intent} /><span className="text-xs font-normal">{d.intent.label}</span></span> : MISSING}
           </Fact>
           <Fact label="Desktop position" hint="Where this site ranks on Google desktop results at the project's location.">
-            <span data-testid="kw-desktop-position">{d.desktop.position !== null ? `#${d.desktop.position}` : d.desktop.status === "not_ranked" ? "Not ranked" : d.desktop.status === "scan_error" ? "Scan failed" : "Not checked"}</span>
+            <span data-testid="kw-desktop-position" className={d.desktop.stale ? "text-muted-foreground" : undefined}>{positionText(d.desktop)}</span>
           </Fact>
           <Fact label="Mobile position" hint="Where this site ranks on Google mobile results at the project's location.">
-            <span data-testid="kw-mobile-position">{d.mobile.position !== null ? `#${d.mobile.position}` : d.mobile.status === "not_ranked" ? "Not ranked" : d.mobile.status === "scan_error" ? "Scan failed" : "Not checked"}</span>
+            <span data-testid="kw-mobile-position" className={d.mobile.stale ? "text-muted-foreground" : undefined}>{positionText(d.mobile)}</span>
           </Fact>
           <Fact label="Last checked">
             <span className="text-xs font-normal" data-testid="kw-last-checked">{d.lastScannedAt ? formatDateTime(d.lastScannedAt.toISOString()) : MISSING}</span>

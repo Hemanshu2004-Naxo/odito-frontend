@@ -91,31 +91,8 @@ describe("no SEO page can buy provider data by being opened", () => {
   })
 })
 
-describe("collection is automatic: no page has a manual scan / refresh control", () => {
-  const HEADERS = [
-    "domain-overview/DomainOverviewHeader", "traffic-history/TrafficHistoryHeader", "organic-keywords/OrganicKeywordsHeader", "competitors/CompetitorsHeader",
-    "backlinks-overview/BacklinkOverviewHeader", "backlinks/BacklinksHeader", "anchors/AnchorsHeader", "referring-domains/ReferringDomainsHeader", "top-pages/TopPagesHeader",
-  ]
-
-  it("none of the nine page headers renders a Refresh / Update data button", () => {
-    for (const h of HEADERS) {
-      const src = read(`components/dashboard/${h}.jsx`)
-      expect(src, h).not.toMatch(/onClick=\{onRefresh\}/)
-      expect(src, h).not.toMatch(/RefreshCw/)
-      expect(src, h).not.toMatch(/>\s*Refresh\s*</)
-    }
-  })
-
-  it("none of the nine dashboards arms a refresh from a button (the page hooks' refresh handlers have no caller in the UI)", () => {
-    for (const d of ["domain-overview/DomainOverviewDashboard", "traffic-history/TrafficHistoryDashboard", "organic-keywords/OrganicKeywordsDashboard", "competitors/CompetitorsDashboard",
-      "backlinks-overview/BacklinkOverviewDashboard", "backlinks/BacklinksDashboard", "anchors/AnchorsDashboard", "referring-domains/ReferringDomainsDashboard", "top-pages/TopPagesDashboard"]) {
-      const src = read(`components/dashboard/${d}.jsx`)
-      expect(src, d).not.toMatch(/onRefresh=/)
-      expect(src, d).not.toMatch(/refreshAll\(|(kw|cp|bl|an|rd|tp)\.refresh\(/)
-    }
-  })
-
-  it("the only callers of the explicit scan / refresh endpoints are the scan observer and the optional, rate-limited refresh", () => {
+describe("viewing a report never collects: collection is the user's explicit refresh", () => {
+  it("the only caller of the refresh endpoint is the explicit refresh hook; nothing calls the removed 'ensure on open'", () => {
     const callers = (needle) => ["hooks", "components", "lib", "app", "contexts", "providers"]
       .flatMap((d) => (fs.existsSync(path.join(root, d)) ? walk(path.join(root, d)) : []))
       .filter((f) => needle.test(fs.readFileSync(f, "utf8")))
@@ -123,18 +100,32 @@ describe("collection is automatic: no page has a manual scan / refresh control",
       .sort()
     expect(callers(/seoScanService\.refresh\(/)).toEqual(["hooks/useManualRefresh.js"])
     expect(callers(/seoScanService\.start\(/)).toEqual(["hooks/useSeoScan.js"])
-    expect(callers(/seoScanService\.ensure\(/)).toEqual(["hooks/useAutoCollect.js"])
+    expect(callers(/seoScanService\.ensure\(|seo-data\/ensure/)).toEqual([])
+    expect(callers(/useManualRefresh\(/)).toEqual(["components/dashboard/reporting/ReportBar.jsx", "hooks/useManualRefresh.js"])
   })
 
-  it("nothing but the page-open hook asks the server to ensure a page, and it is not called by paging / search / sort / filter hooks", () => {
-    for (const rel of SEO_HOOKS) expect(read(rel), rel).not.toMatch(/useAutoCollect|seoScanService/)
+  it("useManualRefresh is only called from a click handler in the report bar", () => {
+    const src = read("components/dashboard/reporting/ReportBar.jsx")
+    expect(src).toMatch(/onClick=\{refresh\}/)
+    expect(src).not.toMatch(/useEffect\([^)]*refresh\(/s)
   })
 
-  it("the page-open hook does not poll or refetch on focus / reconnect by itself (the scan observer owns the controlled polling)", () => {
-    const src = read("hooks/useAutoCollect.js")
-    expect(src).not.toMatch(/refetchInterval/)
-    expect(src).toMatch(/refetchOnWindowFocus:\s*false/)
-    expect(src).toMatch(/refetchOnReconnect:\s*false/)
-    expect(src).toMatch(/staleTime:\s*ENSURE_STALE_MS/)
+  it("the page status and the comparison are plain reads that do not poll", () => {
+    for (const rel of ["hooks/usePageData.js", "hooks/useReportComparison.js"]) {
+      const src = read(rel)
+      expect(src, rel).not.toMatch(/refetchInterval/)
+      expect(src, rel).toMatch(/refetchOnWindowFocus:\s*false/)
+      expect(src, rel).not.toMatch(/seoScanService\.(refresh|start)\(/)
+    }
+  })
+
+  it("no SEO page hook asks the scan service for anything", () => {
+    for (const rel of SEO_HOOKS) expect(read(rel), rel).not.toMatch(/seoScanService/)
+  })
+
+  it("competitor relevance checks are started by the user's click, never by opening the page", () => {
+    const src = read("hooks/useCompetitorAssessments.js")
+    expect(src).not.toMatch(/autoRequest/)
+    expect(src).not.toMatch(/useEffect\(\(\) => \{[^}]*competitorAssessmentsService\.request/s)
   })
 })

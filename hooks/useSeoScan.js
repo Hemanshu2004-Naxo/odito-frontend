@@ -15,9 +15,9 @@ import { invalidateDataset } from "@/lib/seo/datasetQueries"
  * (seo_scan:* on the project room); while the socket is down, or as a slow safety net while it is up, the list is polled. A reconnect
  * refetches immediately, so a missed event or a reloaded page cannot leave the progress wrong.
  *
- * Collections start by themselves (useAutoCollect asks the server when a page opens); this hook only OBSERVES them. As each dataset of a scan
+ * A collection starts only when the user asks for one (useManualRefresh) or a scheduled job does; this hook only OBSERVES it. As each dataset of a scan
  * completes, only the queries that read THAT dataset are refreshed (lib/seo/datasetQueries.js) - never the whole page - and a section that was
- * showing "being collected" is read again. When the scan ends, the history / freshness panels and the page's ensure state are refreshed.
+ * showing "not collected" is read again. When the scan ends, the comparisons, the history / freshness panels and the page status are refreshed.
  * Nothing here can reach the provider.
  */
 
@@ -125,8 +125,8 @@ export function useSeoScan(projectId) {
     const ended = wasActive.current && !active
     if (ended) {
       for (const root of HISTORY_ROOTS) qc.invalidateQueries({ queryKey: [root, projectId] })
-      // The page's collection state (it may now queue what the finished scan did not cover, or show the failure).
-      qc.invalidateQueries({ queryKey: ["seo-ensure", projectId] })
+      // The page's status: its new "last updated" time, or the failure.
+      qc.invalidateQueries({ queryKey: ["seo-page-status", projectId] })
     }
     if (first || added.length || ended) refreshNotCollected(qc, projectId)
     wasActive.current = active

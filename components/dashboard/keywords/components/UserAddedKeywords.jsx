@@ -3,6 +3,7 @@ import { ChevronRight, Search, RefreshCw, X, MapPin } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import TrackedKeywordDetails from './TrackedKeywordDetails';
 import { bandOf, chipBand, deviceRanks, linePoints } from './rankingSummary';
+import { useKeywordRankLive } from '@/hooks/useKeywordRankLive';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -120,6 +121,68 @@ export function notRankedNote(scan, fallbackDepth = null) {
   return { text: top, title: n ? `Checked: not found in the top ${n} results returned.` : 'Checked: not found in the results returned.' };
 }
 
+/**
+ * A rank kept through a FAILED scan is the last known one, not a fresh observation. True when the stored scan says so (rank_stale, written
+ * since 2026-11-30) or, for records from before that flag, when the last check failed while a rank is still stored.
+ */
+export function isStaleRank(scan, rank, scanFailed) {
+  if (rank == null) return false;
+  if (scan?.rank_stale === true) return true;
+  if (scan?.rank_stale === false && scan?.status !== 'scan_error') return false;
+  return !!scanFailed;
+}
+
+const shortDate = (d) => {
+  const t = d ? new Date(d) : null;
+  return t && !Number.isNaN(t.getTime()) ? t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
+};
+
+/** "Last known #N · <date>" in grey: deliberately NOT a coloured rank badge, so it never reads as a current ranking. */
+export function StaleRankBadge({ rank, lastSuccessAt, message, testId }) {
+  const date = shortDate(lastSuccessAt);
+  return (
+    <span
+      data-testid={testId}
+      title={`Showing the last known rank${date ? ` from ${date}` : ''}: the latest check failed, so this is not a current ranking. ${message ?? ''}`.trim()}
+      className="inline-flex h-[26px] items-center whitespace-nowrap rounded-lg border border-line bg-zebra px-2 text-[12px] font-bold tabular-nums text-text-faint"
+    >
+      Last known #{rank}{date ? ` · ${date}` : ''}
+    </span>
+  );
+}
+
+/**
+ * "checked top N": the check reached fewer positions than the keyword is tracked for (a partial 40106 answer, or a shallower step-down
+ * request after provider errors). N = depth_reached (deepest organic position returned). Null when the full depth was checked.
+ */
+export function checkedTopNote(scan) {
+  const reached = scan?.depth_reached ?? scan?.deepest_organic_rank ?? null;
+  const requested = scan?.scan_params?.configured_depth ?? scan?.requested_depth ?? null;
+  if (!Number.isFinite(reached) || !Number.isFinite(requested) || reached >= requested) return null;
+  return { text: `checked top ${reached}`, title: `Only the top ${reached} results could be checked (tracked depth ${requested}); a better or worse position beyond them is not known.` };
+}
+
+/**
+ * A device whose ranking check is still running at the data provider (a Standard task; the answer is pushed to this page when it lands).
+ * Shown as "Checking…", never as Scan Error. A pending mark older than PENDING_MAX_AGE_MS is ignored (the stored state shows instead),
+ * so a lost task can never leave a row "Checking…" forever.
+ */
+export const PENDING_MAX_AGE_MS = 15 * 60_000;
+export function isPendingScan(scan, now = Date.now()) {
+  if (scan?.status !== 'pending') return false;
+  const since = scan.pending_since ? new Date(scan.pending_since).getTime() : NaN;
+  return Number.isFinite(since) && now - since < PENDING_MAX_AGE_MS;
+}
+
+function CheckingBadge({ testId, device }) {
+  return (
+    <span data-testid={testId} title={`Checking the Google ${device} ranking. The result appears here as soon as it arrives.`} className="inline-flex items-center gap-[5px] text-[12px] text-indigo">
+      <RefreshCw className="size-3 animate-spin" aria-hidden />
+      Checking…
+    </span>
+  );
+}
+
 /** Matched only by the project's brand name on a masked result (no verified domain): shown as approximate. */
 export const isLowConfidence = (rankingUrls) => Array.isArray(rankingUrls) && rankingUrls.some((u) => u?.match_confidence === 'low');
 
@@ -149,6 +212,8 @@ function MobileRankCell({ mobile, isScanning }) {
     );
   }
 
+  if (isPendingScan(mobile?.scan)) return <CheckingBadge testId="mobile-checking" device="mobile" />;
+
   const state = getMobileState(mobile);
 
   if (state === 'not_collected') {
@@ -165,13 +230,10 @@ function MobileRankCell({ mobile, isScanning }) {
 
   if (state === 'scan_error') {
     const message = mobile.last_scan_error || 'The last mobile ranking check failed — this is not a confirmed rank. Try rescanning.';
-    if (mobile.current_rank != null) {
-      // Keep the last known good rank visible, but flag that it is stale.
+    if (isStaleRank(mobile.scan, mobile.current_rank, true)) {
+      // Keep the last known good rank visible, in grey with its date, never as a current rank badge.
       return (
-        <div data-testid="mobile-scan-error" title={`Showing the last known mobile rank. ${message}`} className="flex items-center gap-[5px]">
-          <RankBadge rank={mobile.current_rank} />
-          <span className="text-[11px] font-bold text-fair-ink">⚠</span>
-        </div>
+        <StaleRankBadge testId="mobile-scan-error" rank={mobile.current_rank} lastSuccessAt={mobile.scan?.last_successful_scan_at} message={message} />
       );
     }
     return (
@@ -196,6 +258,7 @@ function MobileRankCell({ mobile, isScanning }) {
   }
 
   // ranked
+  const checked = checkedTopNote(mobile.scan);
   const change = getRankChange(mobile.current_rank, mobile.prev_scan_rank ?? null);
   const history = [
     mobile.prev_scan_rank != null ? `Last scan #${mobile.prev_scan_rank}` : null,
@@ -203,10 +266,13 @@ function MobileRankCell({ mobile, isScanning }) {
     mobile.prev_month_rank != null ? `Prev month #${mobile.prev_month_rank}` : null,
   ].filter(Boolean).join(' · ');
   return (
-    <div data-testid="mobile-ranked" title={history || 'No earlier mobile scan to compare with'} className="flex items-center gap-1.5">
-      {isLowConfidence(mobile.ranking_urls) ? <span data-testid="mobile-low-confidence" title="Matched by brand name only (the result's website could not be read)" className="text-[12px] text-text-faint">≈</span> : null}
-      <RankBadge rank={mobile.current_rank} />
-      <ChangeIndicator change={change} />
+    <div className="flex flex-col gap-px">
+      <div data-testid="mobile-ranked" title={history || 'No earlier mobile scan to compare with'} className="flex items-center gap-1.5">
+        {isLowConfidence(mobile.ranking_urls) ? <span data-testid="mobile-low-confidence" title="Matched by brand name only (the result's website could not be read)" className="text-[12px] text-text-faint">≈</span> : null}
+        <RankBadge rank={mobile.current_rank} />
+        <ChangeIndicator change={change} />
+      </div>
+      {checked ? <span data-testid="mobile-checked-top" title={checked.title} className="whitespace-nowrap text-[10px] text-text-faint">{checked.text}</span> : null}
     </div>
   );
 }
@@ -327,7 +393,12 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, isLast, isResc
   // scan found nothing) and "Scan Error" (a completed scan failed).
   const isScanning = keyword.last_scan_status === 'pending';
 
-  const status      = currentRank != null ? getStatusFromRank(currentRank) : null;
+  // A rank kept through a failed scan is shown as "Last known #N · <date>" in grey, and the status says Scan Error, not "Page 1".
+  const desktopPending = !isScanning && isPendingScan(keyword.desktop_scan);
+  const mobilePending = !isScanning && isPendingScan(keyword.mobile?.scan);
+  const desktopStale = isStaleRank(keyword.desktop_scan, currentRank, scanFailed);
+  const desktopChecked = checkedTopNote(keyword.desktop_scan);
+  const status      = currentRank != null && !desktopStale ? getStatusFromRank(currentRank) : null;
   const rankingUrls = keyword.ranking_urls || [];
   // The optimistic placeholder (still scanning) has no database id yet, so there is nothing to look up: no expand until the real row arrives.
   const canExpand   = !!keyword._id && !isScanning;
@@ -374,6 +445,10 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, isLast, isResc
               <RefreshCw className="size-3 animate-spin" aria-hidden />
               Scanning…
             </span>
+          ) : desktopPending ? (
+            <CheckingBadge testId="desktop-checking" device="desktop" />
+          ) : desktopStale ? (
+            <StaleRankBadge testId="desktop-stale-rank" rank={currentRank} lastSuccessAt={keyword.desktop_scan?.last_successful_scan_at} message={scanErrorMessage} />
           ) : (
             <div className="flex flex-col gap-px">
               <span className="inline-flex items-center gap-1">
@@ -385,6 +460,9 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, isLast, isResc
               </span>
               {currentRank == null && !scanFailed && notRanked.text !== 'Not ranked' ? (
                 <span data-testid="desktop-not-ranked-note" className="whitespace-nowrap text-[10px] text-text-faint">{notRanked.text}</span>
+              ) : null}
+              {currentRank != null && desktopChecked ? (
+                <span data-testid="desktop-checked-top" title={desktopChecked.title} className="whitespace-nowrap text-[10px] text-text-faint">{desktopChecked.text}</span>
               ) : null}
             </div>
           )}
@@ -436,6 +514,10 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, isLast, isResc
             <span title="Checking your Google ranking…" className="inline-block rounded-full bg-indigo-surface px-2 py-[3px] text-[11px] font-bold text-indigo">
               Scanning…
             </span>
+          ) : desktopPending ? (
+            <span data-testid="status-checking" title="The desktop ranking check is still running; the result appears here when it arrives." className="inline-block rounded-full bg-indigo-surface px-2 py-[3px] text-[11px] font-bold text-indigo">
+              Checking…
+            </span>
           ) : status ? (
             <span className={cn('inline-block rounded-full px-2 py-[3px] text-[11px] font-extrabold', status.cls)}>
               {status.text}
@@ -449,7 +531,7 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, isLast, isResc
               {keyword.desktop_scan?.status === 'not_found_partial' ? 'Not ranked (partial)' : keyword.desktop_scan?.status === 'not_found_uncertain' ? 'Not ranked (uncertain)' : 'Not ranked'}
             </span>
           )}
-          {(scanFailed || getMobileState(keyword.mobile) === 'scan_error') && onRescan && !isScanning ? (
+          {(scanFailed || getMobileState(keyword.mobile) === 'scan_error') && onRescan && !isScanning && !desktopPending && !mobilePending ? (
             <button
               type="button"
               onClick={() => onRescan(keyword.keyword)}
@@ -501,6 +583,10 @@ const KeywordRow = memo(function KeywordRow({ projectId, keyword, isLast, isResc
 const KEY = [['#1–3', 'good'], ['#4–10', 'blue'], ['#11–20', 'fair'], ['#21+', 'poor']];
 
 function UserAddedKeywords({ projectId, data, loading, error, onRefresh, onRescan, onDelete, rescanningKeywords = new Set(), deletingKeyword = null, device = 'desktop', band = null, query = '', onQuery }) {
+  // Ranking checks that finish in the background (Standard tasks) are pushed over the project's socket; while any device is still
+  // "Checking…" the list is also refetched periodically, in case an event was missed.
+  const hasPending = (data?.keywords ?? []).some((k) => isPendingScan(k?.desktop_scan) || isPendingScan(k?.mobile?.scan));
+  useKeywordRankLive(projectId, { hasPending });
   const [pendingDeleteKeyword, setPendingDeleteKeyword] = useState(null);
   // Used on its own (no dashboard around it) the search box keeps its own text.
   const [ownQuery, setOwnQuery] = useState('');

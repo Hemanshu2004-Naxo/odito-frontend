@@ -4,16 +4,15 @@ import { useMemo } from "react"
 import { Download, Settings2 } from "lucide-react"
 import { usePageHeader } from "@/components/layout/page-header-context"
 import { Button } from "@/components/ui/button"
-import { formatDateTime } from "../referring-domains/format"
 import { formatExact } from "../domain-overview/format"
 
 /**
  * Anchors' header (design reference "Off-page — Anchors"), rendered by the shell: "Dashboard / SEO / Off-page", the title, what the page is about
- * ("The clickable words other sites use to link to you · 179 anchors", with the domain and when it was fetched underneath), Anchor settings
+ * ("The clickable words other sites use to link to you · 179 anchors", with the domain underneath), Anchor settings
  * (the brand terms and target keywords the types are worked out from) and Export CSV (every anchor of the profile, no new request).
- * The reference's Refresh is left out: SEO data is collected automatically. Renders nothing itself.
+ * Renders nothing itself.
  */
-export default function AnchorsHeader({ domain, updatedAt, total, exportDisabled, onExport, onSettings }) {
+export default function AnchorsHeader({ domain, total, exportDisabled, onExport, onSettings }) {
   const header = useMemo(() => ({
     title: "Anchors",
     breadcrumb: [{ label: "Dashboard", href: "/app/dashboard" }, { label: "SEO" }, { label: "Off-page", href: "/app/backlinks/overview" }],
@@ -24,7 +23,6 @@ export default function AnchorsHeader({ domain, updatedAt, total, exportDisabled
         </span>
         <span className="block">
           <span className="sr-only">Domain: </span><strong className="text-foreground" data-testid="an-domain">{domain || "—"}</strong>
-          {updatedAt ? <span data-testid="an-updated"> · updated {formatDateTime(updatedAt)}</span> : null}
         </span>
       </span>
     ),
@@ -38,7 +36,7 @@ export default function AnchorsHeader({ domain, updatedAt, total, exportDisabled
         </Button>
       </>
     ),
-  }), [domain, updatedAt, total, exportDisabled, onExport, onSettings])
+  }), [domain, total, exportDisabled, onExport, onSettings])
   usePageHeader(header)
   return null
 }

@@ -1,0 +1,253 @@
+"use client"
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { FileText, MessageCircleQuestion, Plus, Search, Sparkles, TrendingUp, Wrench } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useAgentConversations, useAgentConversation, useAgentChanges, useAgentLive, useStartAgentRun } from '@/hooks/useAgent'
+import { agentErrorMessage } from '@/lib/agent/agentErrors'
+import {
+  isActiveRun, runTitle, runMeta, groupRunsByDay, greeting, SUGGESTION_CATEGORIES, SUGGESTION_TAGS,
+} from '@/lib/agent/agentView'
+import AgentShell from './AgentShell'
+import AgentConversation from './AgentConversation'
+import ChatComposer, { FIX_TEXT } from './ChatComposer'
+import { Pill, TONE, LoadingRows, ErrorNote, OditoMarkTile, StateCard } from './parts'
+import { BridgeState } from './AgentSettingsPage'
+
+const CAT_ICON = { fix: Wrench, report: FileText, ask: MessageCircleQuestion, grow: TrendingUp }
+const CHATS_PAGE = 30
+
+/**
+ * Design: "Your chats" rail — New chat, Search chats, chats grouped by day (of their newest message) with a status line.
+ * Each row is one chat, shaped like a run by chatRow() (title = first request, status = newest message).
+ */
+function ChatRail({ runs, openByRun, currentId, onOpen, onNew, query, onQuery, loading, error, onRetry, hasMore, onMore }) {
+  const filtered = query.trim() ? runs.filter((r) => runTitle(r).toLowerCase().includes(query.trim().toLowerCase())) : runs
+  const groups = groupRunsByDay(filtered)
+  return (
+    <aside aria-label="Your chats" className="flex w-full flex-col gap-3.5 border-b border-line bg-surface-subtle px-3 py-4 md:max-w-[280px] md:flex-[1_1_250px] md:border-b-0 md:border-r">
+      <Button variant="accent" size="lg" className="w-full rounded-[12px]" onClick={onNew}><Plus className="size-4" strokeWidth={2.6} aria-hidden="true" />New chat</Button>
+      <label className="flex h-[38px] items-center gap-2 rounded-[11px] border border-line bg-card px-3 text-[13px] text-text-soft focus-within:ring-[3px] focus-within:ring-indigo/40">
+        <Search className="size-3.5 flex-none" aria-hidden="true" />
+        <span className="sr-only">Search chats</span>
+        <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search chats" className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-text-soft" />
+      </label>
+      <div className="flex max-h-[320px] flex-col gap-3.5 overflow-y-auto md:max-h-none">
+        {loading && <LoadingRows label="Loading chats" rows={4} />}
+        {error && <ErrorNote message={error} onRetry={onRetry} />}
+        {!loading && !error && !runs.length && <span className="px-2.5 text-[12.5px] text-text-soft">No chats yet. Your requests to the agent appear here.</span>}
+        {!loading && runs.length > 0 && !filtered.length && <span className="px-2.5 text-[12.5px] text-text-soft">No chat matches “{query.trim()}”.</span>}
+        {groups.map((g) => (
+          <div key={g.label} className="flex flex-col gap-0.5">
+            <span className="px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.05em] text-text-faint">{g.label}</span>
+            {g.items.map((r) => {
+              const cur = r.id === currentId
+              const m = runMeta(r, openByRun[r.id] || 0)
+              const Icon = r.task?.kind === 'custom' ? MessageCircleQuestion : Wrench
+              return (
+                <button
+                  key={r.id} type="button" onClick={() => onOpen(r.id)} aria-current={cur ? 'page' : undefined}
+                  className={`flex w-full items-center gap-[9px] rounded-[10px] px-2.5 py-2 text-left text-foreground hover:bg-nav-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40 ${cur ? 'bg-hover-bg' : ''}`}
+                >
+                  <span aria-hidden="true" className={`flex size-6 flex-none items-center justify-center rounded-[7px] ${cur ? 'bg-ink text-mint' : 'bg-track text-text-strong'}`}><Icon className="size-3" strokeWidth={2.4} /></span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className={`truncate text-[13px] ${cur ? 'font-extrabold' : 'font-semibold'}`}>{runTitle(r)}</span>
+                    {m.short && <span className={`text-[11px] font-bold ${TONE[m.tone]?.text || 'text-text-soft'}`}>{m.short}</span>}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        ))}
+        {hasMore && !query && <Button variant="outline" size="sm" className="self-start" onClick={onMore}>Show older chats</Button>}
+      </div>
+      <span className="mt-auto rounded-[12px] border border-line bg-card px-3 py-2.5 text-[11.5px] leading-[1.45] text-text-soft">
+        Chats and their work logs are kept for 30 days. The change log is kept.
+      </span>
+    </aside>
+  )
+}
+
+/** Design 1 "new chat (home)": greeting, the large composer, suggestion categories and cards. */
+function ChatHome({ host, composer, onPick, tools }) {
+  const [cat, setCat] = useState('fix')
+  const category = SUGGESTION_CATEGORIES.find((c) => c.key === cat) || SUGGESTION_CATEGORIES[0]
+  const Icon = CAT_ICON[category.key] || Sparkles
+  return (
+    <div className="flex flex-1 flex-col items-center gap-[22px] px-4 pb-10 pt-12 sm:px-8 sm:pt-16">
+      <OditoMarkTile size={56} radius={18} mark={32} />
+      <div className="flex flex-col items-center gap-1.5 text-center">
+        <h2 className="m-0 text-[26px] font-extrabold tracking-[-0.025em] sm:text-[34px]">{greeting()}! What should we work on?</h2>
+        <span className="max-w-[620px] text-[15px] leading-[1.5] text-text-strong">Ask anything about {host || 'your site'}, get a summary, or tell me what to fix. I&apos;ll show you every change before it goes live.</span>
+      </div>
+      {tools && <BridgeState tools={tools} compact />}
+      {composer}
+      <div className="mt-2 flex w-full max-w-[980px] flex-col gap-3.5">
+        <div role="tablist" aria-label="Suggestions" className="flex flex-wrap justify-center gap-1.5">
+          {SUGGESTION_CATEGORIES.map((c) => {
+            const on = c.key === cat
+            const CIcon = CAT_ICON[c.key] || Sparkles
+            return (
+              <button key={c.key} type="button" role="tab" aria-selected={on} onClick={() => setCat(c.key)}
+                className={`inline-flex h-[38px] items-center gap-[7px] rounded-full border px-4 text-[13px] font-bold focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40 ${on ? 'border-ink bg-ink text-on-ink' : 'border-line bg-card text-foreground hover:border-line-hover'}`}>
+                <CIcon className="size-3.5" strokeWidth={2.3} aria-hidden="true" />{c.label}
+              </button>
+            )
+          })}
+        </div>
+        <div role="tabpanel" aria-label={category.label} className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
+          {category.items.map((s) => {
+            const tag = SUGGESTION_TAGS[s.tag]
+            return (
+              <button key={s.title} type="button" onClick={() => onPick(s)}
+                className="flex min-h-[124px] flex-col gap-2 rounded-[16px] border border-line bg-card p-4 text-left text-foreground transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-lift focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40 motion-reduce:transition-none">
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span aria-hidden="true" className={`flex size-[30px] items-center justify-center rounded-[9px] ${TONE[category.tone]?.pill}`}><Icon className="size-[15px]" strokeWidth={2.3} /></span>
+                  <Pill tone={tag.tone}>{tag.label}</Pill>
+                </span>
+                <strong className="text-[14px] leading-[1.35]">{s.title}</strong>
+                <span className="text-[12px] leading-[1.45] text-text-soft">{s.text}</span>
+              </button>
+            )
+          })}
+        </div>
+        <span className="text-center text-[12px] text-text-faint">Picking a suggestion puts it in the message box; nothing starts until you press Send.</span>
+      </div>
+    </div>
+  )
+}
+
+/** A chat for the rail, shaped like a run so runTitle/runMeta/groupRunsByDay work: newest message's state, first request's title. */
+export const chatRow = (c) => ({ ...(c.latestRun || {}), id: c.id, task: c.task, createdAt: c.updatedAt || c.createdAt, runIds: c.runIds || [] })
+
+const FIRST = { label: 'What should I fix first this week?', text: 'What should I fix first this week? Give me a short priority list based on my open issues and Search Console data.' }
+const FOLLOW_UPS = {
+  fix_issues: [FIRST, { label: 'Write missing meta descriptions', text: 'Find pages with a missing or poor meta description and propose new descriptions.' }],
+  custom: [FIRST, { label: 'Summarise my open SEO issues', text: 'Summarise my open SEO issues in plain language, grouped by how much they matter.' }],
+}
+
+/**
+ * /app/agent — Chat (design frames 1, 1b, 1c), like a ChatGPT/Claude chat: `?run=<id>` opens the chat that run belongs
+ * to (any run id of the chat works), no id = the home screen. The first message starts a new chat (POST /agent/runs)
+ * and opens it; every next message continues THAT chat (same conversationId; the agent gets the earlier turns) until
+ * "New chat". Follow-up chips and suggestions only fill the box.
+ */
+export default function AgentChatPage() {
+  const router = useRouter()
+  const pathname = usePathname()
+  const params = useSearchParams()
+  const runId = params.get('run')
+  const [draft, setDraft] = useState('')
+  const [maxProposals, setMaxProposals] = useState(3)
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(CHATS_PAGE)
+  const [startError, setStartError] = useState(null)
+  const inputRef = useRef(null)
+
+  return (
+    <AgentShell section="chat">
+      {({ projectId, host, tools }) => (
+        <ChatBody
+          {...{ projectId, host, tools, runId, draft, setDraft, maxProposals, setMaxProposals, query, setQuery, limit, setLimit, startError, setStartError, inputRef }}
+          openRun={(id) => router.push(id ? `${pathname}?run=${encodeURIComponent(id)}` : pathname)}
+        />
+      )}
+    </AgentShell>
+  )
+}
+
+function ChatBody({ projectId, host, tools, runId, draft, setDraft, maxProposals, setMaxProposals, query, setQuery, limit, setLimit, startError, setStartError, inputRef, openRun }) {
+  const chatsQ = useAgentConversations(projectId, { page: 1, limit })
+  const chatQ = useAgentConversation(projectId, runId)
+  const openQ = useAgentChanges(projectId, { status: 'proposed', page: 1, limit: 50 })
+  const { byRun } = useAgentLive(projectId)
+  const start = useStartAgentRun(projectId)
+  const rows = useMemo(() => (chatsQ.data?.data?.conversations || []).map(chatRow), [chatsQ.data])
+  const total = chatsQ.data?.data?.total || 0
+  const chatRuns = runId ? (chatQ.data?.data?.runs || []) : []
+  const chatId = runId ? (chatQ.data?.data?.conversation?.id || null) : null
+  const lastRun = chatRuns[chatRuns.length - 1]
+  const openByRunId = useMemo(() => {
+    const m = {}
+    for (const c of openQ.data?.data?.items || []) m[c.runId] = (m[c.runId] || 0) + 1
+    return m
+  }, [openQ.data])
+  const openByChat = useMemo(() => {
+    const m = {}
+    for (const r of rows) m[r.id] = r.runIds.reduce((n, id) => n + (openByRunId[id] || 0), 0)
+    return m
+  }, [rows, openByRunId])
+  const chatOpenCount = chatRuns.reduce((n, r) => n + (openByRunId[r.id] || 0), 0)
+  useEffect(() => { setStartError(null) }, [runId, setStartError])
+
+  // The newest message is still working (the live socket status wins until the refetch lands).
+  const liveStatus = lastRun ? byRun[lastRun.id]?.status : null
+  const lastActive = !!lastRun && isActiveRun(lastRun) && (!liveStatus || isActiveRun({ status: liveStatus }))
+  const activeCount = rows.filter((r) => isActiveRun(r)).length
+  const busyReason = lastActive ? 'odito is still answering. You can send your next message when it is done, or press Stop.'
+    : activeCount >= 2 ? 'Two chats are already working on this project. Wait for one to finish.' : null
+  const chatMissing = !!runId && chatQ.isError && !chatQ.data && chatQ.error?.response?.status === 404
+
+  const conn = tools?.connections
+  const uses = ['Site audit', conn?.wordpress?.connected && 'WordPress', conn?.searchConsole?.connected && 'Search Console', conn?.businessProfile?.connected && 'Reviews'].filter(Boolean)
+
+  const startTask = (task) => {
+    setStartError(null)
+    // In an open chat every message is a follow-up in it; on the home screen it starts a new chat.
+    const followUp = runId && chatId ? { conversationId: chatId } : {}
+    start.mutate({ ...task, ...followUp }, {
+      onSuccess: (res) => {
+        setDraft('')
+        if (followUp.conversationId) return
+        const id = res?.data?.run?.conversationId || res?.data?.runId
+        if (id) openRun(id)
+      },
+      onError: (e) => setStartError(agentErrorMessage(e)),
+    })
+  }
+  const send = () => {
+    const t = draft.trim()
+    startTask(t === FIX_TEXT ? { kind: 'fix_issues', maxProposals } : { kind: 'custom', text: t, maxProposals })
+  }
+  const pick = (s) => { setDraft(s.kind === 'fix_issues' ? FIX_TEXT : s.prompt); requestAnimationFrame(() => inputRef.current?.focus()) }
+  const composerProps = { value: draft, onChange: setDraft, onSend: send, sending: start.isPending, disabledReason: busyReason, error: startError, maxProposals, onMaxProposals: setMaxProposals, uses, ref: inputRef }
+
+  return (
+    <section aria-label="odito Agent chat" className="flex min-h-[720px] flex-col overflow-hidden rounded-[22px] border border-line bg-card md:flex-row">
+      <ChatRail
+        runs={rows} openByRun={openByChat} currentId={chatId || runId} onOpen={openRun} onNew={() => { openRun(null); setDraft('') }}
+        query={query} onQuery={setQuery} loading={chatsQ.isLoading}
+        error={chatsQ.isError && !chatsQ.data ? agentErrorMessage(chatsQ.error, 'Could not load your chats.') : null} onRetry={() => chatsQ.refetch()}
+        hasMore={total > rows.length} onMore={() => setLimit((l) => Math.min(l + CHATS_PAGE, 50))}
+      />
+      <div className="flex min-w-0 flex-[999_1_560px] flex-col bg-card">
+        {!runId && <ChatHome host={host} tools={tools} onPick={pick} composer={<ChatComposer variant="home" {...composerProps} />} />}
+        {chatMissing && (
+          <div className="p-6"><StateCard tone="fair" compact title="Chat not found" actions={<Button size="sm" onClick={() => openRun(null)}>New chat</Button>}>It may be older than 30 days, when chats are deleted.</StateCard></div>
+        )}
+        {runId && !chatMissing && (
+          <>
+            <AgentConversation
+              projectId={projectId} runs={chatRuns} byRun={byRun} host={host} openCount={chatOpenCount}
+              loading={chatQ.isLoading} error={chatQ.isError ? agentErrorMessage(chatQ.error, 'Could not load this chat.') : null} onReload={() => chatQ.refetch()}
+              onRetry={(task) => task && startTask({ kind: task.kind, ...(task.kind === 'custom' ? { text: task.text } : {}), maxProposals: task.maxProposals || maxProposals })} retrying={start.isPending}
+            />
+            <div className="sticky bottom-0 mt-auto flex flex-col items-center gap-2.5 bg-gradient-to-b from-transparent to-card to-[24%] px-4 pb-[18px] pt-3 sm:px-6">
+              {lastRun && !lastActive && !draft && (
+                <div className="flex w-full max-w-[860px] flex-wrap gap-2">
+                  {(FOLLOW_UPS[lastRun.task?.kind] || FOLLOW_UPS.custom).map((f) => (
+                    <button key={f.label} type="button" onClick={() => { setDraft(f.text); inputRef.current?.focus() }}
+                      className="h-[34px] rounded-full border border-line bg-card px-3 text-[13px] font-semibold text-foreground hover:border-line-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">{f.label}</button>
+                  ))}
+                </div>
+              )}
+              <ChatComposer variant="chat" {...composerProps} />
+              <span className="text-[11px] text-text-faint">odito asks before changing anything on your site. Medical content always needs a person&apos;s review.</span>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}

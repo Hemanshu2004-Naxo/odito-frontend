@@ -15,8 +15,14 @@ function GeoHubContent() {
   const ruleId       = searchParams.get('issue')
   const projectId    = activeProject?._id
   const [selectedUrl, setSelectedUrl] = useState(null)
+  // A page opened from one issue must not stay open when the issue in the URL changes (back/forward, deep link).
+  const [urlForRule, setUrlForRule] = useState(ruleId)
+  if (urlForRule !== ruleId) {
+    setUrlForRule(ruleId)
+    setSelectedUrl(null)
+  }
 
-  const { data: detailResponse, isLoading: detailLoading } = useGEOHubIssueDetail(
+  const { data: detailResponse, isLoading: detailLoading, isError: detailError } = useGEOHubIssueDetail(
     ruleId ? projectId : null,
     ruleId,
   )
@@ -92,10 +98,19 @@ function GeoHubContent() {
 
     const issue = detailResponse?.data
     if (!issue) {
+      // Three different situations, three different messages — a failed request must never read as "nothing wrong".
+      const reason = detailError && !detailResponse ? "error" : detailResponse?.reason
+      const message = reason === "error"
+        ? { text: "This issue could not be loaded. Please try again.", tone: "var(--color-status-error)", role: "alert" }
+        : reason === "no_findings"
+          ? { text: "No page has this issue in the latest audit.", tone: "var(--color-text-secondary)", role: "status" }
+          : reason === "retired"
+            ? { text: "This check is no longer reported as an issue.", tone: "var(--color-text-secondary)", role: "status" }
+            : { text: "Issue not found.", tone: "var(--color-status-error)", role: "status" }
       return (
         <div className="flex items-center justify-center min-h-96">
-          <p className="text-sm" style={{ color: "var(--color-status-error)" }}>
-            Issue not found.{" "}
+          <p className="text-sm" role={message.role} data-testid="geo-issue-empty" data-reason={reason ?? "not_found"} style={{ color: message.tone }}>
+            {message.text}{" "}
             <button
               className="underline"
               style={{ color: "var(--color-brand-violet)" }}
@@ -110,6 +125,9 @@ function GeoHubContent() {
 
     return (
       <UnifiedIssueDetailView
+        // Keyed by rule: switching issues must never carry over the previous issue's selected URL,
+        // recommendation or Fix Assistant state.
+        key={ruleId}
         issue={issue}
         onBack={handleBack}
         onOpenUrl={(url) => setSelectedUrl(url)}
@@ -119,7 +137,7 @@ function GeoHubContent() {
   }
 
   // ── Hub dashboard ────────────────────────────────────────────────────────
-  return <GeoHubPageContent />
+  return <GeoHubPageContent projectId={projectId} />
 }
 
 export default function GeoHubPage() {

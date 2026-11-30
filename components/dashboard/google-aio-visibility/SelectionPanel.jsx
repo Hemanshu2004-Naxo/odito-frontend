@@ -16,19 +16,19 @@ export function SelectionDetails({ selection, loading, error }) {
     <div className="space-y-3">
       {problemText ? <ErrorNote>{problemText}</ErrorNote> : null}
       {problem?.code === "NOT_ENOUGH_QUESTIONS" && problem.details?.available != null ? (
-        <p className="text-sm text-muted-foreground">{problem.details.available} usable of {problem.details.required} required.</p>
+        <p className="text-sm text-text-faint">{problem.details.available} usable of {problem.details.required} required.</p>
       ) : null}
       {d.questions?.length ? (
         <>
           <ol className="space-y-2 text-sm">
             {d.questions.map((q) => (
               <li key={q.questionId} className="flex gap-3">
-                <span className="w-4 shrink-0 tabular-nums text-muted-foreground">{q.position}</span>
-                <span><span>{q.question}</span> <span className="text-xs text-muted-foreground">· {intentLabel(q.intent)}</span></span>
+                <span className="w-4 shrink-0 tabular-nums text-text-faint">{q.position}</span>
+                <span><span>{q.question}</span> <span className="text-xs text-text-faint">· {intentLabel(q.intent)}</span></span>
               </li>
             ))}
           </ol>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-faint">
             Questions v{d.questionSetVersion} · {d.questions.length} of {QUESTIONS_PER_RUN} · {d.location ? <>Google location <span className="font-medium text-foreground">{d.location.name}</span> (code {d.location.code})</> : "location not verified"}
             {d.languageCode ? ` · language ${d.languageCode}` : ""} · {DEVICES[d.device] || d.device}
           </p>

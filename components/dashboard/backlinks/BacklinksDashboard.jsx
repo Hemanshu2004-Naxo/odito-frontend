@@ -8,6 +8,9 @@ import ToastStack from "@/components/shared/ToastStack"
 import { ErrorNote } from "@/components/dashboard/shared/parts"
 import { domainFromUrl, formatExact } from "../domain-overview/format"
 import ActiveFilters from "../organic-keywords/ActiveFilters"
+import { useReportComparison } from "@/hooks/useReportComparison"
+import { useReportRange } from "@/hooks/useReportRange"
+import { partsOf } from "@/lib/reporting/reportParts"
 import BacklinksHeader from "./BacklinksHeader"
 import BacklinksTable from "./BacklinksTable"
 import ExportDialog from "./ExportDialog"
@@ -16,6 +19,8 @@ import SummaryStrip from "./SummaryStrip"
 import TabsBar from "./TabsBar"
 import { backlinksCsvFileName, buildBacklinksCsv, downloadCsv } from "./exportCsv"
 import { lastNumberedPage } from "./constants"
+
+const PARTS = partsOf("backlinks")
 
 /**
  * Backlinks for the selected project: every individual link pointing at the domain — where it comes from, where it points, its anchor,
@@ -37,6 +42,8 @@ export default function BacklinksDashboard() {
 function ProjectBacklinks({ projectId, project }) {
   const bl = useBacklinks(projectId)
   const { state, update, page, summary } = bl
+  const [range] = useReportRange()
+  const comparison = useReportComparison(projectId, PARTS, range)
   const { toasts, notify, dismiss } = useToastQueue()
   const [exportOpen, setExportOpen] = useState(false)
   const domain = bl.target ?? domainFromUrl(project?.main_url)
@@ -65,7 +72,6 @@ function ProjectBacklinks({ projectId, project }) {
     <div className="flex flex-col gap-[18px]">
       <BacklinksHeader
         domain={domain}
-        updatedAt={bl.updatedAt}
         rowCount={page.rows.length}
         total={page.total}
         exportDisabled={page.status !== "success" || bl.built.tooMany}
@@ -77,7 +83,7 @@ function ProjectBacklinks({ projectId, project }) {
         <ErrorNote>This project&apos;s website URL does not have a public domain name, so its backlinks cannot be loaded. Update the project URL in Settings.</ErrorNote>
       ) : (
         <>
-          <SummaryStrip summary={summary} state={state} update={update} />
+          <SummaryStrip summary={summary} state={state} update={update} comparison={comparison} />
           <FilterBar state={state} update={update} built={bl.built} activeCount={bl.chips.length} onClearAll={bl.clearFilters} />
           <ActiveFilters chips={bl.chips} onRemove={(chip) => update(chip.clear)} onClearAll={bl.clearFilters} />
           <TabsBar tab={state.tab} group={state.group} counts={bl.tabCounts} onTab={(tab) => update({ tab })} onGroup={(group) => update({ group })} />

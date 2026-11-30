@@ -14,6 +14,9 @@ import ExportDialog from "../backlinks/ExportDialog"
 import DisavowDialog from "./DisavowDialog"
 import FilterBar from "./FilterBar"
 import RankDistribution from "./RankDistribution"
+import { useReportComparison } from "@/hooks/useReportComparison"
+import { useReportRange } from "@/hooks/useReportRange"
+import { partsOf } from "@/lib/reporting/reportParts"
 import ReferringDomainsHeader from "./ReferringDomainsHeader"
 import ReferringDomainsTable from "./ReferringDomainsTable"
 import SummaryStrip from "./SummaryStrip"
@@ -22,6 +25,8 @@ import ToxicAlert from "./ToxicAlert"
 import { buildReferringDomainsCsv, downloadCsv, referringDomainsCsvFileName } from "./exportCsv"
 import { downloadReferringDomainsExport } from "./exportStream"
 import { EMPTY_FILTERS } from "./buildReferringDomainRequest"
+
+const PARTS = partsOf("referring-domains")
 
 /**
  * Referring Domains for the selected project: every website linking to the domain, with its authority, link counts, follow status, spam and
@@ -52,6 +57,8 @@ const ACTION_TEXT = {
 function ProjectReferringDomains({ projectId, project }) {
   const rd = useReferringDomains(projectId)
   const { state, update, page, lists } = rd
+  const [range] = useReportRange()
+  const comparison = useReportComparison(projectId, PARTS, range)
   const domain = rd.target ?? domainFromUrl(project?.main_url)
   const { toasts, notify, dismiss } = useToastQueue()
   const [exportOpen, setExportOpen] = useState(false)
@@ -108,7 +115,6 @@ function ProjectReferringDomains({ projectId, project }) {
     <div className="flex flex-col gap-[18px]">
       <ReferringDomainsHeader
         domain={domain}
-        updatedAt={rd.updatedAt}
         rowCount={page.rows.length}
         total={page.total}
         exportPageDisabled={page.status !== "success" || !page.rows.length}
@@ -123,7 +129,7 @@ function ProjectReferringDomains({ projectId, project }) {
         <ErrorNote>This project&apos;s website URL does not have a public domain name, so its referring domains cannot be loaded. Update the project URL in Settings.</ErrorNote>
       ) : (
         <>
-          <SummaryStrip summary={rd.summary} />
+          <SummaryStrip summary={rd.summary} comparison={comparison} />
 
           <div className="grid grid-cols-1 gap-[18px] @min-[1000px]/main:grid-cols-2">
             <RankDistribution buckets={rd.buckets} state={state} onSelect={selectBucket} />

@@ -8,6 +8,7 @@ import { MISSING, formatCompact, formatExact, formatUsdCompact, formatUsdExact }
 import { TooltipRow, TooltipShell } from "./ChartParts"
 import { ChangeText } from "./ui"
 import { metricOf } from "./trafficStory"
+import { cn } from "@/lib/utils"
 
 const fmt = (money) => (money ? formatUsdCompact : formatCompact)
 const fmtExact = (money) => (money ? formatUsdExact : formatExact)
@@ -37,11 +38,11 @@ function MonthStrip({ row, onStep, canBack, canForward }) {
   return (
     <div className="mt-3.5 grid gap-2.5 rounded-[14px] bg-zebra p-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(140px, 100%), 1fr))" }} data-testid="th-month-strip" aria-live="polite">
       <div className="min-w-0">
-        <div className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-text-faint">Month</div>
+        <div className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-text-faint">Date</div>
         <div className="mt-0.5 flex items-center gap-1">
-          <button type="button" onClick={() => onStep(-1)} disabled={!canBack} aria-label="Previous month" className="rounded p-0.5 text-text-faint hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"><ChevronLeft className="size-4" aria-hidden /></button>
+          <button type="button" onClick={() => onStep(-1)} disabled={!canBack} aria-label="Previous point" className="rounded p-0.5 text-text-faint hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"><ChevronLeft className="size-4" aria-hidden /></button>
           <span className="text-[18px] font-extrabold" data-testid="th-month-label">{row.label}</span>
-          <button type="button" onClick={() => onStep(1)} disabled={!canForward} aria-label="Next month" className="rounded p-0.5 text-text-faint hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"><ChevronRight className="size-4" aria-hidden /></button>
+          <button type="button" onClick={() => onStep(1)} disabled={!canForward} aria-label="Next point" className="rounded p-0.5 text-text-faint hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"><ChevronRight className="size-4" aria-hidden /></button>
         </div>
       </div>
       {cell("Traffic", formatCompact(row.traffic), row.mom.traffic, "th-month-traffic")}
@@ -53,10 +54,10 @@ function MonthStrip({ row, onStep, canBack, canForward }) {
 }
 
 /**
- * The main chart: the metric chosen in the cards above, one point per month. Clicking a month (or stepping with the strip's arrows) picks
+ * The main chart: the metric chosen in the cards above, over the selected range (saved results, or months of the history for long ranges). Clicking a month (or stepping with the strip's arrows) picks
  * it: a guide line and a ring mark it on the chart and the strip below shows that month's figures. The latest month is picked to start with.
  */
-export default function MonthChart({ state, range, metric, selectedKey, onSelectMonth }) {
+export default function MonthChart({ state, range, metric, selectedKey, onSelectMonth, rangeLabel = "12 months", updating = false }) {
   const m = metricOf(metric)
   const hasData = range.some((r) => r[metric] !== null)
   const index = Math.max(0, range.findIndex((r) => r.key === selectedKey))
@@ -64,10 +65,10 @@ export default function MonthChart({ state, range, metric, selectedKey, onSelect
   const step = (d) => { const next = range[index + d]; if (next) onSelectMonth(next.key) }
 
   return (
-    <OverviewCard title={m.chartTitle} description="Click a month to see its numbers · switch the metric with the boxes above" testId="th-main-card">
-      <SectionBoundary state={state} skeleton={<Skel className="h-[240px] w-full rounded-lg" />} empty={!hasData} emptyMessage="No data for this metric in this range.">
+    <OverviewCard title={`${m.short}: last ${rangeLabel}`} description="Click a point to see its numbers · switch the metric with the boxes above" testId="th-main-card">
+      <SectionBoundary state={state} skeleton={<Skel className="h-[240px] w-full rounded-lg" />} empty={!hasData} emptyMessage="No saved data for this metric in this range.">
         <div
-          className="h-[240px] w-full cursor-pointer [&_.recharts-cartesian-axis-tick-value]:fill-[var(--text-muted)] [&_.recharts-cartesian-axis-tick-value]:text-[11px]"
+          className={cn("h-[240px] w-full cursor-pointer transition-opacity [&_.recharts-cartesian-axis-tick-value]:fill-[var(--text-muted)] [&_.recharts-cartesian-axis-tick-value]:text-[11px]", updating && "opacity-50")}
           style={{ color: m.color }}
           data-testid="th-main-chart"
           data-metric={metric}

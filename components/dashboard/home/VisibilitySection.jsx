@@ -5,27 +5,22 @@ import Link from "next/link"
 import { AlertCircle, AlertTriangle } from "lucide-react"
 import { StatBox, StatGrid } from "@/components/ui/stat-box"
 import { SegmentedControl } from "@/components/ui/segmented-control"
-import { changeTextClass } from "@/lib/score-tone"
 import { cn } from "@/lib/utils"
 import { CardFooterLink, Dot, EmptyNote, GridLines, PlainCard } from "./parts"
 import { areaPath, formatCompact, formatInt, isNum, linePath } from "./homeData"
 
 const POSITION_COLORS = ["#16A34A", "#16A34A", "#16A34A", "#0A86A0", "#7286F5", "#7286F5"]
 
-function pct(change) {
-  if (!change || !isNum(change.percent)) return null
-  return `${change.percent > 0 ? "↑" : "↓"} ${Math.abs(change.percent).toFixed(1)}% ${change.basis ?? ""}`.trim()
-}
-
 /**
  * Reference "Rankings, traffic & backlinks". Everything comes from the Domain
  * Overview data the server already stores (database-first reads: opening the
  * Dashboard never asks DataForSEO for anything).
  *
- * @param {{ domain: string|null, market: string|null, updatedAt: string|null, vm: any, issues: any, topPages: any,
+ * Organic traffic and keywords carry the reports' comparison with the start of the selected range (`trafficDelta`, `keywordsDelta`).
+ * @param {{ domain: string|null, market: string|null, updatedAt: string|null, vm: any, issues: any, topPages: any, trafficDelta: React.ReactNode, keywordsDelta: React.ReactNode,
  *   summary: any, anchorMix: any, last30: any, loading: boolean }} props
  */
-export function VisibilitySection({ domain, market, updatedAt, vm, issues, topPages, summary, anchorMix, last30, loading }) {
+export function VisibilitySection({ domain, market, updatedAt, vm, issues, topPages, summary, anchorMix, last30, loading, trafficDelta = null, keywordsDelta = null }) {
   const [tab, setTab] = useState("traffic")
   const k = vm.kpis
   const nothing = !loading && !vm.hasRankingData && !summary
@@ -48,10 +43,10 @@ export function VisibilitySection({ domain, market, updatedAt, vm, issues, topPa
       ) : (
         <>
           <StatGrid min={140} label="Search and backlink numbers">
-            <StatBox label="Organic traffic" value={formatCompact(k.traffic)} unit="/mo" href="/app/traffic-history" accent={k.trafficChange?.direction === "down" ? "#B91C1C" : "#0B1E4B"}
-              delta={pct(k.trafficChange) ?? "Estimated visits from Google"} deltaClassName={isNum(k.trafficChange?.percent) ? changeTextClass(k.trafficChange.percent > 0) : "text-text-soft"} />
-            <StatBox label="Organic keywords" value={formatCompact(k.keywords)} href="/app/organic-keywords" accent={k.keywordsChange?.direction === "down" ? "#B91C1C" : "#0B1E4B"}
-              delta={pct(k.keywordsChange) ?? "In Google's top 100"} deltaClassName={isNum(k.keywordsChange?.percent) ? changeTextClass(k.keywordsChange.percent > 0) : "text-text-soft"} />
+            <StatBox label="Organic traffic" value={formatCompact(k.traffic)} unit="/mo" href="/app/traffic-history" accent="#0B1E4B"
+              delta={trafficDelta ?? "Estimated visits from Google"} />
+            <StatBox label="Organic keywords" value={formatCompact(k.keywords)} href="/app/organic-keywords" accent="#0B1E4B"
+              delta={keywordsDelta ?? "In Google's top 100"} />
             <StatBox label="Traffic value" value={isNum(k.trafficValue) ? `$${formatCompact(k.trafficValue)}` : "—"} unit="/mo" href="/app/traffic-history" accent="#4A5064" delta="Cost to buy as ads" />
             <StatBox label="Domain rank" value={formatInt(k.domainRank)} unit="/1000" href="/app/backlinks/overview" accent="#4A5064" delta="Link strength score" />
             <StatBox label="Backlinks" value={formatCompact(k.backlinks)} href="/app/backlinks/list" accent={summary?.derived?.brokenBacklinksPercent > 10 ? "#B91C1C" : "#4A5064"}

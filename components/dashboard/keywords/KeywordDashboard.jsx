@@ -12,7 +12,10 @@ import { RankingKpis, RankingSummaryBand, RankingDistribution } from './componen
 import { buildRankingSummary } from './components/rankingSummary';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/keys';
-import { useKeywords, useDeleteKeyword } from '@/hooks/useKeywordQueries';
+import { useKeywords, useDeleteKeyword, useRankingComparison } from '@/hooks/useKeywordQueries';
+import { useReportRange } from '@/hooks/useReportRange';
+import RangeTabs from '@/components/dashboard/reporting/RangeTabs';
+import { compareDevice, bandPoints } from './components/rankingComparison';
 import './styles/keywords.css';
 
 export default function KeywordDashboard() {
@@ -107,6 +110,21 @@ export default function KeywordDashboard() {
   const [query, setQuery] = useState('');
   const summary = useMemo(() => buildRankingSummary(keywords, device), [keywords, device]);
 
+  // The selected range (shared with the other reports): saved positions then vs. now. A database read; it never checks a ranking.
+  const [range, setRange] = useReportRange();
+  const cmpQuery = useRankingComparison(projectId, range);
+  const cmpData = cmpQuery.data?.data ?? null;
+  const comparison = useMemo(() => ({
+    status: cmpData ? 'success' : cmpQuery.isError ? 'error' : 'loading',
+    range: cmpData?.range ?? range,
+    updating: cmpQuery.isPlaceholderData && cmpQuery.isFetching,
+    baselineAt: cmpData?.baselineAt ?? null,
+    desktop: compareDevice(keywords, cmpData?.baselines, 'desktop'),
+    mobile: compareDevice(keywords, cmpData?.baselines, 'mobile'),
+    points: bandPoints(cmpData, summary),
+    hasHistory: (cmpData?.points?.length ?? 0) > 0,
+  }), [cmpData, cmpQuery.isError, cmpQuery.isPlaceholderData, cmpQuery.isFetching, range, keywords, summary]);
+
   // The title, breadcrumb, "Google India · checked …" note and the mint "+ Add keywords" button live in the shell header (design reference).
   const lastChecked = rankingData?.last_scanned_at || rankingData?.created_at || null;
   const usageText = usage ? (usage.limit === null ? `${usage.used} tracked` : `${usage.used} of ${usage.limit} tracked · ${usage.remaining} remaining`) : null;
@@ -143,8 +161,9 @@ export default function KeywordDashboard() {
 
       {showOverview ? (
         <>
-          <RankingKpis summary={summary} device={device} loading={false} />
-          <RankingSummaryBand summary={summary} />
+          <div className="flex justify-end"><RangeTabs value={range} onChange={setRange} className="w-full sm:w-auto" /></div>
+          <RankingKpis summary={summary} device={device} loading={false} comparison={comparison} />
+          <RankingSummaryBand summary={summary} comparison={comparison} />
           <RankingDistribution summary={summary} device={device} onDevice={setDevice} band={band} onBand={setBand} />
         </>
       ) : null}

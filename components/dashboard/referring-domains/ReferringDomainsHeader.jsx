@@ -5,19 +5,17 @@ import { ChevronDown, Download, FileText } from "lucide-react"
 import { usePageHeader } from "@/components/layout/page-header-context"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { formatDateTime } from "./format"
-import { Skel } from "../domain-overview/SectionState"
 import { formatExact } from "../domain-overview/format"
 import { estimateExport } from "../backlinks/exportCsv"
 
 /**
  * Linking sites' header (design reference "Off-page — Linking sites"), rendered by the shell: "Dashboard / SEO / Off-page", the title, the note
- * "Websites that link to you · N sites · updated …", Export CSV (the rows on screen, no request — or everything matching the current filters,
+ * "Websites that link to <domain>", Export CSV (the rows on screen, no request — or everything matching the current filters,
  * fetched by the server in batches, which asks for confirmation with the cost first) and "Export disavow file". The reference's "Add all toxic
  * sites" button is not built (the table has its own bulk "Disavow selected"). Renders nothing itself.
  */
 export default function ReferringDomainsHeader({
-  domain, updatedAt, rowCount, total, exportPageDisabled, exportAllDisabled, disavowCount, onExportPage, onExportAll, onExportDisavow,
+  domain, rowCount, total, exportPageDisabled, exportAllDisabled, disavowCount, onExportPage, onExportAll, onExportDisavow,
 }) {
   const plan = estimateExport(total)
   const header = useMemo(() => ({
@@ -27,8 +25,6 @@ export default function ReferringDomainsHeader({
       <span className="block text-right text-[12px] leading-[1.5] text-text-faint" data-testid="rd-meta">
         <span className="sr-only">Domain: </span>
         Websites that link to <strong className="text-foreground" data-testid="rd-domain">{domain || "—"}</strong>
-        {" · "}
-        <span data-testid="rd-updated">{updatedAt ? <>updated {formatDateTime(updatedAt)}</> : <Skel className="inline-block h-3.5 w-36 align-middle" />}</span>
       </span>
     ),
     actions: (
@@ -61,7 +57,7 @@ export default function ReferringDomainsHeader({
         </Button>
       </>
     ),
-  }), [domain, updatedAt, rowCount, total, exportPageDisabled, exportAllDisabled, disavowCount, plan.rows, plan.capped, onExportPage, onExportAll, onExportDisavow])
+  }), [domain, rowCount, total, exportPageDisabled, exportAllDisabled, disavowCount, plan.rows, plan.capped, onExportPage, onExportAll, onExportDisavow])
   usePageHeader(header)
   return null
 }

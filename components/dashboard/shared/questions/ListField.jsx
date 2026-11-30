@@ -33,15 +33,15 @@ export default function ListField({ id, label, hint, value, onChange, placeholde
   return (
     <div>
       <label htmlFor={id} className="text-sm font-medium">{label}</label>
-      {hint ? <p id={`${id}-hint`} className="text-xs text-muted-foreground">{hint}</p> : null}
+      {hint ? <p id={`${id}-hint`} className="text-xs text-text-faint">{hint}</p> : null}
       {value.length ? (
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={`${label} added`}>
           {value.map((v) => (
-            <li key={v} className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 py-0.5 pl-2.5 pr-1 text-sm">
+            <li key={v} className="inline-flex items-center gap-1 rounded-full border border-border bg-zebra py-0.5 pl-2.5 pr-1 text-sm">
               <span>{v}</span>
               <button
                 type="button" disabled={disabled} aria-label={`Remove ${v}`}
-                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                className="rounded-full p-0.5 text-text-faint hover:bg-muted hover:text-foreground disabled:opacity-50"
                 onClick={() => onChange(value.filter((x) => x !== v))}
               >
                 <X className="size-3" aria-hidden />
@@ -63,7 +63,7 @@ export default function ListField({ id, label, hint, value, onChange, placeholde
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(draft) } }}
         onBlur={() => { if (draft.trim()) add(draft) }}
       />
-      {shown ? <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{shown}</p> : null}
+      {shown ? <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-poor-ink">{shown}</p> : null}
     </div>
   )
 }

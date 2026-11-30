@@ -72,11 +72,11 @@ export const POSITION_OPTIONS = Object.freeze([
  * POSITION_OPTIONS value it applies, `count` the summary figure it shows, `accent` the left bar / pressed border.
  */
 export const POSITION_BOXES = Object.freeze([
-  { position: "all", label: "Ranking keywords", count: "total", accent: "var(--ink)", testId: "ok-card-total" },
-  { position: "top3", label: "Top 3", count: "top3", sub: "Positions 1–3", accent: "var(--good)", valueClassName: "text-good-ink-strong", testId: "ok-card-top3" },
-  { position: "4-10", label: "Rest of page 1", count: "rest4to10", sub: "Positions 4–10", accent: "var(--blue)", testId: "ok-card-rest" },
-  { position: "11-20", label: "Quick wins", count: "quickWins", sub: "Page 2 · positions 11–20", accent: "var(--fair)", testId: "ok-card-quick" },
-  { position: "21-100", label: "Deeper", count: "deeper", sub: "Positions 21–100", accent: "var(--poor)", testId: "ok-card-deeper" },
+  { position: "all", label: "Ranking keywords", count: "total", good: "up", accent: "var(--ink)", testId: "ok-card-total" },
+  { position: "top3", label: "Top 3", count: "top3", good: "up", sub: "Positions 1–3", accent: "var(--good)", valueClassName: "text-good-ink-strong", testId: "ok-card-top3" },
+  { position: "4-10", label: "Rest of page 1", count: "rest4to10", good: "up", sub: "Positions 4–10", accent: "var(--blue)", testId: "ok-card-rest" },
+  { position: "11-20", label: "Quick wins", count: "quickWins", good: null, sub: "Page 2 · positions 11–20", accent: "var(--fair)", testId: "ok-card-quick" },
+  { position: "21-100", label: "Deeper", count: "deeper", good: null, sub: "Positions 21–100", accent: "var(--poor)", testId: "ok-card-deeper" },
 ])
 
 /** Group by (design reference): the rows on screen grouped by ranking page, by search intent, or not at all. */

@@ -97,6 +97,11 @@ function ProjectMyCompetitors({ projectId }) {
             {mc.competitors.length > 5 ? (
               <Input value={search} onChange={(e) => { setSearch(e.target.value); setVisible(PAGE_SIZE) }} placeholder="Search competitors" aria-label="Search competitors" className="h-9 max-w-xs" />
             ) : null}
+            {assessments.unchecked > 0 ? (
+              <Button type="button" size="sm" variant="outline" onClick={() => assessments.checkMissing().then((r) => { if (!r.ok) notify(r.message, "danger") })} disabled={assessments.checking} data-testid="mc-rel-check">
+                {assessments.checking ? "Starting…" : `Check business relevance of ${assessments.unchecked} ${assessments.unchecked === 1 ? "site" : "sites"}`}
+              </Button>
+            ) : null}
             {shown.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">No competitor matches &ldquo;{search}&rdquo;.</p>
             ) : (

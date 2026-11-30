@@ -30,7 +30,7 @@ import {
  * (approved 2026-11-19):
  *
  *   Dashboard
- *   AI Agent  [New]                         (hidden until /app/agent exists)
+ *   AI Agent  [New]                         (/app/agent, Phase 5)
  *   SEO ▾
  *     SITE AUDIT · RANKINGS & TRAFFIC · OFF-PAGE [New] · AI SEARCH · GOOGLE DATA
  *   Report ▾  ·  History ▾                   (not in the reference; same style as SEO)
@@ -53,9 +53,6 @@ export const primaryNavItems = [
     href: "/app/agent",
     icon: Sparkle,
     badge: "New",
-    // In the reference; /app/agent is built in its own page step. Hidden until
-    // then so the link never lands on a 404. Remove this line to show it.
-    hidden: true,
   },
 ]
 
@@ -220,14 +217,6 @@ export const sidebarSections = [
     ],
   },
 ]
-
-/** The dark card above Settings (reference: "New this week · Your 3-min video brief"). */
-export const weeklyVideoCard = {
-  href: "/app/ai-video",
-  eyebrow: "New this week",
-  title: "Your 3-min video brief",
-  description: "What to fix to raise your score",
-}
 
 export const bottomNavItems = [
   {

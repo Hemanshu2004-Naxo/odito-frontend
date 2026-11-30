@@ -99,9 +99,27 @@ describe("UserAddedKeywords — Desktop and Mobile columns", () => {
   it("a failed mobile scan keeps the last known rank visible and flags it as stale", () => {
     const cell = mobileCell({ keyword: "k", current_rank: 8, mobile: { last_scan_status: "error", current_rank: 11, last_scan_error: "x" } })
     const err = within(cell).getByTestId("mobile-scan-error")
-    expect(err.textContent).toContain("#11")
-    expect(err.textContent).toContain("⚠")
+    expect(err.textContent).toContain("Last known #11")
     expect(err.getAttribute("title")).toContain("last known")
+    expect(within(cell).queryByTestId("mobile-ranked")).toBeNull()
+  })
+
+  it("rank_stale + last_successful_scan_at: 'Last known #1 · <date>' in grey, never the coloured rank badge", () => {
+    const cell = mobileCell({ keyword: "k", mobile: { last_scan_status: "error", current_rank: 1, last_scan_error: "x",
+      scan: { status: "scan_error", rank_stale: true, current_rank: 1, last_successful_scan_at: "2026-11-30T05:32:57.041Z" } } })
+    const stale = within(cell).getByTestId("mobile-scan-error")
+    expect(stale.textContent).toBe("Last known #1 · Nov 30")
+    expect(stale.className).toContain("text-text-faint")
+    expect(stale.className).not.toMatch(/good|fair|poor|blue/)
+  })
+
+  it("'checked top N' only when depth_reached is below the tracked depth", () => {
+    const shallow = mobileCell({ keyword: "k", mobile: { last_scan_status: "ok", current_rank: 3, scan: { status: "partial_success", depth_reached: 9, requested_depth: 100 } } })
+    expect(within(shallow).getByTestId("mobile-checked-top").textContent).toBe("checked top 9")
+    const steppedDown = mobileCell({ keyword: "k", mobile: { last_scan_status: "ok", current_rank: 3, scan: { status: "success", depth_reached: 10, requested_depth: 10, scan_params: { depth: 10, configured_depth: 100 } } } })
+    expect(within(steppedDown).getByTestId("mobile-checked-top").textContent).toBe("checked top 10")
+    const full = mobileCell({ keyword: "k", mobile: { last_scan_status: "ok", current_rank: 3, scan: { status: "success", depth_reached: 100, requested_depth: 100 } } })
+    expect(within(full).queryByTestId("mobile-checked-top")).toBeNull()
   })
 
   it("checked-and-not-found states the verified depth only when the scan recorded one", () => {

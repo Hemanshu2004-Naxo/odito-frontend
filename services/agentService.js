@@ -1,0 +1,53 @@
+/**
+ * AI SEO agent API (backend: odito_backend/src/modules/agent). Every route is project-scoped and owner-checked on the
+ * server (req.projectId only); the client never sends a project id, user id, model, limits or status in a body.
+ *
+ *   runs      POST/GET /projects/:id/agent/runs, GET .../runs/:runId, POST .../runs/:runId/cancel
+ *   chats     GET /projects/:id/agent/conversations, GET .../conversations/:id (runs of one chat)
+ *   changes   GET /projects/:id/agent/changes, GET .../:changeId, POST .../:changeId/approve|reject|undo
+ *   settings  GET /projects/:id/agent/tools, GET/PUT .../agent/policies
+ *   drafts    GET /projects/:id/agent/review-drafts, POST .../:draftId/discard
+ */
+import apiService from '@/lib/apiService'
+
+const base = (projectId) => `/projects/${encodeURIComponent(projectId)}/agent`
+const qs = (params = {}) => {
+  const s = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') s.set(k, String(v))
+  const str = s.toString()
+  return str ? `?${str}` : ''
+}
+
+export const agentService = {
+  /** kind "fix_issues" (maxProposals 1-10) or "custom" (text, at most 1000 characters). */
+  startRun: (projectId, { kind, text, maxProposals, conversationId }) => apiService.post(`${base(projectId)}/runs`, {
+    kind,
+    ...(kind === 'custom' ? { text } : {}),
+    ...(Number.isInteger(maxProposals) ? { maxProposals } : {}),
+    // A follow-up message in an open chat (the server checks it is a chat of this project and not busy).
+    ...(conversationId ? { conversationId } : {}),
+  }),
+  /** Chats: one item per conversation (title = first request, latestRun = status). */
+  listConversations: (projectId, { page = 1, limit = 30 } = {}) => apiService.get(`${base(projectId)}/conversations${qs({ page, limit })}`),
+  /** One chat's runs, oldest first. Accepts the id of any run in the chat. */
+  getConversation: (projectId, id) => apiService.get(`${base(projectId)}/conversations/${encodeURIComponent(id)}`),
+  listRuns: (projectId, { page = 1, limit = 10 } = {}) => apiService.get(`${base(projectId)}/runs${qs({ page, limit })}`),
+  getRun: (projectId, runId) => apiService.get(`${base(projectId)}/runs/${encodeURIComponent(runId)}`),
+  cancelRun: (projectId, runId) => apiService.post(`${base(projectId)}/runs/${encodeURIComponent(runId)}/cancel`, {}),
+
+  listChanges: (projectId, { status, page = 1, limit = 20 } = {}) => apiService.get(`${base(projectId)}/changes${qs({ status, page, limit })}`),
+  getChange: (projectId, changeId) => apiService.get(`${base(projectId)}/changes/${encodeURIComponent(changeId)}`),
+  approveChange: (projectId, changeId) => apiService.post(`${base(projectId)}/changes/${encodeURIComponent(changeId)}/approve`, {}),
+  rejectChange: (projectId, changeId) => apiService.post(`${base(projectId)}/changes/${encodeURIComponent(changeId)}/reject`, {}),
+  undoChange: (projectId, changeId) => apiService.post(`${base(projectId)}/changes/${encodeURIComponent(changeId)}/undo`, {}),
+
+  getTools: (projectId) => apiService.get(`${base(projectId)}/tools`),
+  getPolicies: (projectId) => apiService.get(`${base(projectId)}/policies`),
+  /** mode is "ask" or "never" only; the server refuses anything else ("auto" included). */
+  setPolicy: (projectId, tool, mode) => apiService.request(`${base(projectId)}/policies`, { method: 'PUT', body: JSON.stringify({ tool, mode }) }),
+
+  listReviewDrafts: (projectId, { status = 'draft' } = {}) => apiService.get(`${base(projectId)}/review-drafts${qs({ status })}`),
+  discardReviewDraft: (projectId, draftId) => apiService.post(`${base(projectId)}/review-drafts/${encodeURIComponent(draftId)}/discard`, {}),
+}
+
+export default agentService

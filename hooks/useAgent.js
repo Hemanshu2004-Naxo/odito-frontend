@@ -1,0 +1,241 @@
+"use client"
+
+import { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
+import agentService from '@/services/agentService'
+import socketService, { ConnectionState } from '@/lib/socketService'
+import { staleTimes } from '@/lib/query/stale-times'
+import { ACTIVE_RUN } from '@/lib/agent/agentView'
+
+/** Query keys (own namespace; nothing else shares them). */
+export const agentKeys = Object.freeze({
+  all: (projectId) => ['agent', projectId],
+  runs: (projectId, params) => ['agent', projectId, 'runs', params],
+  run: (projectId, runId) => ['agent', projectId, 'run', runId],
+  conversations: (projectId, params) => ['agent', projectId, 'conversations', params],
+  conversation: (projectId, id) => ['agent', projectId, 'conversation', id],
+  changes: (projectId, params) => ['agent', projectId, 'changes', params],
+  tools: (projectId) => ['agent', projectId, 'tools'],
+  policies: (projectId) => ['agent', projectId, 'policies'],
+  drafts: (projectId, status) => ['agent', projectId, 'drafts', status],
+})
+
+const ACTIVE_POLL_MS = 4000
+
+export function useAgentRuns(projectId, params = { page: 1, limit: 10 }) {
+  return useQuery({
+    queryKey: agentKeys.runs(projectId, params),
+    queryFn: () => agentService.listRuns(projectId, params),
+    enabled: !!projectId,
+    staleTime: staleTimes.DYNAMIC,
+    placeholderData: (prev) => prev,
+    // Fallback for a missed socket event: poll only while a run is active.
+    refetchInterval: (q) => ((q.state.data?.data?.runs || []).some((r) => ACTIVE_RUN.includes(r.status)) ? ACTIVE_POLL_MS : false),
+  })
+}
+
+/** Chats for the rail: one item per conversation. Polls only while a chat's latest run is active. */
+export function useAgentConversations(projectId, params = { page: 1, limit: 30 }) {
+  return useQuery({
+    queryKey: agentKeys.conversations(projectId, params),
+    queryFn: () => agentService.listConversations(projectId, params),
+    enabled: !!projectId,
+    staleTime: staleTimes.DYNAMIC,
+    placeholderData: (prev) => prev,
+    refetchInterval: (q) => ((q.state.data?.data?.conversations || []).some((c) => ACTIVE_RUN.includes(c.latestRun?.status)) ? ACTIVE_POLL_MS : false),
+  })
+}
+
+/** One chat's runs (oldest first); `id` may be any run id in the chat. Polls while its newest run is active. */
+export function useAgentConversation(projectId, id) {
+  return useQuery({
+    queryKey: agentKeys.conversation(projectId, id),
+    queryFn: () => agentService.getConversation(projectId, id),
+    enabled: !!projectId && !!id,
+    staleTime: staleTimes.DYNAMIC,
+    placeholderData: (prev) => (prev?.data?.runs?.some((r) => r.id === id) || prev?.data?.conversation?.id === id ? prev : undefined),
+    refetchInterval: (q) => (ACTIVE_RUN.includes(q.state.data?.data?.runs?.at(-1)?.status) ? ACTIVE_POLL_MS : false),
+  })
+}
+
+/** One run with its steps and proposals. Polls while the run is active (socket events also refetch it). */
+export function useAgentRun(projectId, runId) {
+  return useQuery({
+    queryKey: agentKeys.run(projectId, runId),
+    queryFn: () => agentService.getRun(projectId, runId),
+    enabled: !!projectId && !!runId,
+    staleTime: staleTimes.DYNAMIC,
+    refetchInterval: (q) => (ACTIVE_RUN.includes(q.state.data?.data?.run?.status) ? ACTIVE_POLL_MS : false),
+  })
+}
+
+export function useAgentChanges(projectId, params = { page: 1, limit: 20 }) {
+  return useQuery({
+    queryKey: agentKeys.changes(projectId, params),
+    queryFn: () => agentService.listChanges(projectId, params),
+    enabled: !!projectId,
+    staleTime: staleTimes.DYNAMIC,
+    placeholderData: (prev) => prev,
+  })
+}
+
+/**
+ * Totals per change status for the key-number boxes and tab badges: one `limit=1` list call per status (the server
+ * returns `total`). `statuses` may include 'all' (no filter). Returns { counts: {status: n|null}, isLoading }.
+ */
+export function useAgentChangeCounts(projectId, statuses = []) {
+  const results = useQueries({
+    queries: statuses.map((s) => ({
+      queryKey: agentKeys.changes(projectId, { status: s === 'all' ? undefined : s, page: 1, limit: 1 }),
+      queryFn: () => agentService.listChanges(projectId, { status: s === 'all' ? undefined : s, page: 1, limit: 1 }),
+      enabled: !!projectId,
+      staleTime: staleTimes.DYNAMIC,
+    })),
+  })
+  const counts = {}
+  statuses.forEach((s, i) => { const t = results[i]?.data?.data?.total; counts[s] = Number.isFinite(t) ? t : null })
+  return { counts, isLoading: results.some((r) => r.isLoading) }
+}
+
+export function useAgentTools(projectId) {
+  return useQuery({
+    queryKey: agentKeys.tools(projectId),
+    queryFn: () => agentService.getTools(projectId),
+    enabled: !!projectId,
+    staleTime: staleTimes.STANDARD,
+  })
+}
+
+export function useAgentPolicies(projectId) {
+  return useQuery({
+    queryKey: agentKeys.policies(projectId),
+    queryFn: () => agentService.getPolicies(projectId),
+    enabled: !!projectId,
+    staleTime: staleTimes.STANDARD,
+  })
+}
+
+export function useAgentReviewDrafts(projectId, status = 'draft') {
+  return useQuery({
+    queryKey: agentKeys.drafts(projectId, status),
+    queryFn: () => agentService.listReviewDrafts(projectId, { status }),
+    enabled: !!projectId,
+    staleTime: staleTimes.DYNAMIC,
+  })
+}
+
+const invalidateAgent = (qc, projectId) => qc.invalidateQueries({ queryKey: agentKeys.all(projectId) })
+
+/** A mutation that ignores a second call while one is in flight (double click guard). */
+function useGuardedMutation(options) {
+  const inFlight = useRef(false)
+  const m = useMutation({ ...options, onSettled: (...a) => { inFlight.current = false; options.onSettled?.(...a) } })
+  return {
+    ...m,
+    mutate: (vars, opts) => { if (inFlight.current) return; inFlight.current = true; m.mutate(vars, opts) },
+    mutateAsync: (vars, opts) => { if (inFlight.current) return Promise.resolve(undefined); inFlight.current = true; return m.mutateAsync(vars, opts) },
+  }
+}
+
+export function useStartAgentRun(projectId) {
+  const qc = useQueryClient()
+  return useGuardedMutation({ mutationFn: (task) => agentService.startRun(projectId, task), onSuccess: () => invalidateAgent(qc, projectId) })
+}
+export function useCancelAgentRun(projectId) {
+  const qc = useQueryClient()
+  return useGuardedMutation({ mutationFn: (runId) => agentService.cancelRun(projectId, runId), onSuccess: () => invalidateAgent(qc, projectId) })
+}
+export function useApproveChange(projectId) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (changeId) => agentService.approveChange(projectId, changeId), onSettled: () => invalidateAgent(qc, projectId) })
+}
+export function useRejectChange(projectId) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (changeId) => agentService.rejectChange(projectId, changeId), onSettled: () => invalidateAgent(qc, projectId) })
+}
+export function useUndoChange(projectId) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (changeId) => agentService.undoChange(projectId, changeId), onSettled: () => invalidateAgent(qc, projectId) })
+}
+export function useSetAgentPolicy(projectId) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ tool, mode }) => agentService.setPolicy(projectId, tool, mode),
+    onSuccess: (res) => {
+      if (res?.data) qc.setQueryData(agentKeys.policies(projectId), res)
+      qc.invalidateQueries({ queryKey: agentKeys.tools(projectId) })
+    },
+  })
+}
+export function useDiscardReviewDraft(projectId) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (draftId) => agentService.discardReviewDraft(projectId, draftId), onSettled: () => qc.invalidateQueries({ queryKey: [...agentKeys.all(projectId), 'drafts'] }) })
+}
+
+export const AGENT_EVENTS = Object.freeze({ status: 'agent:run:status', step: 'agent:run:step', proposal: 'agent:run:proposal' })
+const MAX_LIVE_STEPS = 60
+
+/**
+ * Live updates for the project's agent runs. Joins the project room through the server's ownership-checked
+ * `join-project`. Event payloads carry only ids, codes and counters and are NEVER trusted for data: each event
+ * refetches the affected run (and the lists) from the authenticated API; a reconnect refetches everything.
+ * Returns { byRun: { [runId]: { status, steps: [{index,type,toolName,code,isError}] } }, connection } for the
+ * live work log between refetches.
+ */
+export function useAgentLive(projectId) {
+  const qc = useQueryClient()
+  const [byRun, setByRun] = useState({})
+  const [connection, setConnection] = useState(() => socketService.getState?.() || null)
+
+  useEffect(() => {
+    if (!projectId) return undefined
+    setByRun({})
+    const refetchRun = (runId) => {
+      if (runId) qc.invalidateQueries({ queryKey: agentKeys.run(projectId, runId) })
+      qc.invalidateQueries({ queryKey: [...agentKeys.all(projectId), 'runs'] })
+      qc.invalidateQueries({ queryKey: [...agentKeys.all(projectId), 'conversations'] })
+      qc.invalidateQueries({ queryKey: [...agentKeys.all(projectId), 'conversation'] })
+    }
+    const onStatus = (p) => {
+      if (!p || p.projectId !== projectId) return
+      setByRun((prev) => ({ ...prev, [p.runId]: { ...(prev[p.runId] || { steps: [] }), status: p.status, stopReason: p.stopReason ?? null } }))
+      refetchRun(p.runId)
+      if (!ACTIVE_RUN.includes(p.status)) qc.invalidateQueries({ queryKey: [...agentKeys.all(projectId), 'changes'] })
+    }
+    const onStep = (p) => {
+      if (!p || p.projectId !== projectId) return
+      setByRun((prev) => {
+        const cur = prev[p.runId] || { steps: [] }
+        if (cur.steps.some((s) => s.index === p.index)) return prev
+        const steps = [...cur.steps, { index: p.index, type: p.type, toolName: p.toolName, resultCode: p.code, isError: p.isError }].slice(-MAX_LIVE_STEPS)
+        return { ...prev, [p.runId]: { ...cur, steps } }
+      })
+      if (p.type === 'tool_result' || p.type === 'model_text') refetchRun(p.runId)
+    }
+    const onProposal = (p) => {
+      if (!p || p.projectId !== projectId) return
+      refetchRun(p.runId)
+      qc.invalidateQueries({ queryKey: [...agentKeys.all(projectId), 'changes'] })
+    }
+    socketService.addEventListener(AGENT_EVENTS.status, onStatus)
+    socketService.addEventListener(AGENT_EVENTS.step, onStep)
+    socketService.addEventListener(AGENT_EVENTS.proposal, onProposal)
+    socketService.joinProject(projectId)
+    const offState = socketService.onConnectionStateChange?.((next, prev) => {
+      setConnection(next)
+      if (next === ConnectionState.CONNECTED && prev === ConnectionState.RECONNECTING) {
+        socketService.joinProject(projectId)
+        setByRun({})
+        qc.invalidateQueries({ queryKey: agentKeys.all(projectId) })
+      }
+    })
+    return () => {
+      socketService.removeEventListener(AGENT_EVENTS.status, onStatus)
+      socketService.removeEventListener(AGENT_EVENTS.step, onStep)
+      socketService.removeEventListener(AGENT_EVENTS.proposal, onProposal)
+      offState?.()
+    }
+  }, [projectId, qc])
+
+  return { byRun, connection }
+}

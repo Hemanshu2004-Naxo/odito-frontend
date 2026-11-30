@@ -66,7 +66,7 @@ export default function MonthlyTable({ state, rows, domain, months, onExported, 
   return (
     <OverviewCard
       title="Month by month"
-      description="Changes compare each month with the one before"
+      description="Monthly history, last 12 months · changes compare each month with the one before"
       action={(
         <button type="button" onClick={exportCsv} disabled={!sorted.length} className="h-9 rounded-md border border-line bg-card px-3 text-[12px] font-bold text-foreground hover:border-line-hover disabled:opacity-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
           Export CSV

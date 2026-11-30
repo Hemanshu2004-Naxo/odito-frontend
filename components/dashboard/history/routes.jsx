@@ -1,7 +1,7 @@
 import { formatDay, formatNumber, formatSigned } from "@/lib/history/compare"
 
 /**
- * What each SEO page's history section shows. Pure configuration: panels read stored data only (see hooks/useDatasetHistory.js).
+ * What each SEO report's "Saved data" details show. Pure configuration: panels read stored data only (see hooks/useDatasetHistory.js).
  * `page` selects the datasets whose freshness is listed (the backend's PAGE_DATASETS).
  */
 
@@ -39,7 +39,7 @@ const KEYWORDS_CHANGES = {
   type: "changes",
   dataset: "keywords",
   title: "Keyword changes",
-  emptyMessage: "No keywords have been collected yet. They are collected automatically; comparisons need two collections.",
+  emptyMessage: "No keywords have been collected yet. Refresh this report to collect them; comparisons need two collections.",
   headline: (d) => {
     const a = d.totals?.latest; const b = d.totals?.reference
     if (!a || !b) return null
@@ -64,7 +64,7 @@ const BACKLINKS_CHANGES = {
   dataset: "backlinks",
   status: "live",
   title: "Backlink changes (live links)",
-  emptyMessage: "No backlinks have been collected yet. They are collected automatically; comparisons need two collections.",
+  emptyMessage: "No backlinks have been collected yet. Refresh this report to collect them; comparisons need two collections.",
   tiles: [
     { id: "new", label: "New backlinks", read: (d) => d.new, columns: BACKLINK_COLS, empty: "No new backlinks." },
     { id: "lost", label: "Lost backlinks", read: (d) => d.lost, columns: BACKLINK_COLS, empty: "No backlinks were lost." },
@@ -76,7 +76,7 @@ const DOMAINS_CHANGES = {
   dataset: "referring-domains",
   status: "live",
   title: "Referring domain changes (live domains)",
-  emptyMessage: "No referring domains have been collected yet. They are collected automatically; comparisons need two collections.",
+  emptyMessage: "No referring domains have been collected yet. Refresh this report to collect them; comparisons need two collections.",
   tiles: [
     { id: "new", label: "New domains", read: (d) => d.new, columns: DOMAIN_COLS.slice(0, 2).concat(DOMAIN_COLS[3]), empty: "No new referring domains." },
     { id: "lost", label: "Lost domains", read: (d) => d.lost, columns: DOMAIN_COLS.slice(0, 2).concat(DOMAIN_COLS[3]), empty: "No referring domains were lost." },
@@ -87,32 +87,9 @@ const DOMAINS_CHANGES = {
   ],
 }
 
-const ORGANIC_METRICS = [
-  { id: "etv", label: "Estimated organic traffic", path: "organic.etv" },
-  { id: "count", label: "Ranking keywords", path: "organic.count" },
-  { id: "value", label: "Traffic value", path: "organic.estimated_paid_traffic_cost", digits: 0 },
-  { id: "p1", label: "Keywords in position 1", path: "organic.pos_1" },
-  { id: "p23", label: "Keywords in positions 2–3", path: "organic.pos_2_3" },
-  { id: "p410", label: "Keywords in positions 4–10", path: "organic.pos_4_10" },
-]
-const DOMAIN_SNAPSHOT = { type: "snapshot", datasetType: "domain_overview", part: "rank-overview", title: "Domain metrics: before and now", metrics: ORGANIC_METRICS, emptyMessage: "No domain metrics have been collected yet. They are collected automatically." }
-
-const BACKLINK_METRICS = [
-  { id: "backlinks", label: "Backlinks", path: "backlinks" },
-  { id: "domains", label: "Referring domains", path: "referring_domains" },
-  { id: "pages", label: "Referring pages", path: "referring_pages" },
-  { id: "ips", label: "Referring IPs", path: "referring_ips" },
-  { id: "subnets", label: "Referring subnets", path: "referring_subnets" },
-  { id: "nofollowDomains", label: "Domains linking nofollow", path: "referring_domains_nofollow", good: "down" },
-  { id: "nofollowPages", label: "Pages linking nofollow", path: "referring_pages_nofollow", good: "down" },
-  { id: "broken", label: "Broken backlinks", path: "broken_backlinks", good: "down" },
-  { id: "spam", label: "Spam score", path: "backlinks_spam_score", good: "down" },
-  { id: "rank", label: "Domain rank", path: "rank" },
-]
-
 export const HISTORY_ROUTES = Object.freeze([
-  { prefix: "/app/domain-overview", page: "domain-overview", panels: [DOMAIN_SNAPSHOT] },
-  { prefix: "/app/traffic-history", page: "traffic", panels: [{ ...DOMAIN_SNAPSHOT, title: "Traffic: before and now", metrics: ORGANIC_METRICS.slice(0, 3) }] },
+  { prefix: "/app/domain-overview", page: "domain-overview", panels: [] },
+  { prefix: "/app/traffic-history", page: "traffic", panels: [] },
   { prefix: "/app/organic-keywords", page: "organic-keywords", panels: [KEYWORDS_CHANGES, { type: "keyword-lookup" }] },
   {
     prefix: "/app/competitors",
@@ -120,10 +97,10 @@ export const HISTORY_ROUTES = Object.freeze([
     panels: [{
       type: "keyed-snapshot", datasetType: "competitor_summary", part: "competitors", title: "Competitors: before and now", key: "domain", rowLabel: "Competitor", labelOf: (r) => r.domain,
       metrics: [{ id: "etv", label: "Traffic", get: (r) => r.total?.etv ?? null }], addedLabel: "New in the list", removedLabel: "No longer listed",
-      emptyMessage: "No competitors have been collected yet. They are collected automatically.",
+      emptyMessage: "No competitors have been collected yet. Refresh this report to collect them.",
     }],
   },
-  { prefix: "/app/backlinks/overview", page: "offpage-overview", panels: [{ type: "snapshot", datasetType: "backlink_summary", part: "backlinks", title: "Backlink profile: before and now", metrics: BACKLINK_METRICS, emptyMessage: "No backlink summary has been collected yet. They are collected automatically." }] },
+  { prefix: "/app/backlinks/overview", page: "offpage-overview", panels: [] },
   { prefix: "/app/backlinks/list", page: "backlinks", panels: [BACKLINKS_CHANGES] },
   {
     prefix: "/app/backlinks/anchors",
@@ -132,7 +109,7 @@ export const HISTORY_ROUTES = Object.freeze([
     panels: [{
       type: "keyed-snapshot", datasetType: "anchor_summary", part: "anchor-profile", title: "Anchors: before and now", key: "anchor", rowLabel: "Anchor text", labelOf: (r) => r.anchor ?? "(no anchor text)",
       metrics: [{ id: "domains", label: "Referring domains", get: (r) => r.referring_domains ?? null }], addedLabel: "New anchors", removedLabel: "Anchors no longer in the top list",
-      emptyMessage: "No anchor profile has been collected yet. They are collected automatically.",
+      emptyMessage: "No anchor profile has been collected yet. Refresh this report to collect them.",
     }],
   },
   { prefix: "/app/referring-domains", page: "referring-domains", panels: [DOMAINS_CHANGES] },
@@ -140,9 +117,7 @@ export const HISTORY_ROUTES = Object.freeze([
     prefix: "/app/backlinks/top-pages",
     page: "top-pages",
     note: "The table's default views are the provider's data; any other page, sort or filter is counted from the stored backlinks (rank and link breakdowns are provider-only and show \"—\" there).",
-    panels: [{ type: "snapshot", datasetType: "top_linked_pages_summary", part: "tp-counts", title: "Linked pages: before and now", metrics: [
-      { id: "pages", label: "Linked pages", path: "pages" }, { id: "errors", label: "Pages with errors", path: "errors", good: "down" }, { id: "redirects", label: "Redirecting pages", path: "redirects", good: "down" },
-    ], emptyMessage: "No page counts have been collected yet. They are collected automatically." }],
+    panels: [],
   },
 ])
 

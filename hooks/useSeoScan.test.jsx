@@ -123,8 +123,8 @@ describe("socket subscription", () => {
 describe("scan completion", () => {
   const seedKeys = (client) => {
     for (const key of [["domain-overview", "p1", "history", "v2", 12], ["domain-overview", "p1", "competitors", "v2", "s", {}], ["domain-overview", "p1", "backlinks-list", {}],
-      ["dataset-changes", "p1", "keywords"], ["dataset-freshness", "p1", "backlinks"], ["snapshot-comparison", "p1"], ["keyword-history", "p1", "x"], ["seo-ensure", "p1", "traffic"],
-      ["domain-overview", "p2", "history", "v2", 12], ["dataset-changes", "p2", "keywords"], ["seo-ensure", "p2", "traffic"], ["social", "p1", "posts"]]) {
+      ["dataset-changes", "p1", "keywords"], ["dataset-freshness", "p1", "backlinks"], ["snapshot-comparison", "p1"], ["keyword-history", "p1", "x"], ["seo-page-status", "p1", "traffic"],
+      ["domain-overview", "p2", "history", "v2", 12], ["dataset-changes", "p2", "keywords"], ["seo-page-status", "p2", "traffic"], ["social", "p1", "posts"]]) {
       client.setQueryData(key, { ok: true })
     }
   }
@@ -191,9 +191,9 @@ describe("scan completion", () => {
     api.list.mockReturnValue(list(scan({ status: "partially_completed", finishedAt: "2026-11-05T10:00:00Z" })))
     act(() => { socket.emit("seo_scan:partial", { projectId: "p1" }) })
     await waitFor(() => expect(result.current.running).toBe(false))
-    await waitFor(() => expect(invalidated(client, ["seo-ensure", "p1", "traffic"])).toBe(true))
+    await waitFor(() => expect(invalidated(client, ["seo-page-status", "p1", "traffic"])).toBe(true))
     for (const key of [["dataset-changes", "p1", "keywords"], ["dataset-freshness", "p1", "backlinks"], ["snapshot-comparison", "p1"], ["keyword-history", "p1", "x"]]) expect(invalidated(client, key)).toBe(true)
-    for (const key of [["domain-overview", "p2", "history", "v2", 12], ["dataset-changes", "p2", "keywords"], ["seo-ensure", "p2", "traffic"], ["social", "p1", "posts"]]) expect(invalidated(client, key)).toBe(false)
+    for (const key of [["domain-overview", "p2", "history", "v2", 12], ["dataset-changes", "p2", "keywords"], ["seo-page-status", "p2", "traffic"], ["social", "p1", "posts"]]) expect(invalidated(client, key)).toBe(false)
     // The page's own data was refreshed dataset by dataset, not wholesale at the end.
     expect(invalidated(client, ["domain-overview", "p1", "backlinks-list", {}])).toBe(false)
   })

@@ -7,6 +7,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 const svc = vi.hoisted(() => ({ getSection: vi.fn() }))
 const competitorSvc = vi.hoisted(() => ({ get: vi.fn(), addExcluded: vi.fn(), data: { tracked: [], excluded: [], limits: { tracked: 10, excluded: 1000 } } }))
 const mineSvc = vi.hoisted(() => ({ list: vi.fn(async () => ({ success: true, data: { competitors: [], limit: 100 } })), get: vi.fn(), refresh: vi.fn() }))
+const scanSvc = vi.hoisted(() => ({ saved: {}, compare: null }))
+vi.mock("@/services/seoScanService", async () => {
+  const { comparisonAnswer } = await import("@/test-utils/reportComparison")
+  scanSvc.compare = vi.fn(async (_pid, q) => comparisonAnswer(q, scanSvc.saved))
+  return { default: scanSvc, seoScanService: scanSvc }
+})
 vi.mock("@/services/myCompetitorsService", () => ({ default: mineSvc, myCompetitorsService: mineSvc }))
 const anchorSvc = vi.hoisted(() => ({ get: vi.fn(), data: { saved: false, brand_terms: [], target_keywords: [] } }))
 const project = vi.hoisted(() => ({ current: { _id: "p1", main_url: "https://www.asgeyehospital.com" } }))
@@ -442,10 +448,10 @@ describe("Backlink overview: clickable tiles, the last 30 days, known-country sh
 })
 
 describe("layout and cost", () => {
-  test("top to bottom: KPI cards, Fix first, traffic + positions, movement, top keywords + top pages, competitors, backlink overview", async () => {
+  test("top to bottom: KPI cards, traffic + positions, movement, Fix first, top keywords + top pages, competitors, backlink overview", async () => {
     renderPage()
     await settled()
-    const order = ["do-kpis", "do-fix-first", "do-trend-card", "do-movement", "do-top-keywords", "do-top-pages", "do-competitors-card", "do-backlinks"].map((id) => screen.getByTestId(id))
+    const order = ["do-kpis", "do-trend-card", "do-movement", "do-fix-first", "do-top-keywords", "do-top-pages", "do-competitors-card", "do-backlinks"].map((id) => screen.getByTestId(id))
     for (let i = 1; i < order.length; i += 1) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING, `${i}`).toBeTruthy()
   })
 

@@ -8,6 +8,12 @@ const svc = vi.hoisted(() => ({ getSection: vi.fn() }))
 const exporter = vi.hoisted(() => ({ downloadBacklinksExport: vi.fn(), saveBlob: vi.fn() }))
 const csv = vi.hoisted(() => ({ downloadCsv: vi.fn() }))
 const project = vi.hoisted(() => ({ current: { _id: "p1", main_url: "https://www.asgeyehospital.com" } }))
+const scanSvc = vi.hoisted(() => ({ saved: {}, compare: null }))
+vi.mock("@/services/seoScanService", async () => {
+  const { comparisonAnswer } = await import("@/test-utils/reportComparison")
+  scanSvc.compare = vi.fn(async (_pid, q) => comparisonAnswer(q, scanSvc.saved))
+  return { default: scanSvc, seoScanService: scanSvc }
+})
 vi.mock("@/services/domainOverviewService", () => ({
   default: svc,
   domainOverviewService: svc,
@@ -119,7 +125,7 @@ describe("Backlinks: first load", () => {
     renderPage()
     await screen.findAllByTestId("bl-row")
     expect(screen.getByTestId("page-header-breadcrumb").textContent).toBe("Dashboard / SEO / Off-page")
-    expect(screen.getByTestId("bl-updated").textContent).toMatch(/^updated .*2026/)
+    expect(screen.queryByTestId("bl-updated")).toBeNull() // "last updated" is the report bar's, once
     expect(screen.queryByTestId("bl-refresh")).toBeNull() // data is collected and refreshed automatically: no manual button
     expect(screen.getByTestId("bl-export")).toBeTruthy()
   })

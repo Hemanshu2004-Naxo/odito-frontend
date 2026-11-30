@@ -109,6 +109,35 @@ export function mapTrafficHistory(envelope, { months = DEFAULT_RANGE } = {}) {
   }
 }
 
+/**
+ * The main chart's rows for the selected range: one per saved point of lib/reporting/organicSeries.js (a month of the history, or a saved
+ * snapshot, ending with the current figures), each with its change against the point before it. Same shape as a month row.
+ */
+export function rowsFromPoints(points) {
+  const rows = []
+  for (const p of points ?? []) {
+    const o = p.organic ?? {}
+    const prev = rows[rows.length - 1] ?? null
+    const row = {
+      key: p.key,
+      label: p.label,
+      longLabel: p.longLabel,
+      traffic: isNum(o.etv) ? o.etv : null,
+      keywords: isNum(o.count) ? o.count : null,
+      value: isNum(o.estimated_paid_traffic_cost) ? o.estimated_paid_traffic_cost : null,
+      top10: top10Count(o),
+    }
+    row.mom = prev
+      ? { traffic: mom(row.traffic, prev.traffic), keywords: mom(row.keywords, prev.keywords), value: mom(row.value, prev.value), top10: mom(row.top10, prev.top10) }
+      : { traffic: mom(null, null), keywords: mom(null, null), value: mom(null, null), top10: mom(null, null) }
+    rows.push(row)
+  }
+  return rows
+}
+
+/** Peak of a metric over rows, for the cards. */
+export const peakOfRows = (rows, key) => peakOf(rows, key)
+
 // ── chart helpers (pure, so the toggles are testable without a browser) ────────────────────────────────────────────────
 
 /** Bucket keys shown by the distribution chart, in stacking order (#1 at the bottom). "Top 20 only" drops #21–50 and #51–100. */

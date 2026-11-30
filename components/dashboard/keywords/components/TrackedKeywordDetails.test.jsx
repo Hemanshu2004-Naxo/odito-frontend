@@ -236,6 +236,26 @@ describe("expandable tracked keyword rows", () => {
     expect(screen.getByTestId("rank-mobile")).not.toHaveTextContent(/last verified/i)
   })
 
+  it("a position kept through a failed check reads 'Last known #N · <date>' in grey, in the card and in the summary facts", async () => {
+    api.getTrackedKeywordDetails.mockImplementation(() => ok(payload({
+      rankings: {
+        desktop: device({ status: "ranked", position: 3, deepestOrganicRank: 8, requestedDepth: 10, configuredDepth: 100 }),
+        mobile: device({ status: "scan_error", position: 1, rankStale: true, rankingUrl: null, rankingUrls: [], scanError: "failed", lastVerifiedAt: "2026-11-30T05:32:57Z" }),
+      },
+    })))
+    renderTable()
+    fireEvent.click(toggles()[0])
+    const mobile = await screen.findByTestId("rank-mobile")
+    expect(mobile).toHaveTextContent("Last known #1 · Nov 30")
+    expect(mobile.querySelector(".text-lg").className).toContain("text-muted-foreground")
+    expect(screen.getByTestId("kw-mobile-position")).toHaveTextContent("Last known #1 · Nov 30")
+    expect(screen.getByTestId("kw-mobile-position").className).toContain("text-muted-foreground")
+    // desktop: ranked, but only the top 8 positions were reached against a tracked depth of 100
+    expect(screen.getByTestId("rank-checked-top-desktop")).toHaveTextContent("checked top 8")
+    expect(screen.getByTestId("kw-desktop-position")).toHaveTextContent("#3")
+    expect(screen.queryByTestId("rank-checked-top-mobile")).toBeNull()
+  })
+
   it("a position found in partial results is shown as real but incomplete, with how much of the SERP came back", async () => {
     api.getTrackedKeywordDetails.mockImplementation(() => ok(payload({
       rankings: {

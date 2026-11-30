@@ -1,0 +1,378 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+// No network: the agent API module and the socket service are mocked; React Query is real.
+const api = vi.hoisted(() => ({
+  approveChange: vi.fn(), rejectChange: vi.fn(), undoChange: vi.fn(), getRun: vi.fn(), cancelRun: vi.fn(), startRun: vi.fn(),
+  getPolicies: vi.fn(), setPolicy: vi.fn(), listChanges: vi.fn(), listRuns: vi.fn(), getTools: vi.fn(), listReviewDrafts: vi.fn(),
+  listConversations: vi.fn(), getConversation: vi.fn(),
+}))
+vi.mock('@/services/agentService', () => ({ default: api, agentService: api }))
+const sock = vi.hoisted(() => {
+  const handlers = new Map()
+  return {
+    handlers,
+    addEventListener: vi.fn((e, h) => { handlers.set(e, h) }),
+    removeEventListener: vi.fn((e) => { handlers.delete(e) }),
+    joinProject: vi.fn(),
+    onConnectionStateChange: vi.fn(() => () => {}),
+    getState: () => 'connected',
+  }
+})
+vi.mock('@/lib/socketService', () => ({ default: sock, ConnectionState: { CONNECTED: 'connected', RECONNECTING: 'reconnecting' } }))
+vi.mock('@/lib/apiService', () => ({ default: { downloadSeoBridgePlugin: vi.fn() } }))
+vi.mock('@/contexts/ProjectContext', () => ({ useProject: () => ({ activeProject: { _id: 'p1', main_url: 'https://shop.example/' } }) }))
+vi.mock('@/components/layout/page-header-context', () => ({ usePageHeader: vi.fn() }))
+vi.mock('@/hooks/useDashboardQueries', () => ({ useReplyToBusinessProfileReview: () => ({ mutate: vi.fn(), isPending: false, reset: vi.fn(), error: null }) }))
+vi.mock('@/components/dashboard/google-visibility/business-profile/reviews/ReplyComposerDialog', () => ({ default: () => null }))
+const nav = vi.hoisted(() => ({ push: vi.fn(), params: new URLSearchParams() }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: nav.push, replace: nav.push }), usePathname: () => '/app/agent', useSearchParams: () => nav.params }))
+
+import RunProposals from './RunProposals'
+import AgentConversation, { RunTurn } from './AgentConversation'
+import AgentApprovalsPage from './AgentApprovalsPage'
+import AgentChangeLogPage from './AgentChangeLogPage'
+import AgentSettingsPage, { BridgeState } from './AgentSettingsPage'
+import AgentChatPage from './AgentChatPage'
+import { FIX_TEXT } from './ChatComposer'
+import { useAgentLive } from '@/hooks/useAgent'
+
+const wrap = (ui) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>)
+}
+const CHANGE = {
+  id: 'c1', runId: 'r1', tool: 'meta_title', status: 'proposed', target: { url: 'https://shop.example/about', field: 'title' },
+  before: 'Old title that is too long for search', after: 'About Shop Example | shop.example', reason: 'The old title is cut off in search results.',
+  review: { humanRequired: false, note: null }, expiresAt: '2026-12-04T10:00:00Z', createdAt: '2026-11-27T09:00:00Z',
+}
+const ALT = (id, after) => ({ ...CHANGE, id, tool: 'image_alt', before: null, after, target: { url: `https://shop.example/${id}`, field: 'alt' } })
+const FAQ = { ...CHANGE, id: 'f1', tool: 'faq_schema', after: [{ question: 'Is it safe?', answer: 'Ask your doctor.' }], review: { humanRequired: true, note: 'Medical content.' } }
+const TOOLS = {
+  connections: { wordpress: { connected: true }, searchConsole: { connected: true }, businessProfile: { connected: false } },
+  bridge: { installed: true, version: '1.7.0', ok: true, requiredVersion: '1.5.0', latestVersion: '1.7.0' },
+  tools: [
+    { name: 'read_issues', kind: 'read', risk: 'low', available: true, reason: null, policy: 'ask' },
+    { name: 'propose_meta_title', kind: 'propose', risk: 'medium', available: true, reason: null, policy: 'ask' },
+    { name: 'draft_review_reply', kind: 'draft', risk: 'medium', available: false, reason: 'NOT_CONNECTED', connection: 'business_profile', policy: 'ask' },
+  ],
+}
+/** listChanges mock: by status filter; `limit=1` calls (counts) get the same totals. */
+const changesBy = (map) => (pid, { status } = {}) => {
+  const items = map[status || 'all'] || []
+  return Promise.resolve({ data: { items, total: map[`${status || 'all'}Total`] ?? items.length } })
+}
+
+beforeEach(() => {
+  Object.values(api).forEach((f) => f.mockReset())
+  sock.handlers.clear(); nav.push.mockReset(); nav.params = new URLSearchParams()
+  api.getTools.mockResolvedValue({ data: TOOLS })
+  api.listRuns.mockResolvedValue({ data: { runs: [], total: 0 } })
+  api.listConversations.mockResolvedValue({ data: { conversations: [], total: 0 } })
+  api.listChanges.mockImplementation(changesBy({}))
+  api.listReviewDrafts.mockResolvedValue({ data: { drafts: [] } })
+})
+afterEach(cleanup)
+
+describe('RunProposals (chat permission card)', () => {
+  it('"Allow and publish" covers low-risk changes only, confirms every exact value, then approves each', async () => {
+    const list = [ALT('a1', 'A red bike'), ALT('a2', 'Blue shop front'), CHANGE]
+    api.approveChange.mockResolvedValue({ data: { status: 'verified' } })
+    wrap(<RunProposals projectId="p1" proposals={list} host="shop.example" />)
+    const card = screen.getByTestId('permission-card')
+    expect(card.textContent).toContain('Allow odito to publish 2 low-risk changes?')
+    expect(card.textContent).toMatch(/1 other change is not included/)
+    fireEvent.click(within(card).getByRole('button', { name: 'Allow and publish' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain('A red bike')
+    expect(dialog.textContent).toContain('Blue shop front')
+    expect(dialog.textContent).not.toContain('About Shop Example')
+    expect(api.approveChange).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Allow and publish' }))
+    await waitFor(() => expect(api.approveChange).toHaveBeenCalledTimes(2))
+    expect(api.approveChange.mock.calls.map((c) => c[1])).toEqual(['a1', 'a2'])
+    expect((await screen.findByText(/2 changes published/)).textContent).toBeTruthy()
+  })
+
+  it('medium-risk only: no bulk button; "Don\'t allow" rejects every open proposal after a confirmation', async () => {
+    api.rejectChange.mockResolvedValue({ data: {} })
+    wrap(<RunProposals projectId="p1" proposals={[CHANGE, { ...CHANGE, id: 'c2' }]} host="shop.example" />)
+    const card = screen.getByTestId('permission-card')
+    expect(card.textContent).toContain('2 changes need your OK one by one')
+    expect(within(card).queryByRole('button', { name: 'Allow and publish' })).toBe(null)
+    expect(within(card).getByRole('link', { name: 'Review one by one' }).getAttribute('href')).toBe('/app/agent/approvals')
+    fireEvent.click(within(card).getByRole('button', { name: "Don't allow" }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Reject all' }))
+    await waitFor(() => expect(api.rejectChange).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText(/nothing was changed on your site/)).toBeTruthy()
+  })
+
+  it('after publishing: done summary and "Undo all" shows the values it restores', async () => {
+    api.undoChange.mockResolvedValue({ data: {} })
+    wrap(<RunProposals projectId="p1" proposals={[{ ...CHANGE, status: 'verified' }, { ...CHANGE, id: 'c2', status: 'executed' }]} />)
+    expect(screen.getByText(/Done\. 2 changes published\./)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo all' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain('Old title that is too long for search')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Undo all' }))
+    await waitFor(() => expect(api.undoChange).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('Approvals page', () => {
+  it('groups by risk, counts in the boxes, human-review changes locked until confirmed, blocked rows offer a re-proposal', async () => {
+    const blocked = { ...CHANGE, id: 'b1', status: 'failed', error: { code: 'LIVE_VALUE_CHANGED' }, updatedAt: new Date().toISOString() }
+    api.listChanges.mockImplementation(changesBy({ proposed: [ALT('a1', 'A red bike'), CHANGE, FAQ], failed: [blocked] }))
+    api.approveChange.mockResolvedValue({ data: { ...CHANGE, status: 'verified' } })
+    api.startRun.mockResolvedValue({ data: { runId: 'r9' } })
+    wrap(<AgentApprovalsPage />)
+    expect((await screen.findByTestId('ap-kpi-all')).textContent).toContain('4')
+    expect(screen.getByTestId('ap-kpi-low').textContent).toContain('1')
+    expect(screen.getByTestId('ap-kpi-medium').textContent).toContain('3')
+    expect(screen.getByTestId('ap-kpi-blocked').textContent).toContain('1')
+    // Bulk approve exists for low risk only.
+    expect(screen.getByRole('button', { name: 'Approve 1 low-risk change' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /medium-risk change/ })).toBe(null)
+    // FAQ (human review) is locked until the review box is ticked.
+    const faqRow = screen.getAllByTestId('proposal-row').find((r) => r.textContent.includes('FAQ schema'))
+    fireEvent.click(within(faqRow).getByRole('button', { name: 'Approve' }))
+    expect(screen.queryByRole('alertdialog')).toBe(null)
+    expect(screen.getByText(/Tick the human review box/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(within(faqRow).getByRole('button', { name: 'Approve' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain('Q: Is it safe?')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and publish' }))
+    await waitFor(() => expect(api.approveChange).toHaveBeenCalledWith('p1', 'f1'))
+    // Blocked row: re-propose starts a one-change run and opens it in the chat.
+    const bRow = screen.getAllByTestId('proposal-row').find((r) => r.textContent.includes('Live value changed'))
+    fireEvent.click(within(bRow).getByRole('button', { name: 'Ask agent to re-propose' }))
+    await waitFor(() => expect(api.startRun).toHaveBeenCalledWith('p1', expect.objectContaining({ kind: 'custom', maxProposals: 1 })))
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/agent?run=r9'))
+  })
+
+  it('nothing waiting: the empty state', async () => {
+    wrap(<AgentApprovalsPage />)
+    expect(await screen.findByText('Nothing waiting for you')).toBeTruthy()
+  })
+})
+
+describe('Change log page', () => {
+  it('status boxes from the server totals; undo confirms the exact value inline; rollback_conflict says undo is blocked', async () => {
+    const verified = { ...CHANGE, status: 'verified', approval: { at: '2026-11-27T10:00:00Z' }, history: [{ status: 'proposed', at: CHANGE.createdAt }, { status: 'approved' }, { status: 'executed' }, { status: 'verified' }] }
+    api.listChanges.mockImplementation(changesBy({ all: [verified, { ...CHANGE, id: 'c2', status: 'rollback_conflict' }], allTotal: 12, verifiedTotal: 9, rolled_backTotal: 1, failedTotal: 1, rejectedTotal: 1 }))
+    api.undoChange.mockResolvedValue({ data: { ...CHANGE, status: 'rolled_back' } })
+    wrap(<AgentChangeLogPage />)
+    await waitFor(() => expect(screen.getByTestId('log-kpi-all').textContent).toContain('12'))
+    expect(screen.getByTestId('log-kpi-verified').textContent).toContain('9')
+    expect(await screen.findByText('Undo blocked')).toBeTruthy()
+    // First row starts open with its timeline.
+    expect(screen.getByRole('list', { name: 'History' }).textContent).toMatch(/Proposed.*Approved.*Published.*Verified/)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    const group = screen.getByRole('group', { name: 'Confirm undo' })
+    expect(group.textContent).toContain('This will restore exactly:')
+    expect(group.textContent).toContain('Old title that is too long for search')
+    fireEvent.click(within(group).getByRole('button', { name: 'Confirm undo' }))
+    await waitFor(() => expect(api.undoChange).toHaveBeenCalledWith('p1', 'c1'))
+  })
+})
+
+describe('Settings page', () => {
+  it('connections (only the ones the agent uses), tool permissions with Auto disabled, Never calls the policy route', async () => {
+    api.getPolicies.mockResolvedValue({ data: { policies: [{ tool: 'read_issues', kind: 'read', mode: 'ask' }, { tool: 'propose_meta_title', kind: 'propose', mode: 'ask' }, { tool: 'draft_review_reply', kind: 'draft', mode: 'ask' }] } })
+    api.setPolicy.mockResolvedValue({ data: { policies: [] } })
+    wrap(<AgentSettingsPage />)
+    expect((await screen.findByRole('link', { name: 'Connect Business Profile' })).getAttribute('href')).toBe('/app/google-visibility/business-profile')
+    expect(screen.queryByText('Google Analytics')).toBe(null)
+    expect(screen.queryByText(/cPanel/)).toBe(null)
+    const write = await screen.findByRole('radiogroup', { name: 'Propose a meta title' })
+    expect(within(write).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Ask first', 'Auto', 'Never'])
+    const auto = within(write).getByRole('radio', { name: 'Auto' })
+    expect(auto.disabled).toBe(true)
+    fireEvent.click(auto)
+    expect(api.setPolicy).not.toHaveBeenCalled()
+    const read = screen.getByRole('radiogroup', { name: 'Read SEO issues' })
+    expect(within(read).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Allowed', 'Never'])
+    expect(screen.getByText('Needs Business Profile')).toBeTruthy()
+    fireEvent.click(within(write).getByRole('radio', { name: 'Never' }))
+    await waitFor(() => expect(api.setPolicy).toHaveBeenCalledWith('p1', 'propose_meta_title', 'never'))
+  })
+
+  it('Bridge states: install, out of date (version), connect WordPress, none when fine', () => {
+    const { unmount, rerender } = wrap(<BridgeState tools={{ ...TOOLS, bridge: { installed: false, ok: false, requiredVersion: '1.5.0' } }} />)
+    expect(screen.getByTestId('agent-state-bridge').textContent).toContain('Install the Odito SEO Bridge plugin')
+    unmount()
+    wrap(<BridgeState tools={{ ...TOOLS, bridge: { installed: true, version: '1.2.0', ok: false, requiredVersion: '1.5.0' } }} />)
+    expect(screen.getByTestId('agent-state-bridge').textContent).toMatch(/out of date \(v1\.2\.0\)/)
+    cleanup()
+    wrap(<BridgeState tools={{ ...TOOLS, connections: { wordpress: { connected: false } } }} />)
+    expect(screen.getByTestId('agent-state-connect')).toBeTruthy()
+    cleanup()
+    wrap(<BridgeState tools={TOOLS} />)
+    expect(screen.queryByTestId('agent-state-bridge')).toBe(null)
+    void rerender
+  })
+})
+
+describe('Chat page', () => {
+  it('home: a suggestion only fills the box; Send starts a custom run and opens it; the fix suggestion starts fix_issues', async () => {
+    api.startRun.mockResolvedValue({ data: { runId: 'r5' } })
+    wrap(<AgentChatPage />)
+    expect(await screen.findByText(/What should we work on\?/)).toBeTruthy()
+    // Not on the default tab: switch to "Ask & analyse" first.
+    fireEvent.click(screen.getByRole('tab', { name: /Ask & analyse/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Are my important pages indexed\?/ }))
+    const box = screen.getByRole('textbox', { name: 'Message odito' })
+    expect(box.value).toMatch(/indexed by Google/)
+    expect(api.startRun).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(api.startRun).toHaveBeenCalledWith('p1', expect.objectContaining({ kind: 'custom', text: expect.stringMatching(/indexed/) })))
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/agent?run=r5'))
+    fireEvent.click(screen.getByRole('tab', { name: /Fix issues/ }))
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(FIX_TEXT) }))
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Message odito' }), { key: 'Enter' })
+    await waitFor(() => expect(api.startRun).toHaveBeenLastCalledWith('p1', { kind: 'fix_issues', maxProposals: 3 }))
+  })
+
+  it('rail: one row per chat, grouped by day with a status line; an open proposal in ANY message shows "Waiting for your OK"', async () => {
+    const now = new Date().toISOString()
+    api.listConversations.mockResolvedValue({ data: { conversations: [
+      { id: 'r1', task: { kind: 'custom', text: 'Fix the homepage title' }, runCount: 2, runIds: ['r1', 'r1b'], createdAt: now, updatedAt: now, latestRun: { id: 'r1b', status: 'completed', task: { kind: 'custom', text: 'And the about page?' } } },
+      { id: 'r2', task: { kind: 'fix_issues' }, runCount: 1, runIds: ['r2'], createdAt: '2020-01-01T00:00:00Z', updatedAt: '2020-01-01T00:00:00Z', latestRun: { id: 'r2', status: 'completed', task: { kind: 'fix_issues' } } },
+    ], total: 2 } })
+    // The open proposal belongs to the chat's FIRST message, not its latest.
+    api.listChanges.mockImplementation(changesBy({ proposed: [{ ...CHANGE, runId: 'r1' }] }))
+    wrap(<AgentChatPage />)
+    const rail = await screen.findByRole('complementary', { name: 'Your chats' })
+    await waitFor(() => expect(rail.textContent).toContain('Waiting for your OK'))
+    expect(rail.textContent).toMatch(/Today.*Fix the homepage title.*Older.*Fix my most important SEO issues/)
+    expect(rail.textContent).not.toContain('And the about page?')
+    fireEvent.change(within(rail).getByRole('searchbox'), { target: { value: 'homepage' } })
+    expect(rail.textContent).not.toContain('Fix my most important SEO issues')
+    fireEvent.click(within(rail).getByRole('button', { name: /Fix the homepage title/ }))
+    expect(nav.push).toHaveBeenCalledWith('/app/agent?run=r1')
+  })
+
+  const turn = (id, text, status = 'completed', finalSummary = `Answer to ${text}`) => ({ id, conversationId: 'r1', status, task: { kind: 'custom', text }, counters: {}, finalSummary })
+  const openChat = (runs) => {
+    nav.params = new URLSearchParams('run=r1')
+    api.getConversation.mockResolvedValue({ data: { conversation: { id: 'r1', runCount: runs.length }, runs } })
+    api.getRun.mockImplementation((pid, id) => Promise.resolve({ data: { run: runs.find((r) => r.id === id), steps: [], proposals: [] } }))
+  }
+
+  it('an open chat shows every message in order; the next message continues THIS chat (conversationId) and stays here', async () => {
+    openChat([turn('r1', 'How many open issues do I have?'), turn('r1b', 'Which matter most?')])
+    api.startRun.mockResolvedValue({ data: { runId: 'r1c', run: { id: 'r1c', conversationId: 'r1' } } })
+    wrap(<AgentChatPage />)
+    expect(await screen.findByText('Answer to Which matter most?')).toBeTruthy()
+    expect(await screen.findByText('Answer to How many open issues do I have?')).toBeTruthy()
+    const turns = screen.getAllByRole('region', { name: /^Message:/ })
+    expect(turns.map((t) => t.getAttribute('aria-label'))).toEqual(['Message: How many open issues do I have?', 'Message: Which matter most?'])
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('How many open issues do I have?')
+    expect(screen.queryByText(/A new message starts a new chat/)).toBe(null)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message odito' }), { target: { value: 'Fix the first one please' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(api.startRun).toHaveBeenCalledWith('p1', { kind: 'custom', text: 'Fix the first one please', maxProposals: 3, conversationId: 'r1' }))
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Message odito' }).value).toBe(''))
+    expect(nav.push).not.toHaveBeenCalled()
+    // "New chat" leaves the chat; the next message from the home screen starts a new one (no conversationId).
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(nav.push).toHaveBeenCalledWith('/app/agent')
+  })
+
+  it('while the newest message is still working, sending is blocked with a reason', async () => {
+    openChat([turn('r1', 'How many open issues do I have?'), turn('r1b', 'Which matter most?', 'running', null)])
+    wrap(<AgentChatPage />)
+    expect(await screen.findByText(/odito is still answering/)).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message odito' }), { target: { value: 'Another question here' } })
+    expect(screen.getByRole('button', { name: 'Send' }).disabled).toBe(true)
+  })
+
+  it('a chat that no longer exists says so and offers a new chat', async () => {
+    nav.params = new URLSearchParams('run=gone')
+    api.getConversation.mockRejectedValue(Object.assign(new Error('Not found'), { response: { status: 404 } }))
+    wrap(<AgentChatPage />)
+    expect(await screen.findByText('Chat not found')).toBeTruthy()
+  })
+})
+
+describe('AgentMarkdown', () => {
+  it('renders headings, rules, lists and bold as elements; never HTML from the text', async () => {
+    const { AgentMarkdown } = await import('./parts')
+    const { container } = render(<AgentMarkdown text={'Intro line\n\n---\n\n## Summary\n\n**What I checked**\n- **Title**: new one\n- second\n1. first\n<img src=x onerror=alert(1)>'} />)
+    expect(container.querySelector('h3').textContent).toBe('Summary')
+    expect(container.querySelector('hr')).toBeTruthy()
+    expect(container.querySelectorAll('ul li').length).toBe(2)
+    expect(container.querySelectorAll('ol li').length).toBe(1)
+    expect(container.querySelector('strong').textContent).toBe('What I checked')
+    expect(container.querySelector('img')).toBe(null)
+    expect(container.textContent).not.toMatch(/\*\*|##/)
+  })
+})
+
+describe('live socket updates', () => {
+  function Live({ runId }) {
+    const { byRun } = useAgentLive('p1')
+    return <RunTurn projectId="p1" runId={runId} live={byRun[runId]} />
+  }
+  it('join the project room; status/step events refetch the run and move it through its states', async () => {
+    const run = (status, extra = {}) => ({ data: { run: { id: 'r1', projectId: 'p1', status, task: { kind: 'fix_issues', maxProposals: 2 }, counters: { steps: 1, toolCalls: 1 }, ...extra }, steps: [{ index: 0, type: 'tool_result', toolName: 'read_issues' }], proposals: [] } })
+    api.getRun.mockResolvedValue(run('running'))
+    wrap(<Live runId="r1" />)
+    // ChatGPT/Claude style: one word for what it is doing now, no tool names, no step boxes.
+    expect(await screen.findByText('Thinking…')).toBeTruthy()
+    expect(screen.queryByText(/read_issues|Read SEO issues/)).toBe(null)
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy()
+    expect(sock.joinProject).toHaveBeenCalledWith('p1')
+    act(() => { sock.handlers.get('agent:run:step')({ projectId: 'p1', runId: 'r1', index: 1, type: 'tool_use', toolName: 'read_page_seo' }) })
+    expect(await screen.findByText('Checking…')).toBeTruthy()
+    act(() => { sock.handlers.get('agent:run:step')({ projectId: 'p1', runId: 'r1', index: 2, type: 'tool_use', toolName: 'propose_meta_title' }) })
+    expect(await screen.findByText('Generating…')).toBeTruthy()
+    expect(screen.queryByRole('list', { name: 'Agent work log' })).toBe(null)
+    act(() => { sock.handlers.get('agent:run:status')({ projectId: 'other', runId: 'r1', status: 'completed' }) })
+    api.getRun.mockResolvedValue(run('completed', { finalSummary: 'I proposed a new title for /about.', stopReason: 'end_turn' }))
+    act(() => { sock.handlers.get('agent:run:status')({ projectId: 'p1', runId: 'r1', status: 'completed' }) })
+    expect(await screen.findByText('I proposed a new title for /about.')).toBeTruthy()
+    expect(screen.queryByText(/…$/)).toBe(null)
+    // Done: a quiet "Thought it through" that expands into plain lines.
+    fireEvent.click(screen.getByRole('button', { name: /Thought/ }))
+    expect(screen.getByRole('list', { name: 'Agent work log' }).textContent).toContain('Checked your data')
+    api.getRun.mockResolvedValue(run('cancelled', { stopReason: 'cancelled' }))
+    act(() => { sock.handlers.get('agent:run:status')({ projectId: 'p1', runId: 'r1', status: 'cancelled' }) })
+    expect(await screen.findByText('Run stopped')).toBeTruthy()
+  })
+
+  it('a failed run says no change was made and offers Try again', async () => {
+    api.getRun.mockResolvedValue({ data: { run: { id: 'r3', status: 'failed', error: { code: 'AGENT_BUSY' }, task: { kind: 'custom', text: 'Check my titles' }, counters: {} }, steps: [], proposals: [] } })
+    const onRetry = vi.fn()
+    wrap(<RunTurn projectId="p1" runId="r3" onRetry={onRetry} />)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('No changes were made to your site')
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    expect(onRetry).toHaveBeenCalledWith({ kind: 'custom', text: 'Check my titles' })
+  })
+
+  it('a failed background refresh keeps the conversation on screen (no full-page error)', async () => {
+    api.getRun.mockResolvedValueOnce({ data: { run: { id: 'r2', status: 'running', task: { kind: 'custom', text: 'Fix the homepage title' }, counters: {} }, steps: [], proposals: [CHANGE] } })
+    wrap(<Live runId="r2" />)
+    expect(await screen.findByTestId('permission-card')).toBeTruthy()
+    api.getRun.mockRejectedValue(Object.assign(new Error('Failed to fetch'), { status: 0 }))
+    act(() => { sock.handlers.get('agent:run:status')({ projectId: 'p1', runId: 'r2', status: 'running' }) })
+    expect(await screen.findByText(/Could not refresh this message just now/)).toBeTruthy()
+    expect(screen.getByTestId('permission-card')).toBeTruthy()
+    expect(screen.getAllByText('Fix the homepage title').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Could not load this message.')).toBe(null)
+  })
+})
+
+describe('agent avatar', () => {
+  it('shows the Odito mark (brand kit "on dark" file) on the navy tile, decorative for screen readers', async () => {
+    const { AgentAvatar } = await import('./parts')
+    const { container } = render(<AgentAvatar />)
+    const img = container.querySelector('img')
+    expect(decodeURIComponent(img.getAttribute('src'))).toContain('/logo/odito-mark-on-dark.png')
+    expect(img.getAttribute('alt')).toBe('')
+    expect(container.firstChild.getAttribute('aria-hidden')).toBe('true')
+  })
+})

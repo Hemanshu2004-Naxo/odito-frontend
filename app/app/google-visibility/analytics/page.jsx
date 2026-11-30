@@ -92,19 +92,7 @@ export default function GoogleAnalyticsPage() {
     })
   }
 
-  // Exactly one property - resolve automatically, no picker shown. Applies
-  // equally to onboarding and Change Property (nothing to duplicate).
-  useEffect(() => {
-    if (
-      pickerActive &&
-      properties.length === 1 &&
-      !selectMutation.isPending &&
-      !selectMutation.isSuccess
-    ) {
-      selectPropertyAndSync(properties[0].propertyId)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [properties, pickerActive])
+  // Choosing the property (even when there is only one) is the user's click: it starts the first sync, so opening the page never does.
 
   function handleOpenChangeProperty() {
     setChangePropertyOpen(true)
@@ -132,7 +120,8 @@ export default function GoogleAnalyticsPage() {
   const conversionsQuery = useAnalyticsConversions(projectId, range, { enabled: selected })
   const conversions = conversionsQuery.data?.data
 
-  const realtimeQuery = useAnalyticsRealtime(projectId, { enabled: selected })
+  const [realtimeOn, setRealtimeOn] = useState(false)
+  const realtimeQuery = useAnalyticsRealtime(projectId, { enabled: selected && realtimeOn })
   const realtime = realtimeQuery.data?.data
 
   const activityQuery = useAnalyticsActivity(projectId, { enabled: selected })
@@ -246,6 +235,7 @@ export default function GoogleAnalyticsPage() {
     <div className="flex flex-1 flex-col gap-[18px] pb-10">
       <AnalyticsHeader
         connected={connected}
+        selected={selected}
         propertyName={property?.propertyName}
         lastSyncedAt={status?.lastSyncAt}
         syncing={syncMutation.isPending}
@@ -269,6 +259,12 @@ export default function GoogleAnalyticsPage() {
       />
 
       <AnalyticsFilters range={range} onRangeChange={setRange} />
+
+      {trendsQuery.error?.code === 'NOT_SYNCED' ? (
+        <p role="status" className="m-0 rounded-[12px] border border-info-border bg-info-surface px-4 py-3 text-[13px] text-foreground" data-testid="an-not-synced">
+          No saved Analytics report for this range yet. Press <strong>Sync</strong> to collect every range; after that, switching ranges reads the saved reports.
+        </p>
+      ) : null}
 
       <AnKpis
         visitors={trends?.totals ? trends.totals.users : null}
@@ -312,13 +308,18 @@ export default function GoogleAnalyticsPage() {
         <BrowserOSCard browsers={breakdowns?.browsers || []} operatingSystems={breakdowns?.operatingSystems || []} loading={breakdownsQuery.isLoading} />
       </div>
 
-      <RealtimeUsersCard
+      {!realtimeOn ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-section border border-line bg-card p-4 text-[13px] text-text-soft" data-testid="an-realtime-ask">
+          <span>Realtime visitors are read live from Google Analytics when you ask.</span>
+          <button type="button" onClick={() => setRealtimeOn(true)} className="rounded-control border border-line px-3 py-1.5 font-bold text-foreground hover:border-line-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40" data-testid="an-realtime-check">Check now</button>
+        </div>
+      ) : <RealtimeUsersCard
         activeUsers={realtime?.activeUsers}
         topPages={realtime?.topPages || []}
         topCountries={realtime?.topCountries || []}
         deviceSplit={realtime?.deviceSplit || []}
         loading={realtimeQuery.isLoading}
-      />
+      />}
 
       <EventsCard events={events?.events || []} rangeLabel={rangeLabel} loading={eventsQuery.isLoading} />
 

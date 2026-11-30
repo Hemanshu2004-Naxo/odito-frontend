@@ -6,6 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 // Only the HTTP layer is mocked: the real hook (window rules), query keys, mapping and components run.
 const svc = vi.hoisted(() => ({ getSection: vi.fn() }))
 const project = vi.hoisted(() => ({ current: { _id: "p1", main_url: "https://www.asgeyehospital.com" } }))
+const scanSvc = vi.hoisted(() => ({ saved: {}, compare: null }))
+vi.mock("@/services/seoScanService", async () => {
+  const { comparisonAnswer } = await import("@/test-utils/reportComparison")
+  scanSvc.compare = vi.fn(async (_pid, q) => comparisonAnswer(q, scanSvc.saved))
+  return { default: scanSvc, seoScanService: scanSvc }
+})
 vi.mock("@/services/domainOverviewService", () => ({
   default: svc,
   domainOverviewService: svc,
@@ -15,6 +21,7 @@ vi.mock("@/services/domainOverviewService", () => ({
 vi.mock("@/contexts/ProjectContext", () => ({ useProject: () => ({ activeProject: project.current }) }))
 
 import TrafficHistoryDashboard from "./TrafficHistoryDashboard"
+import { __resetReportRangeForTests, setReportRange } from "@/hooks/useReportRange"
 import { withPageHeader } from "@/test-utils/pageHeader"
 import { REAL_ITEMS, OLDER_ITEMS, envelope } from "./testFixtures"
 
@@ -23,9 +30,12 @@ const win12 = () => ok(envelope(REAL_ITEMS, 12))
 const win24 = () => ok(envelope([...REAL_ITEMS, ...OLDER_ITEMS], 24))
 const apiError = (message, { status = 502, code = "PROVIDER_UNAVAILABLE" } = {}) => Object.assign(new Error(message), { status, code })
 
-/** Default server: 12 months unless 24 is asked for. Override per test. */
-function serve(impl) {
-  svc.getSection.mockImplementation(impl || (async (_pid, _section, opts) => (opts?.months === 24 ? win24() : win12())))
+// The saved current figures (rank-overview) are the newest month's, saved on Oct 27, 2026.
+const rank = () => ok({ section: "rank-overview", target: "asgeyehospital.com", market: { location: "India", language: "English" }, fetchedAt: "2026-10-27T05:42:19.355Z", result: { organic: REAL_ITEMS[0] } })
+
+/** Default server: the 12-month history and the current figures. `impl` answers the history; override per test. */
+function serve(impl, rankImpl = rank) {
+  svc.getSection.mockImplementation(async (pid, section, opts) => (section === "rank-overview" ? rankImpl() : (impl ?? win12)(pid, section, opts)))
 }
 const calls = () => svc.getSection.mock.calls.map(([pid, section, opts]) => ({ pid, section, refresh: Boolean(opts?.refresh), months: opts?.months }))
 
@@ -35,8 +45,6 @@ function renderPage() {
 }
 
 const rows = () => within(screen.getByTestId("th-table")).getAllByTestId("th-row")
-const range = (n) => within(screen.getByTestId("th-range")).getByRole("button", { name: `${n} months` })
-const pressed = (n) => range(n).getAttribute("aria-pressed")
 const deferred = () => { let resolve; let reject; const promise = new Promise((res, rej) => { resolve = res; reject = rej }); return { promise, resolve, reject } }
 
 beforeAll(() => {
@@ -47,14 +55,20 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks()
   project.current = { _id: "p1", main_url: "https://www.asgeyehospital.com" }
+  scanSvc.saved = {}
+  __resetReportRangeForTests()
+  // Twelve months: compared with the monthly history (no snapshot that old is saved), as the page did before the shared range existed.
+  setReportRange("12m")
   serve()
 })
 
 describe("Traffic History: loading and the header", () => {
-  test("one request to the shared history route, for the default 12-month window, without skipping the cache", async () => {
+  test("reads the shared 12-month history and the saved current figures, without skipping the cache, and the saved comparison once", async () => {
     renderPage()
     await screen.findByTestId("th-summary")
-    expect(calls()).toEqual([{ pid: "p1", section: "history", refresh: false, months: 12 }])
+    expect(calls()).toEqual([{ pid: "p1", section: "history", refresh: false, months: 12 }, { pid: "p1", section: "rank-overview", refresh: false, months: undefined }])
+    expect(scanSvc.compare).toHaveBeenCalledTimes(1)
+    expect(scanSvc.compare).toHaveBeenCalledWith("p1", { parts: ["rank-overview"], range: "12m" }, expect.anything())
   })
 
   test("the page frame is there at once and every section has its own skeleton", async () => {
@@ -65,17 +79,15 @@ describe("Traffic History: loading and the header", () => {
     expect(document.querySelectorAll(".skeleton-shimmer").length).toBeGreaterThanOrEqual(8)
     expect(screen.queryByRole("alert")).toBeNull()
     expect(screen.queryByRole("progressbar")).toBeNull()
-    expect(screen.getByRole("group", { name: "Date range" })).toBeTruthy() // the selector is usable straight away
   })
 
-  test("shows the domain, the market, the range selector (12 by default) and when the data was fetched", async () => {
+  test("shows the domain, the market and the dates shown (the range control and 'last updated' are in the report bar)", async () => {
     renderPage()
     await screen.findByTestId("th-summary")
     expect(screen.getByTestId("th-domain").textContent).toBe("asgeyehospital.com")
     expect(screen.getByTestId("th-market").textContent).toBe("Google India, English")
-    expect(screen.getByTestId("th-updated").textContent).toMatch(/^estimated from rankings, updated .*2026/)
-    expect(screen.getByTestId("th-shown").textContent).toBe("Showing Oct 25 – Oct 26")
-    expect([6, 12, 24].map(pressed)).toEqual(["false", "true", "false"])
+    expect(screen.getByTestId("th-shown").textContent).toBe("Showing October 2025 – Oct 27, 2026")
+    expect(screen.queryByRole("group", { name: "Date range" })).toBeNull()
   })
 
   test("asks for a project when none is selected", () => {
@@ -93,24 +105,24 @@ describe("Traffic History: summary cards", () => {
     const card = (k) => screen.getByTestId(`th-card-${k}`)
 
     expect(card("traffic").textContent).toMatch(/Organic traffic.*100\.9K/)
-    expect(screen.getByTestId("th-change-traffic").getAttribute("data-direction")).toBe("down")
-    expect(screen.getByTestId("th-change-traffic").textContent).toMatch(/48\.4%/)
+    expect(screen.getByTestId("th-change-traffic").getAttribute("data-state")).toBe("down")
+    expect(screen.getByTestId("th-change-traffic").textContent).toMatch(/48%/)
     expect(screen.getByTestId("th-change-traffic").className).toMatch(/text-poor-ink/)
-    expect(card("traffic").textContent).toMatch(/vs Oct 25/)
+    expect(card("traffic").textContent).toMatch(/vs\. Oct 2025/)
     expect(screen.getByTestId("th-peak-traffic").textContent).toBe("Peak 195.8K (Oct 25)")
 
     expect(card("keywords").textContent).toMatch(/4\.2K/)
-    expect(screen.getByTestId("th-change-keywords").textContent).toMatch(/71\.1%/)
+    expect(screen.getByTestId("th-change-keywords").textContent).toMatch(/71%/)
     expect(screen.getByTestId("th-peak-keywords").textContent).toBe("Peak 16.6K (Feb 26)")
 
     expect(card("value").textContent).toMatch(/\$25\.1K/)
-    expect(screen.getByTestId("th-change-value").textContent).toMatch(/60\.3%/)
+    expect(screen.getByTestId("th-change-value").textContent).toMatch(/60%/)
     expect(screen.getByTestId("th-peak-value").textContent).toBe("Peak $63.2K (Oct 25)")
 
     expect(card("top10").textContent).toMatch(/1\.5K/)
-    expect(screen.getByTestId("th-change-top10").getAttribute("data-direction")).toBe("up")
+    expect(screen.getByTestId("th-change-top10").getAttribute("data-state")).toBe("up")
     expect(screen.getByTestId("th-change-top10").className).toMatch(/text-good-ink/)
-    expect(screen.getByTestId("th-change-top10").textContent).toMatch(/20\.6%/)
+    expect(screen.getByTestId("th-change-top10").textContent).toMatch(/21%/)
     expect(screen.getByTestId("th-peak-top10").textContent).toBe("Peak 1.5K (Jan 26)")
   })
 
@@ -122,13 +134,22 @@ describe("Traffic History: summary cards", () => {
     expect(screen.getByTestId("th-label-traffic").textContent).toMatch(/Estimated from rankings × CTR/) // read out, not only on hover
   })
 
-  test("the comparison and the peak follow the selected range", async () => {
+  test("the comparison follows the selected range: a saved snapshot at or before the comparison day is the baseline", async () => {
+    scanSvc.saved = { "rank-overview": { latest: { capturedAt: "2026-10-27T05:42:19Z", values: REAL_ITEMS[0] }, comparisonDate: "2026-10-20T05:42:19Z", baseline: { capturedAt: "2026-10-20T04:00:00Z", values: { ...REAL_ITEMS[0], etv: 90000 } }, series: [{ capturedAt: "2026-10-20T04:00:00Z", values: { ...REAL_ITEMS[0], etv: 90000 } }], history: 2 } }
+    setReportRange("7d")
     renderPage()
     await screen.findByTestId("th-summary")
-    fireEvent.click(range(6))
-    expect(screen.getByTestId("th-change-traffic").textContent).toMatch(/31\.2%/)
-    expect(screen.getByTestId("th-card-traffic").textContent).toMatch(/vs Apr 26/)
-    expect(screen.getByTestId("th-peak-traffic").textContent).toBe("Peak 166.6K (May 26)")
+    await waitFor(() => expect(screen.getByTestId("th-change-traffic").textContent).toMatch(/\+10\.9K \(\+12%\) vs\. Oct 20, 2026/)) // the fixture is not from this week: the real date is named
+    expect(screen.getByTestId("th-change-traffic").className).toMatch(/text-good-ink/)
+    expect(screen.getByTestId("th-change-keywords").textContent).toMatch(/No change/)
+    expect(screen.getByTestId("th-main-chart").getAttribute("data-metric")).toBe("traffic")
+  })
+
+  test("no saved baseline for a short range: 'No comparison data', never a zero", async () => {
+    setReportRange("30d")
+    renderPage()
+    await screen.findByTestId("th-summary")
+    await waitFor(() => expect(screen.getByTestId("th-change-traffic").textContent).toBe("No comparison data"))
   })
 
   test("the four cards fill the row at 200px or more each (four wide, then fewer as space runs out)", async () => {
@@ -139,63 +160,14 @@ describe("Traffic History: summary cards", () => {
   })
 })
 
-describe("Traffic History: the date range never costs more than it must", () => {
-  test("6 and 12 months are slices of the data already loaded — switching makes NO new request", async () => {
+describe("Traffic History: changing the range only reads saved data", () => {
+  test("each range is one saved-comparison read; the history and the current figures are not asked again, and nothing is collected", async () => {
     renderPage()
     await screen.findByTestId("th-summary")
-    expect(rows()).toHaveLength(13)
-    fireEvent.click(range(6))
-    expect(rows()).toHaveLength(7)
-    expect(pressed(6)).toBe("true")
-    fireEvent.click(range(12))
-    expect(rows()).toHaveLength(13)
-    fireEvent.click(range(6))
-    fireEvent.click(range(12))
-    expect(calls()).toHaveLength(1)
-  })
-
-  test("24 months fetches ONCE (and says so while it loads); after that every range is a slice", async () => {
-    const pending = deferred()
-    serve(async (_pid, _section, opts) => (opts?.months === 24 ? pending.promise : win12()))
-    renderPage()
-    await screen.findByTestId("th-summary")
-
-    fireEvent.click(range(24))
-    await screen.findByText("Loading 24 months of history…")
-    expect(calls().slice(1)).toEqual([{ pid: "p1", section: "history", refresh: false, months: 24 }])
-    expect(pressed(24)).toBe("true")
-    expect(rows()).toHaveLength(13) // what is already loaded stays on screen meanwhile
-    expect(screen.queryByRole("alert")).toBeNull()
-
-    await act(async () => { pending.resolve(win24()) })
-    await waitFor(() => expect(rows()).toHaveLength(25))
-    expect(screen.queryByText("Loading 24 months of history…")).toBeNull()
-
-    for (const n of [12, 6, 24, 12, 24]) {
-      fireEvent.click(range(n))
-      expect(rows()).toHaveLength(n + 1)
-    }
-    expect(calls()).toHaveLength(2) // the 12-month load and the single 24-month load
-  })
-
-  test("a failed 24-month load shows an error with Retry, and 12 months still works without any new request", async () => {
-    serve(async (_pid, _section, opts) => { if (opts?.months === 24) throw apiError("The data service took too long to respond. Please try again.", { status: 504, code: "PROVIDER_TIMEOUT" }); return win12() })
-    renderPage()
-    await screen.findByTestId("th-summary")
-    fireEvent.click(range(24))
-    expect((await screen.findAllByRole("alert"))[0].textContent).toMatch(/took too long to respond/)
-    fireEvent.click(range(12))
-    await screen.findByTestId("th-summary")
-    expect(rows()).toHaveLength(13)
-    expect(calls()).toHaveLength(2) // 12, then the failed 24: going back to 12 did not call again
-  })
-
-  test("the same API 2 route serves both pages: only the history section is ever requested", async () => {
-    renderPage()
-    await screen.findByTestId("th-summary")
-    fireEvent.click(range(24))
-    await waitFor(() => expect(rows()).toHaveLength(25))
-    expect(new Set(calls().map((c) => c.section))).toEqual(new Set(["history"]))
+    for (const r of ["7d", "30d", "90d", "12m", "7d"]) await act(async () => { setReportRange(r) })
+    await waitFor(() => expect(scanSvc.compare).toHaveBeenCalledTimes(4)) // 12m was already read; 7d again is cached
+    expect(calls()).toHaveLength(2)
+    expect(calls().every((c) => c.refresh === false)).toBe(true)
   })
 })
 
@@ -212,7 +184,7 @@ describe("Traffic History: charts", () => {
   test("every section has a titled card", async () => {
     renderPage()
     await screen.findByTestId("th-summary")
-    for (const name of ["Estimated organic traffic per month", "Where keywords ranked each month", "Keyword movement each month", "Month by month"]) {
+    for (const name of ["Traffic: last 12 months", "Where keywords ranked each month", "Keyword movement each month", "Month by month"]) {
       expect(screen.getByRole("heading", { name })).toBeTruthy()
     }
     for (const id of ["th-main-chart", "th-distribution-chart", "th-movement-chart"]) expect(screen.getByTestId(id)).toBeTruthy()
@@ -229,23 +201,21 @@ describe("Traffic History: charts", () => {
     expect(card("traffic").getAttribute("aria-pressed")).toBe("false")
     expect(card("traffic").textContent).not.toMatch(/On chart/)
     expect(screen.getByTestId("th-main-chart").getAttribute("data-metric")).toBe("keywords")
-    expect(screen.getByRole("heading", { name: "Ranking keywords per month" })).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Keywords: last 12 months" })).toBeTruthy()
     fireEvent.click(card("top10"))
-    expect(screen.getByRole("heading", { name: "Keywords in Google top 10 per month" })).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Top 10 keywords: last 12 months" })).toBeTruthy()
   })
 
-  test("the month strip starts on the latest month and the arrows step through the range", async () => {
+  test("the strip starts on the current figures and the arrows step through the points", async () => {
     renderPage()
     await screen.findByTestId("th-summary")
-    expect(screen.getByTestId("th-month-label").textContent).toBe("Oct 26")
+    expect(screen.getByTestId("th-month-label").textContent).toBe("Oct 27")
     expect(screen.getByTestId("th-month-traffic").textContent).toMatch(/^100\.9K.*62\.3%/)
-    expect(screen.getByRole("button", { name: "Next month" }).disabled).toBe(true)
-    fireEvent.click(screen.getByRole("button", { name: "Previous month" }))
-    fireEvent.click(screen.getByRole("button", { name: "Previous month" }))
+    expect(screen.getByRole("button", { name: "Next point" }).disabled).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: "Previous point" }))
+    fireEvent.click(screen.getByRole("button", { name: "Previous point" }))
     expect(screen.getByTestId("th-month-label").textContent).toBe("Aug 26")
     expect(screen.getByTestId("th-month-traffic").textContent).toMatch(/31\.1%/)
-    fireEvent.click(range(6)) // Aug 26 is still in the last 6 months: the choice stays
-    expect(screen.getByTestId("th-month-label").textContent).toBe("Aug 26")
   })
 
   test("the story box names the peak, the drop since, and the biggest fall", async () => {
@@ -368,17 +338,15 @@ describe("Traffic History: CSV export", () => {
     return { lines: text.replace(/^﻿/, "").split("\r\n"), download }
   }
 
-  test("exports the table for the selected range, in the order shown, with the file named after the domain and range", async () => {
+  test("exports the monthly table, in the order shown, with the file named after the domain", async () => {
     renderPage()
     await screen.findByTestId("th-summary")
-    fireEvent.click(range(6))
     const { lines, download } = await exportedText()
     expect(lines[0]).toBe("Month,Est. traffic,Traffic change %,Keywords,Keywords change %,Traffic value (USD),#1,#2–3,#4–10,#11–20,New,Up,Down,Lost")
-    expect(lines).toHaveLength(8) // header + 7 months
+    expect(lines).toHaveLength(14) // header + 13 months
     expect(lines[1]).toMatch(/^2026-10,100942,62\.3,4166,/)
-    expect(lines.at(-1)).toMatch(/^2026-04,/)
-    expect(download).toBe("traffic-history_asgeyehospital.com_6-months.csv")
-    expect(await screen.findByText("Exported 7 months.")).toBeTruthy()
+    expect(download).toBe("traffic-history_asgeyehospital.com_12-months.csv")
+    expect(await screen.findByText("Exported 13 months.")).toBeTruthy()
   })
 
   test("follows the current sort", async () => {
@@ -394,7 +362,8 @@ describe("Traffic History: CSV export", () => {
 describe("Traffic History: every section fails and recovers on its own", () => {
   test("an error shows inline in each section, with Retry, and Retry asks again", async () => {
     let healthy = false
-    serve(async () => { if (!healthy) throw apiError("The data service is temporarily unavailable. Please try again later."); return win12() })
+    const fail = () => { if (!healthy) throw apiError("The data service is temporarily unavailable. Please try again later.") }
+    serve(async () => { fail(); return win12() }, async () => { fail(); return rank() })
     renderPage()
     const alerts = await screen.findAllByRole("alert")
     expect(alerts).toHaveLength(5) // summary, 3 charts, table
@@ -404,21 +373,21 @@ describe("Traffic History: every section fails and recovers on its own", () => {
     }
     expect(screen.getByRole("heading", { name: "Month by month" })).toBeTruthy() // the sections' frames stay
     healthy = true
-    fireEvent.click(within(alerts[0]).getByRole("button", { name: "Retry" }))
+    for (const a of screen.getAllByRole("alert")) fireEvent.click(within(a).getByRole("button", { name: "Retry" }))
     await screen.findByTestId("th-summary")
-    expect(screen.queryByRole("alert")).toBeNull()
+    await waitFor(() => expect(screen.queryAllByRole("alert")).toHaveLength(0))
     expect(rows()).toHaveLength(13)
-    expect(calls()).toHaveLength(2)
   })
 
   test("an offline request gets a plain connectivity message", async () => {
-    serve(async () => { throw new Error("Failed to fetch") })
+    serve(async () => { throw new Error("Failed to fetch") }, async () => { throw new Error("Failed to fetch") })
     renderPage()
     expect((await screen.findAllByRole("alert"))[0].textContent).toMatch(/Couldn't reach Odito/)
   })
 
   test("a project without a public domain gets one message, not six errors", async () => {
-    serve(async () => { throw apiError("The project's website does not have a public domain name", { status: 422, code: "INVALID_TARGET" }) })
+    const invalid = async () => { throw apiError("The project's website does not have a public domain name", { status: 422, code: "INVALID_TARGET" }) }
+    serve(invalid, invalid)
     renderPage()
     expect(await screen.findByText(/does not have a public domain name, so its traffic history cannot be loaded/)).toBeTruthy()
     expect(screen.getAllByRole("alert")).toHaveLength(1)
@@ -427,19 +396,20 @@ describe("Traffic History: every section fails and recovers on its own", () => {
   })
 })
 
-describe("Traffic History: not enough data", () => {
-  test("fewer than 2 months shows one friendly message instead of charts", async () => {
-    serve(async () => ok(envelope([REAL_ITEMS[0]], 12)))
+describe("Traffic History: no saved data", () => {
+  test("nothing saved at all: one message pointing at Refresh, no charts, nothing collected", async () => {
+    const missing = async () => { throw Object.assign(new Error("No saved results for this view yet."), { status: 404, code: "NOT_SCANNED" }) }
+    serve(missing, missing)
     renderPage()
-    expect(await screen.findByText("Not enough history yet for this domain.")).toBeTruthy()
-    for (const id of ["th-summary", "th-main-chart", "th-distribution-chart", "th-movement-chart", "th-table"]) expect(screen.queryByTestId(id)).toBeNull()
-    expect(screen.queryByRole("alert")).toBeNull()
-    expect(screen.getByRole("group", { name: "Date range" })).toBeTruthy() // the user can still widen the range
+    expect(await screen.findByText(/No saved traffic data yet for this domain/)).toBeTruthy()
+    for (const id of ["th-summary", "th-main-chart", "th-table"]) expect(screen.queryByTestId(id)).toBeNull()
   })
 
-  test("no months at all is the same message", async () => {
+  test("only the current figures saved: the cards show them, the monthly charts say there is no history", async () => {
     serve(async () => ok(envelope([], 12)))
     renderPage()
-    expect(await screen.findByText("Not enough history yet for this domain.")).toBeTruthy()
+    await screen.findByTestId("th-summary")
+    expect(screen.getByTestId("th-card-traffic").textContent).toMatch(/100\.9K/)
+    expect(screen.getByTestId("th-change-traffic").textContent).toBe("No comparison data")
   })
 })

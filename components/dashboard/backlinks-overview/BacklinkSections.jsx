@@ -8,6 +8,7 @@ import OverviewCard from "../domain-overview/OverviewCard"
 import { StatBox, StatGrid } from "@/components/ui/stat-box"
 import { SectionBoundary, SectionError, Skel } from "../domain-overview/SectionState"
 import { MISSING, formatCompact, formatExact, formatPercent1 } from "../domain-overview/format"
+import { ReportDelta } from "../reporting/MetricDelta"
 import { LINKS } from "./constants"
 import { SOURCE_VIEWS, buildFixList, buildFollowRows, buildSourceView, mainAndIps, perSite } from "./backlinkInsights"
 
@@ -19,9 +20,10 @@ const dash = (v) => (v === null || v === undefined ? MISSING : v)
 
 /**
  * The six key-number boxes (design reference "Backlink overview"): Domain rank, Backlinks, Linking sites (with the new / lost count of the
- * last 30 days), Broken backlinks, Spam score, Anchors. Each box that has a list behind it is a link to it.
+ * last 30 days), Broken backlinks, Spam score, Anchors, each with its change since the start of the selected range (`comparison` is null for
+ * the Lost / All / Dofollow views: only the default view is saved over time). Each box that has a list behind it is a link to it.
  */
-export function KeyNumbers({ state, summary: s, extras }) {
+export function KeyNumbers({ state, summary: s, extras, comparison }) {
   const loading = !state || state.status === "loading"
   if (state?.status === "error") return <SectionError message={state.error?.message} onRetry={state.refetch} />
   const t = s?.totals ?? {}
@@ -41,6 +43,7 @@ export function KeyNumbers({ state, summary: s, extras }) {
           accent="var(--blue)"
           value={loading ? sk : <span title={formatExact(s?.rank)} data-testid="bo-rank-value">{formatCompact(s?.rank)}</span>}
           unit={`/ ${(s?.rankMax ?? 1000).toLocaleString("en-US")}`}
+          delta={loading ? null : <ReportDelta comparison={comparison} part="backlinks" field="rank" current={s?.rank} percent={false} testId="bo-rank-delta" />}
           sub="Strength of sites linking to you"
         />
       </div>
@@ -51,6 +54,7 @@ export function KeyNumbers({ state, summary: s, extras }) {
         ariaLabel="Backlinks: open the Backlinks list"
         testId="bo-kpi-backlinks"
         value={loading ? sk : <span title={formatExact(t.backlinks)} data-testid="bo-kpi-backlinks-value">{formatCompact(t.backlinks)}</span>}
+        delta={loading ? null : <ReportDelta comparison={comparison} part="backlinks" field="backlinks" current={t.backlinks} testId="bo-kpi-backlinks-delta" />}
         sub={loading ? "" : <span data-testid="bo-kpi-backlinks-caption">{perSite(d.backlinksPerDomain) ?? MISSING}</span>}
       />
       <StatBox
@@ -60,11 +64,13 @@ export function KeyNumbers({ state, summary: s, extras }) {
         ariaLabel="Linking sites: open the Referring Domains page"
         testId="bo-kpi-domains"
         value={loading ? sk : <span title={formatExact(t.referringDomains)} data-testid="bo-kpi-domains-value">{formatCompact(t.referringDomains)}</span>}
-        delta={l.status === "loading" ? null : l.status === "success" && l.data
-          ? <span title={netText ?? undefined} data-testid="bo-kpi-last30-value">+{formatExact(l.data.new)} new · −{formatExact(l.data.lost)} lost in 30 days</span>
-          : null}
-        deltaClassName="text-good-ink-strong"
-        sub={loading ? "" : <span data-testid="bo-kpi-domains-caption">{mainAndIps(t.referringMainDomains, t.referringIps) ?? MISSING}</span>}
+        delta={loading ? null : <ReportDelta comparison={comparison} part="backlinks" field="referring_domains" current={t.referringDomains} testId="bo-kpi-domains-delta" />}
+        sub={loading ? "" : (
+          <>
+            <span data-testid="bo-kpi-domains-caption">{mainAndIps(t.referringMainDomains, t.referringIps) ?? MISSING}</span>
+            {l.status === "success" && l.data ? <span className="block" title={netText ?? undefined} data-testid="bo-kpi-last30-value">+{formatExact(l.data.new)} new · −{formatExact(l.data.lost)} lost in 30 days</span> : null}
+          </>
+        )}
       />
       <StatBox
         label="Broken backlinks"
@@ -74,6 +80,7 @@ export function KeyNumbers({ state, summary: s, extras }) {
         testId="bo-kpi-broken"
         valueClassName={broken ? "text-poor-ink" : undefined}
         value={loading ? sk : <span title={formatExact(t.brokenBacklinks)} data-testid="bo-kpi-broken-value" className={broken ? "text-poor-ink" : undefined}>{formatCompact(t.brokenBacklinks)}</span>}
+        delta={loading ? null : <ReportDelta comparison={comparison} part="backlinks" field="broken_backlinks" current={t.brokenBacklinks} good="down" testId="bo-kpi-broken-delta" />}
         sub={loading ? "" : <span data-testid="bo-kpi-broken-caption">{d.brokenBacklinksPercent === null || d.brokenBacklinksPercent === undefined ? MISSING : `${formatPercent1(d.brokenBacklinksPercent)} point to error pages`}</span>}
       />
       <div className="grid" data-testid="bo-spam">
@@ -84,8 +91,8 @@ export function KeyNumbers({ state, summary: s, extras }) {
           ariaLabel="Spam score: open the Referring Domains page"
           value={loading ? sk : <span data-testid="bo-spam-value">{dash(spam?.score)}</span>}
           unit="/ 100"
-          delta={spam?.band ? <span className={SPAM_TEXT[spam.band.key]} data-testid="bo-spam-badge" data-band={spam.band.key}>{spam.band.label}</span> : null}
-          sub={loading ? "" : <span data-testid="bo-spam-site">From the sites linking to you · your own site scores {dash(spam?.siteScore)}</span>}
+          delta={loading ? null : <ReportDelta comparison={comparison} part="backlinks" field="backlinks_spam_score" current={spam?.score} good="down" percent={false} testId="bo-spam-delta" />}
+          sub={loading ? "" : <span data-testid="bo-spam-site">{spam?.band ? <><strong className={SPAM_TEXT[spam.band.key]} data-testid="bo-spam-badge" data-band={spam.band.key}>{spam.band.label}</strong> · </> : null}From the sites linking to you · your own site scores {dash(spam?.siteScore)}</span>}
         />
       </div>
       <StatBox

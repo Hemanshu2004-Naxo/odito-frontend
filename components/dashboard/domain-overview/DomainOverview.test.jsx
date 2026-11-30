@@ -7,6 +7,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 const svc = vi.hoisted(() => ({ getSection: vi.fn() }))
 const settingsSvc = vi.hoisted(() => ({ get: vi.fn() }))
 const mineSvc = vi.hoisted(() => ({ list: vi.fn(async () => ({ success: true, data: { competitors: [], limit: 100 } })), get: vi.fn(), refresh: vi.fn() }))
+const scanSvc = vi.hoisted(() => ({ saved: {}, compare: null }))
+vi.mock("@/services/seoScanService", async () => {
+  const { comparisonAnswer } = await import("@/test-utils/reportComparison")
+  scanSvc.compare = vi.fn(async (_pid, q) => comparisonAnswer(q, scanSvc.saved))
+  return { default: scanSvc, seoScanService: scanSvc }
+})
 vi.mock("@/services/myCompetitorsService", () => ({ default: mineSvc, myCompetitorsService: mineSvc }))
 const anchorSvc = vi.hoisted(() => ({ get: vi.fn(), data: { saved: false, brand_terms: [], target_keywords: [] } }))
 const project = vi.hoisted(() => ({ current: { _id: "p1", main_url: "https://www.asgeyehospital.com" } }))
@@ -24,6 +30,7 @@ const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({ useRouter: () => router }))
 
 import DomainOverviewDashboard from "./DomainOverviewDashboard"
+import { __resetReportRangeForTests, setReportRange } from "@/hooks/useReportRange"
 import { withPageHeader } from "@/test-utils/pageHeader"
 import ComingSoon from "./ComingSoon"
 import {
@@ -78,7 +85,15 @@ beforeEach(() => {
   settingsSvc.get.mockResolvedValue({ success: true, data: { tracked: [], excluded: [], limits: { tracked: 10, excluded: 1000 } } })
   anchorSvc.data = { saved: false, brand_terms: [], target_keywords: [] }
   anchorSvc.get.mockImplementation(async () => ({ success: true, data: anchorSvc.data }))
+  scanSvc.saved = {}
+  __resetReportRangeForTests()
+  setReportRange("12m") // the monthly history draws the chart (no snapshot a year old is saved)
   answer()
+})
+
+const SNAP = (capturedAt, organic, backlinks) => ({
+  "rank-overview": { latest: null, comparisonDate: null, baseline: { capturedAt, values: organic }, series: [{ capturedAt, values: organic }], history: 2 },
+  ...(backlinks ? { backlinks: { latest: null, comparisonDate: null, baseline: { capturedAt, values: backlinks }, series: [], history: 2 } } : {}),
 })
 
 describe("Domain Overview: loading", () => {
@@ -113,8 +128,7 @@ describe("Domain Overview: header", () => {
     await screen.findByText("100.4K")
     expect(screen.getByTestId("do-domain").textContent).toBe("asgeyehospital.com")
     expect(screen.getByTestId("do-market").textContent).toBe("Google India · English")
-    expect(screen.getByTestId("do-updated").textContent).toMatch(/^Updated .*2026/) // the time itself is shown in the viewer's locale
-    expect(screen.getByTestId("do-updated").getAttribute("title")).toMatch(/History: /) // each section's own time
+    expect(screen.queryByTestId("do-updated")).toBeNull() // "last updated" is the report bar's, once
   })
 })
 
@@ -139,24 +153,39 @@ describe("Domain Overview: KPI cards", () => {
     expect(document.getElementById(hint.getAttribute("aria-describedby")).textContent).toBe("Estimated from rankings × CTR")
   })
 
-  test("month-over-month change: green with an up arrow when up, red when down", async () => {
+  test("each card compares with the saved baseline of the range: arrow follows the value, colour follows good / bad, the label names the date", async () => {
+    setReportRange("7d")
+    scanSvc.saved = SNAP("2026-10-20T05:00:00Z", { etv: 80000, count: 4139, estimated_paid_traffic_cost: 30000 }, { rank: 360, backlinks: 18297, referring_domains: 4000 })
     renderPage()
     await screen.findByText("100.4K")
-    const up = within(kpi("traffic")).getByTestId("do-delta")
-    expect(up.textContent).toMatch(/61\.4%/)
-    expect(up.getAttribute("data-direction")).toBe("up")
-    expect(within(kpi("traffic")).getByTestId("do-kpi-figure").className).not.toMatch(/text-poor-ink/)
-    expect(up.getAttribute("title")).toBe("vs Sep 26")
+    const traffic = await within(kpi("traffic")).findByTestId("do-delta-traffic")
+    await waitFor(() => expect(traffic.getAttribute("data-state")).toBe("up"))
+    expect(traffic.getAttribute("data-tone")).toBe("good")
+    expect(traffic.textContent).toMatch(/↑ Up \+20\.4K \(\+26%\) vs\. Oct 20, 2026/)
+    expect(within(kpi("keywords")).getByTestId("do-delta-keywords").getAttribute("data-state")).toBe("flat") // 4,139 both times: a neutral dash
+    expect(within(kpi("keywords")).getByTestId("do-delta-keywords").textContent).toMatch(/^— No change/)
+    expect(within(kpi("value")).getByTestId("do-delta-value").textContent).toMatch(/−\$5,480/)
+    expect(within(kpi("value")).getByTestId("do-delta-value").getAttribute("data-tone")).toBe("bad")
+    expect(within(kpi("rank")).getByTestId("do-delta-rank").textContent).toMatch(/^↓ Down −8 vs\./) // a rank change has no percentage
+    expect(within(kpi("refdomains")).getByTestId("do-delta-refdomains").getAttribute("data-tone")).toBe("bad")
   })
 
-  test("a fall is red", async () => {
-    answer({ "rank-overview": rankOverview({ organic: organic({ etv: 50000, count: 3000 }) }) })
+  test("no saved baseline that old: 'No comparison data', never a zero or −0", async () => {
+    setReportRange("30d")
     renderPage()
-    await screen.findByText("50K")
-    const down = within(kpi("traffic")).getByTestId("do-delta")
-    expect(down.getAttribute("data-direction")).toBe("down")
-    expect(within(kpi("traffic")).getByTestId("do-kpi-figure").className).toMatch(/text-poor-ink/)
-    expect(down.textContent).toMatch(/19\.6%/)
+    await screen.findByText("100.4K")
+    await waitFor(() => expect(within(kpi("traffic")).getByTestId("do-delta-traffic").textContent).toBe("No comparison data"))
+    for (const name of ["rank", "backlinks", "refdomains"]) expect(within(kpi(name)).getByText("No comparison data")).toBeTruthy()
+    expect(screen.getByTestId("do-kpis").textContent).not.toMatch(/−0|-0 /)
+  })
+
+  test("a change smaller than the figure's precision is no change, not '−0 (−1.4%)'", async () => {
+    setReportRange("7d")
+    scanSvc.saved = SNAP("2026-10-20T05:00:00Z", { etv: 100412.4, count: 4139 }, null)
+    answer({ "rank-overview": rankOverview({ organic: organic({ etv: 100412.1 }) }) })
+    renderPage()
+    await screen.findByText("100.4K")
+    await waitFor(() => expect(within(kpi("traffic")).getByTestId("do-delta-traffic").getAttribute("data-state")).toBe("flat"))
   })
 
   test("Referring Domains opens the existing Referring Domains page", async () => {
@@ -204,10 +233,12 @@ describe("Domain Overview: charts", () => {
     fireEvent.click(within(group).getByRole("button", { name: "Keywords" }))
     expect(within(group).getByRole("button", { name: "Keywords" }).getAttribute("aria-pressed")).toBe("true")
     expect(within(group).getByRole("button", { name: "Traffic" }).getAttribute("aria-pressed")).toBe("false")
-    const table = screen.getByRole("table", { name: "Organic traffic and ranking keywords by month" })
+    const table = screen.getByRole("table", { name: "Organic traffic and ranking keywords by date" })
     const months = within(table).getAllByRole("row").slice(1).map((r) => r.querySelector("th").textContent)
-    expect(months).toEqual(["Jul 26", "Aug 26", "Sep 26", "Oct 26"])
+    // The saved months, then the current saved figures (Oct 27) as the last point: the chart ends where the cards are.
+    expect(months).toEqual(["July 2026", "August 2026", "September 2026", "Oct 27, 2026"])
     expect(within(table).getAllByRole("row")[1].textContent).toMatch(/110,567.*3,758/)
+    expect(screen.getByTestId("do-trend-chart").getAttribute("data-source")).toBe("monthly")
   })
 
   test("keyword positions: the Top 10 headline and a list of the six buckets, each a link to the matching Organic Keywords range", async () => {
@@ -385,8 +416,7 @@ describe("Domain Overview: every section fails on its own", () => {
     expect(screen.getByTestId("do-competitors-card")).toBeTruthy()
     // the headline traffic survives; only its trend is unavailable
     expect(within(kpi("traffic")).getByText("100.4K")).toBeTruthy()
-    expect(within(kpi("traffic")).getByText("Trend unavailable")).toBeTruthy()
-    expect(within(kpi("traffic")).queryByTestId("do-delta")).toBeNull()
+    expect(within(kpi("traffic")).getByText("Comparison unavailable")).toBeTruthy()
   })
 
   test("Retry refetches only that section, and the section recovers", async () => {
@@ -452,7 +482,7 @@ describe("Domain Overview: empty states", () => {
     })
     renderPage()
     expect(await screen.findAllByText("No ranking data yet for this domain.")).toHaveLength(1) // the positions card
-    expect(screen.getByText("No traffic history yet for this domain.")).toBeTruthy()
+    expect(screen.getByText("No saved traffic for this range yet.")).toBeTruthy()
     expect(screen.getByText("No ranking keywords yet for this domain.")).toBeTruthy()
     expect(screen.getByTestId("do-competitors-empty")).toBeTruthy()
     for (const name of ["traffic", "keywords", "value"]) {
@@ -466,12 +496,11 @@ describe("Domain Overview: empty states", () => {
 })
 
 describe("Domain Overview: automatic data (no manual refresh)", () => {
-  test("the header has no Refresh button, and the page never asks the server to skip its cache (collection and refresh are automatic)", async () => {
+  test("the page itself has no Refresh button (it is in the report bar), and it never asks the server to skip its cache", async () => {
     renderPage()
     await screen.findByText("100.4K")
     expect(screen.queryByRole("button", { name: /^refresh/i })).toBeNull()
     expect(screen.queryByRole("button", { name: /update data/i })).toBeNull()
-    expect(screen.getByTestId("do-updated")).toBeTruthy() // the informational "Updated …" time stays
     expect(calls().every((c) => c.refresh === false)).toBe(true)
   })
 })

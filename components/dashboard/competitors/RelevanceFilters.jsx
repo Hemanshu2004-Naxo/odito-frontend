@@ -2,6 +2,7 @@
 
 import { Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { FILTERS, scopeNote } from "./relevanceUi"
 
@@ -9,7 +10,7 @@ import { FILTERS, scopeNote } from "./relevanceUi"
  * Filter by business relevance and search by domain. It works on the competitors ALREADY LOADED on this page only, and says so: the
  * provider's list, its paging and its sorting are untouched, and nothing is excluded from the results.
  */
-export default function RelevanceFilters({ filter, onFilter, search, onSearch, counts, loaded, total, shown, disabled }) {
+export default function RelevanceFilters({ filter, onFilter, search, onSearch, counts, loaded, total, shown, disabled, unchecked = 0, checking = false, onCheck }) {
   return (
     <section className="space-y-2 rounded-xl border border-border/60 bg-card px-4 py-3" aria-label="Filter competitors by business relevance" data-testid="rel-filters">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -44,6 +45,14 @@ export default function RelevanceFilters({ filter, onFilter, search, onSearch, c
         {scopeNote(loaded, total)}
         {counts?.pending ? ` ${counts.pending} still being checked.` : ""}
         {shown !== loaded ? ` Showing ${shown}.` : ""}
+        {onCheck && unchecked > 0 ? (
+          <>
+            {" "}
+            <Button type="button" size="sm" variant="outline" className="ml-1 h-7 px-2 text-xs" onClick={onCheck} disabled={checking} data-testid="rel-check">
+              {checking ? "Starting…" : `Check relevance of ${unchecked} ${unchecked === 1 ? "site" : "sites"}`}
+            </Button>
+          </>
+        ) : null}
       </p>
     </section>
   )

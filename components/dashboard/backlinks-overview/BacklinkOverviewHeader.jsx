@@ -5,8 +5,6 @@ import { Download, Loader2 } from "lucide-react"
 import { usePageHeader } from "@/components/layout/page-header-context"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
-import { formatDateTime } from "../referring-domains/format"
-import { Skel } from "../domain-overview/SectionState"
 import { Segmented } from "../traffic-history/DistributionChart"
 
 export const STATUS_OPTIONS = [
@@ -16,28 +14,27 @@ export const STATUS_OPTIONS = [
 ]
 
 /**
- * Backlink overview's header (design reference "Off-page — Backlink overview"): "Dashboard / SEO / Off-page", the title, the two-line note on the
- * right ("Updated …" / "Backlink profile since …") and Download PDF (the browser's print dialog, "Save as PDF") go to the shell header. The
- * reference's Refresh is left out: SEO data is collected automatically. On the page, the two controls: Live / Lost / All (backlinks_status_type)
+ * Backlink overview's header (design reference "Off-page — Backlink overview"): "Dashboard / SEO / Off-page", the title, the note on the
+ * right ("Backlink profile since …") and Download PDF (the browser's print dialog, "Save as PDF") go to the shell header. When the
+ * data was last updated, and Refresh, are in the report bar. On the page, the two controls: Live / Lost / All (backlinks_status_type)
  * and "Dofollow only" (backlinks_filters); a Lost view carries a banner, because every figure on the page then describes links that no longer exist.
  */
-export default function BacklinkOverviewHeader({ domain, updatedAt, since, state, update, busy }) {
+export default function BacklinkOverviewHeader({ domain, since, state, update, busy }) {
   const id = useId()
   const header = useMemo(() => ({
     title: "Backlink overview",
     breadcrumb: [{ label: "Dashboard", href: "/app/dashboard" }, { label: "SEO" }, { label: "Off-page", href: "/app/backlinks/overview" }],
-    meta: (
+    meta: since ? (
       <span className="block text-right text-[12px] leading-[1.5] text-text-faint">
-        <span className="block" data-testid="bo-updated">{updatedAt ? <>Updated {formatDateTime(updatedAt)}</> : <Skel className="inline-block h-3.5 w-36 align-middle" />}</span>
-        {since ? <span className="block" data-testid="bo-since">Backlink profile {since.charAt(0).toLowerCase()}{since.slice(1)}</span> : null}
+        <span className="block" data-testid="bo-since">Backlink profile {since.charAt(0).toLowerCase()}{since.slice(1)}</span>
       </span>
-    ),
+    ) : null,
     actions: (
       <Button type="button" variant="accent" onClick={() => window.print()} title="Opens your browser's print dialog: choose Save as PDF" className="print:hidden" data-testid="bo-pdf">
         <Download className="size-4" aria-hidden />Download PDF
       </Button>
     ),
-  }), [updatedAt, since])
+  }), [since])
   usePageHeader(header)
 
   return (

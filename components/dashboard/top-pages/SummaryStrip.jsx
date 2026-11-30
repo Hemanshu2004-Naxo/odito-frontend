@@ -3,6 +3,7 @@
 import { StatBox, StatGrid } from "@/components/ui/stat-box"
 import { Skel } from "../domain-overview/SectionState"
 import { MISSING, formatCompact, formatExact } from "../domain-overview/format"
+import { ReportDelta } from "../reporting/MetricDelta"
 import { PROFILE_SCOPE_LABEL } from "./constants"
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v)
@@ -19,7 +20,7 @@ export function workingPages(c) {
  * From three count-only requests (cached 7 days) and the Backlink Overview's own answer (no new request). WHOLE PROFILE: nothing the user
  * filters changes it. Linked pages / Error pages / Redirected / Working open the matching tab; the one open is bordered and tagged "Showing".
  */
-export default function SummaryStrip({ counts, summary, tab, onOpenTab }) {
+export default function SummaryStrip({ counts, summary, tab, onOpenTab, comparison }) {
   const c = counts.data
   const broken = summary.data?.totals.brokenBacklinks ?? null
   if ((counts.status === "loading" || summary.status === "loading") && !c) {
@@ -27,10 +28,10 @@ export default function SummaryStrip({ counts, summary, tab, onOpenTab }) {
   }
   const values = { all: c?.pages ?? null, errors: c?.errors ?? null, redirects: c?.redirects ?? null, working: workingPages(c) }
   const boxes = [
-    { key: "all", tab: "all", label: "Linked pages", sub: "Your pages other sites link to", accent: "var(--ink)" },
-    { key: "errors", tab: "errors", label: "Error pages", sub: "4xx or 5xx · links wasted", accent: "var(--poor)", bad: true },
-    { key: "redirects", tab: "redirects", label: "Redirected", sub: "3xx · links still count", accent: "var(--fair)" },
-    { key: "working", tab: "ok", label: "Working", sub: "2xx OK", accent: "var(--good)", good: true },
+    { key: "all", tab: "all", label: "Linked pages", sub: "Your pages other sites link to", accent: "var(--ink)", delta: { field: "pages" } },
+    { key: "errors", tab: "errors", label: "Error pages", sub: "4xx or 5xx · links wasted", accent: "var(--poor)", bad: true, delta: { field: "errors", good: "down" } },
+    { key: "redirects", tab: "redirects", label: "Redirected", sub: "3xx · links still count", accent: "var(--fair)", delta: { field: "redirects", good: "down" } },
+    { key: "working", tab: "ok", label: "Working", sub: "2xx OK", accent: "var(--good)", good: true, delta: { read: workingPages } },
   ]
   return (
     <div className="flex flex-col gap-2" data-testid="tp-summary">
@@ -50,6 +51,7 @@ export default function SummaryStrip({ counts, summary, tab, onOpenTab }) {
               label={b.label}
               value={<span title={isNum(values[b.key]) ? formatExact(values[b.key]) : undefined}>{show(values[b.key])}</span>}
               valueClassName={b.bad && (values.errors ?? 0) > 0 ? "text-poor-ink" : b.good ? "text-good-ink-strong" : undefined}
+              delta={<ReportDelta comparison={comparison} part="tp-counts" current={values[b.key]} testId={`tp-delta-${b.key}`} {...b.delta} />}
               sub={b.sub}
               accent={b.accent}
               pressed={pressed}
@@ -63,6 +65,7 @@ export default function SummaryStrip({ counts, summary, tab, onOpenTab }) {
           label="Wasted backlinks"
           value={<span title={isNum(broken) ? formatExact(broken) : undefined}>{show(broken)}</span>}
           valueClassName={(broken ?? 0) > 0 ? "text-poor-ink" : undefined}
+          delta={<ReportDelta comparison={comparison} part="backlinks" field="broken_backlinks" current={broken} good="down" testId="tp-delta-broken" />}
           sub="Point to error pages"
           accent="var(--poor)"
           onClick={() => onOpenTab("errors")}

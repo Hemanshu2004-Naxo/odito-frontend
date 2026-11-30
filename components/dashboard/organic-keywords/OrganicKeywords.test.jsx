@@ -6,6 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 // Only the HTTP layer is mocked: the real hook (URL state, query keys, cancellation), mapping, filter builder and components run.
 const svc = vi.hoisted(() => ({ getSection: vi.fn() }))
 const project = vi.hoisted(() => ({ current: { _id: "p1", main_url: "https://www.asgeyehospital.com" } }))
+const scanSvc = vi.hoisted(() => ({ saved: {}, compare: null }))
+vi.mock("@/services/seoScanService", async () => {
+  const { comparisonAnswer } = await import("@/test-utils/reportComparison")
+  scanSvc.compare = vi.fn(async (_pid, q) => comparisonAnswer(q, scanSvc.saved))
+  return { default: scanSvc, seoScanService: scanSvc }
+})
 vi.mock("@/services/domainOverviewService", () => ({
   default: svc,
   domainOverviewService: svc,
@@ -127,7 +133,7 @@ describe("Organic Keywords: first load", () => {
     renderPage()
     await screen.findAllByTestId("ok-row")
     expect(screen.getByTestId("ok-market").textContent).toBe("Every keyword you rank for in Google India")
-    expect(screen.getByTestId("ok-updated").textContent).toMatch(/^Updated .*2026/)
+    expect(screen.queryByTestId("ok-updated")).toBeNull() // "last updated" is the report bar's, once
     expect(screen.queryByTestId("ok-refresh")).toBeNull() // data is collected and refreshed automatically: no manual button
     expect(screen.getByTestId("ok-export")).toBeTruthy()
   })

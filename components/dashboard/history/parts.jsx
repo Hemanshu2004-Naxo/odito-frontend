@@ -1,6 +1,7 @@
 "use client"
 
 import { ArrowDown, ArrowUp, Minus } from "lucide-react"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { cn } from "@/lib/utils"
 import { formatNumber, formatPercent, formatSigned } from "@/lib/history/compare"
 
@@ -13,22 +14,7 @@ export const PERIODS = Object.freeze([
 ])
 
 export function PeriodSelect({ value, onChange, label = "Compare with" }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-border bg-background p-0.5 text-xs">
-      {PERIODS.map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          role="radio"
-          aria-checked={value === p.id}
-          onClick={() => onChange(p.id)}
-          className={cn("rounded px-2.5 py-1 font-medium transition-colors", value === p.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
-        >
-          {p.label}
-        </button>
-      ))}
-    </div>
-  )
+  return <SegmentedControl size="sm" label={label} options={PERIODS.map((p) => ({ value: p.id, label: p.label }))} value={value} onChange={onChange} className="[&>button]:h-[30px] [&>button]:px-2.5" />
 }
 
 /** A clickable count. `value` null renders "—" (unknown), a real 0 renders 0. */

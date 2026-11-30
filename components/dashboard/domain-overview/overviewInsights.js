@@ -41,6 +41,11 @@ export { describePath }
 function trafficClause(kpis, trend) {
   const change = kpis?.trafficChange
   if (!change || !isNum(change.percent)) return null
+  // The page's selected range (the cards' own comparison): "over the last 7 days" / "since Nov 2025".
+  if (change.since) {
+    if (Math.abs(change.percent) < 5) return `Google traffic is steady ${change.since}`
+    return `Google traffic is ${change.percent < 0 ? "down" : "up"} ${pct0(change.percent)} ${change.since}`
+  }
   const newest = trend?.[trend.length - 1]
   const base = newest ? trend.find((p) => monthIndexOfKey(p.key) === monthIndexOfKey(newest.key) - 1) : null
   const since = base ? monthName(base.key) : null

@@ -871,6 +871,12 @@ export default function IssueDetailView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsLegacyRecommendation, altNotApplicable, recommendationMutation.isIdle, recommendation?.id, linkedRecommendation?._id, linkedRecommendationLoading])
 
+  // "Pages affected %": an issue that carries `affected_percent` (AI hubs) shows exactly that, and "—" when it
+  // is null (no known denominator). Other callers keep their own impact / impact_percentage figure.
+  const hasAffectedPercent = Object.prototype.hasOwnProperty.call(issue, "affected_percent")
+  const affectedPct = hasAffectedPercent ? issue.affected_percent : (issue.impact || issue.impact_percentage || 0)
+  const affectedPctLabel = affectedPct === null || affectedPct === undefined ? "—" : `${affectedPct}%`
+
   // Calculate progress
   const totalUrls = fixedCount + openUrls.length
   const progress = totalUrls > 0 ? Math.round((fixedCount / totalUrls) * 100) : 0
@@ -1049,7 +1055,7 @@ export default function IssueDetailView({
             fontSize: 32,
             lineHeight: 1,
             color: "var(--cy)"
-          }}>{issue.impact || issue.impact_percentage || 0}%</div>
+          }} data-testid="issue-affected-percent">{affectedPctLabel}</div>
         </div>
         <div style={{
           background: "var(--s)",
@@ -1131,7 +1137,11 @@ export default function IssueDetailView({
           lineHeight: 1.65
         }}>
           This issue affects {issue.pages || issue.pages_affected || 0} pages
-          ({issue.impact || issue.impact_percentage || 0}% of pages analyzed).
+          {hasAffectedPercent
+            ? (affectedPct === null || affectedPct === undefined
+                ? "."
+                : ` (${affectedPct}% of the ${issue.applicable_pages} pages this check applies to).`)
+            : ` (${affectedPct}% of pages analyzed).`}
           Missing or empty attributes reduce both search engine understanding and AI citation probability.
           Fixing this is rated {issue.difficulty || "Medium"} difficulty.
         </div>

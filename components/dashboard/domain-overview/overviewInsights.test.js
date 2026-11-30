@@ -35,6 +35,8 @@ describe("buildOneLine", () => {
   test("a small change is 'steady'; growth says up", () => {
     expect(buildOneLine({ kpis: { trafficChange: { percent: 3 } }, trend: months, issues: [] }).text).toMatch(/^Google traffic is steady since September\./)
     expect(buildOneLine({ kpis: { trafficChange: { percent: 22.4 } }, trend: months, issues: [] }).text).toMatch(/^Google traffic is up 22% since September\./)
+    // With the selected range: the same period as the cards
+    expect(buildOneLine({ kpis: { trafficChange: { percent: 18.3, since: "over the last 7 days" } }, trend: months, issues: [] }).text).toMatch(/^Google traffic is up 18% over the last 7 days\./)
   })
 
   test("without a traffic change the issue alone is the line; with neither there is no banner", () => {

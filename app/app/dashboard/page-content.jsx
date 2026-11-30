@@ -16,6 +16,10 @@ import { useKeywords } from "@/hooks/useKeywordQueries"
 import { useAuditTrigger } from "@/hooks/useAuditTrigger"
 import { useDomainOverview } from "@/hooks/useDomainOverview"
 import { useDomainHub } from "@/hooks/useDomainHub"
+import { useReportComparison } from "@/hooks/useReportComparison"
+import { buildOrganicSeries } from "@/lib/reporting/organicSeries"
+import { partsOf } from "@/lib/reporting/reportParts"
+import MetricDelta from "@/components/dashboard/reporting/MetricDelta"
 import { mapDomainOverview } from "@/components/dashboard/domain-overview/mapDomainOverview"
 import { mapBacklinkSummary } from "@/components/dashboard/backlinks-overview/mapBacklinkSummary"
 import { domainFromUrl } from "@/components/dashboard/domain-overview/format"
@@ -26,6 +30,8 @@ import { scoreTone } from "@/lib/score-tone"
 import { KeyHighlights, AreaSummary, AiSearchCards, AiReadSite } from "@/components/dashboard/home/TopSections"
 import { CardRow, KeywordPositionsCard, ReviewsCard, GscTopCard, GbpActionsCard, GbpViewsCard, SpeedCard, DevicesCard, AllTrafficCard } from "@/components/dashboard/home/GoogleSections"
 import { VisibilitySection } from "@/components/dashboard/home/VisibilitySection"
+import AiOverviewSection from "@/components/dashboard/home/AiOverviewSection"
+import AiVisibilitySummary from "@/components/dashboard/home/AiVisibilitySummary"
 import { HeroCard, StartHere, WeeklyVideo } from "@/components/dashboard/home/BottomSections"
 import { DashCard } from "@/components/dashboard/home/parts"
 import {
@@ -41,6 +47,10 @@ const RANGES = [
   { value: "30", label: "30 days" },
   { value: "90", label: "90 days" },
 ]
+
+// The Dashboard's 7 / 30 / 90 days, as the reports' saved-data ranges (one comparison rule everywhere).
+const REPORT_RANGE = { 7: "7d", 30: "30d", 90: "90d" }
+const DO_PARTS = partsOf("domain-overview")
 
 const AXIS_POINTS = 5
 function axisFrom(series) {
@@ -157,6 +167,34 @@ export default function DashboardPageContent() {
   const dfsFetched = Object.values(sections).map((s) => Date.parse(s.data?.fetchedAt)).filter(Number.isFinite)
   const dfsUpdated = dfsFetched.length ? longDate(new Date(Math.max(...dfsFetched)).toISOString()) : null
   const dfsLoading = Object.values(sections).some((s) => s.status === "loading")
+  const market = firstLoaded?.market ? `Google ${firstLoaded.market.location} · ${firstLoaded.market.language}` : null
+
+  // Organic traffic and keywords compared like the reports: with the closest saved figures at or before the start of the selected range
+  // (a 90-day range without one falls back to the monthly history). Saved data only.
+  const comparison = useReportComparison(projectId, DO_PARTS, REPORT_RANGE[range] ?? "30d")
+  const rankPart = comparison.part("rank-overview")
+  const rankData = sections.rankOverview?.data
+  const historyItems = sections.history?.data?.result?.items
+  const series = useMemo(() => buildOrganicSeries({
+    range: comparison.range,
+    comparison: rankPart,
+    history: historyItems ?? null,
+    current: { capturedAt: rankData?.fetchedAt ?? null, organic: rankData?.result?.organic ?? null },
+  }), [comparison.range, rankPart, historyItems, rankData])
+  const seriesLoading = comparison.status === "loading" || (!rankPart?.baseline && comparison.range === "90d" && sections.history?.status === "loading")
+  const organicDelta = (field, current, testId) => (
+    <MetricDelta
+      current={current}
+      baseline={series.baseline?.organic?.[field]}
+      baselineAt={series.baseline?.at}
+      label={series.baseline?.label}
+      range={comparison.range}
+      loading={seriesLoading}
+      failed={comparison.status === "error" && !series.baseline}
+      updating={comparison.isUpdating}
+      testId={testId}
+    />
+  )
 
   // ── page header (reference: "Dashboard" + "Audit #1 · Oct 21, 2026 · 20 pages crawled" + date range) ──
   const auditDate = longDate(latestRun?.completedAt ?? project?.last_scraped_at)
@@ -210,12 +248,14 @@ export default function DashboardPageContent() {
     <div className="flex flex-col gap-6">
       <KeyHighlights rangeLabel={rangeLabel}
         top10={vm.positions.top10?.count ?? null} keywords={vm.kpis.keywords}
-        traffic={vm.kpis.traffic} trafficChange={vm.kpis.trafficChange}
+        traffic={vm.kpis.traffic} trafficDelta={organicDelta("etv", vm.kpis.traffic, "home-traffic-delta")}
         clicks={clicks} clicksChange={gscOn ? halfOverHalf(gscSeries, "clicks") : null}
         pagesCrawled={pagesCrawled} linkingSites={vm.kpis.referringDomains} last30={hub.last30?.data ?? null}
         rating={avgRating} reviews={reviewsTotal} />
 
       <AreaSummary areas={areas} generatedFrom={auditDate ? `From audit${latestRun?.auditNumber ? ` #${latestRun.auditNumber}` : ""} (${auditDate}) and your connected Google accounts.` : null} />
+
+      <AiVisibilitySummary projectId={projectId} />
 
       <section aria-labelledby="ai-h" className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -225,6 +265,8 @@ export default function DashboardPageContent() {
         <AiSearchCards cards={aiCards} />
         <AiReadSite bots={bots} />
       </section>
+
+      <AiOverviewSection projectId={projectId} />
 
       <CardRow>
         <KeywordPositionsCard rows={kwRows} />
@@ -249,7 +291,7 @@ export default function DashboardPageContent() {
 
       <AllTrafficCard connected={gaOn} channels={topChannels(gaBreakdowns?.channels)} daily={gaSeries.map((r) => r.sessions ?? 0)} axis={axisFrom(gaSeries)} periodLabel={rangeLabel} />
 
-      <VisibilitySection domain={domain} market={firstLoaded?.market ?? null} updatedAt={dfsUpdated} vm={vm}
+      <VisibilitySection domain={domain} market={market} updatedAt={dfsUpdated} vm={vm} trafficDelta={organicDelta("etv", vm.kpis.traffic, "vis-traffic-delta")} keywordsDelta={organicDelta("count", vm.kpis.keywords, "vis-keywords-delta")}
         issues={hub.issues} topPages={hub.topPages} summary={backlinkSummary} anchorMix={hub.anchorMix} last30={hub.last30?.data ?? null} loading={dfsLoading} />
 
       <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))" }}>

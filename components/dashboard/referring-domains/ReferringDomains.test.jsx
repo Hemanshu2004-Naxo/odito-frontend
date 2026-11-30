@@ -10,6 +10,12 @@ const listsSvc = vi.hoisted(() => ({ get: vi.fn(), change: vi.fn() }))
 const csv = vi.hoisted(() => ({ downloadCsv: vi.fn() }))
 const stream = vi.hoisted(() => ({ downloadStreamedExport: vi.fn(), saveBlob: vi.fn() }))
 const project = vi.hoisted(() => ({ current: { _id: "p1", main_url: "https://www.asgeyehospital.com" } }))
+const scanSvc = vi.hoisted(() => ({ saved: {}, compare: null }))
+vi.mock("@/services/seoScanService", async () => {
+  const { comparisonAnswer } = await import("@/test-utils/reportComparison")
+  scanSvc.compare = vi.fn(async (_pid, q) => comparisonAnswer(q, scanSvc.saved))
+  return { default: scanSvc, seoScanService: scanSvc }
+})
 vi.mock("@/services/domainOverviewService", () => ({
   default: svc,
   domainOverviewService: svc,
@@ -166,7 +172,7 @@ describe("Referring Domains: first load", () => {
   test("header: last updated, Refresh, Export CSV and Export disavow file (disabled while the list is empty)", async () => {
     renderPage()
     await loaded()
-    expect(screen.getByTestId("rd-updated").textContent).toMatch(/^updated .*2026/)
+    expect(screen.queryByTestId("rd-updated")).toBeNull() // "last updated" is the report bar's, once
     for (const id of ["rd-export", "rd-export-disavow"]) expect(screen.getByTestId(id)).toBeTruthy()
     expect(screen.queryByTestId("rd-refresh")).toBeNull() // data is collected and refreshed automatically: no manual button
     await waitFor(() => expect(screen.getByTestId("rd-export-disavow").disabled).toBe(true))

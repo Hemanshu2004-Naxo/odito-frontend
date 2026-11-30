@@ -6,6 +6,7 @@ import { Skel, SectionError } from "../domain-overview/SectionState"
 import { describeSectionError } from "@/lib/describeSectionError"
 import { formatNumber, timeAgo } from "@/lib/history/compare"
 import { cn } from "@/lib/utils"
+import { ERROR_TEXT } from "../reporting/reportStatus"
 
 /** Plain names for the datasets (the ids are the scan's). */
 export const DATASET_LABELS = Object.freeze({
@@ -15,12 +16,6 @@ export const DATASET_LABELS = Object.freeze({
   "referring-domains": "Referring domains (first page)", "referring-domains-dataset-live": "Live referring domains (stored set)", "referring-domains-dataset-lost": "Lost referring domains (stored set)",
   "rd-rank-buckets": "Domain rank distribution", "rd-toxic-count": "High-spam domains", "rd-last-30": "New / lost domains, 30 days", "tp-counts": "Page counts", "tp-fix-first": "Pages to fix first",
   "domain-pages-all": "Linked pages (all)", "domain-pages-ok": "Linked pages (working)", "top-pages-traffic": "Traffic per page",
-})
-
-const ERROR_TEXT = Object.freeze({
-  PROVIDER_NETWORK_ERROR: "the data service could not be reached", PROVIDER_TIMEOUT: "the data service took too long", PROVIDER_UNAVAILABLE: "the data service was unavailable",
-  PROVIDER_RATE_LIMITED: "the data service was busy", PROVIDER_AUTH_FAILED: "the data service refused the request", PROVIDER_INSUFFICIENT_CREDITS: "the data service is unavailable",
-  PROVIDER_REQUEST_REJECTED: "the data service could not process this domain", RATE_LIMITED: "too many requests were made",
 })
 
 const STATE = {

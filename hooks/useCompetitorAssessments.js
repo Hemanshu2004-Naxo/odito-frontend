@@ -9,16 +9,16 @@ import { assessmentPollInterval, domainsToRequest } from "@/components/dashboard
 /**
  * The business relevance of the given domains (the rows of the page being viewed, or the saved competitors).
  *
- *  - It reads what is stored (cheap, no request to any site).
- *  - With `autoRequest`, it then asks the server to check the domains that have no assessment yet or a stale one - ONCE per domain per view -
- *    and watches until they are done (bounded: see assessmentPollInterval). Nothing else ever starts a check.
+ *  - It reads what is stored (cheap, no request to any site). Viewing the page never starts a check.
+ *  - `checkMissing()` is the user's explicit request to check the domains that have no assessment yet or a stale one; the hook then watches
+ *    until they are done (bounded: see assessmentPollInterval).
  *  - A user's decision is saved by `override` / `clear` and replaces the row at once with the server's answer.
  * Every action resolves to { ok: true } or { ok: false, message, code } and never throws.
  */
 
 const describe = (err) => ({ message: err && typeof err.status === "number" && err.message ? err.message : "Couldn't save the change. Check your connection and try again.", code: err?.code ?? null })
 
-export function useCompetitorAssessments(projectId, domains, { autoRequest = true } = {}) {
+export function useCompetitorAssessments(projectId, domains) {
   const queryClient = useQueryClient()
   const clean = useMemo(() => [...new Set((domains ?? []).filter(Boolean))].sort(), [domains])
   const signature = clean.join(",")
@@ -45,29 +45,34 @@ export function useCompetitorAssessments(projectId, domains, { autoRequest = tru
   // A new set of domains is a new view: the polling window starts again.
   useEffect(() => { startedAt.current = Date.now() }, [signature])
 
-  // Ask once per domain per view for what is missing or stale.
-  useEffect(() => {
-    if (!autoRequest || !q.isSuccess) return
+  // What a check would cover: no assessment yet, or a stale one the user has not decided on.
+  const unchecked = useMemo(() => domainsToRequest(clean, byDomain), [clean, byDomain])
+  const [checking, setChecking] = useState(false)
+
+  /** The user's "Check relevance": queues a check of every unchecked / stale domain on screen. Resolves { ok } like the other actions. */
+  const checkMissing = useCallback(async () => {
     const wanted = domainsToRequest(clean, byDomain, asked.current)
-    if (wanted.length === 0) return
+    if (!wanted.length) return { ok: true }
     wanted.forEach((d) => asked.current.add(d))
-    let cancelled = false
-    competitorAssessmentsService.request(projectId, wanted)
-      .then((res) => {
-        if (cancelled) return
-        const fresh = res?.data?.assessments ?? []
-        queryClient.setQueryData(key, (old) => {
-          const merged = new Map((old?.data?.assessments ?? []).map((a) => [a.domain, a]))
-          fresh.forEach((a) => merged.set(a.domain, a))
-          return { success: true, data: { assessments: [...merged.values()] } }
-        })
-        startedAt.current = Date.now()
-        queryClient.invalidateQueries({ queryKey: key })
+    setChecking(true)
+    try {
+      const res = await competitorAssessmentsService.request(projectId, wanted)
+      const fresh = res?.data?.assessments ?? []
+      queryClient.setQueryData(key, (old) => {
+        const merged = new Map((old?.data?.assessments ?? []).map((a) => [a.domain, a]))
+        fresh.forEach((a) => merged.set(a.domain, a))
+        return { success: true, data: { assessments: [...merged.values()] } }
       })
-      .catch(() => { /* the badges stay "Not checked"; nothing else is affected */ })
-    return () => { cancelled = true }
-    // `byDomain` changes as results arrive; `asked` stops anything being requested twice.
-  }, [autoRequest, q.isSuccess, signature, projectId]) // eslint-disable-line react-hooks/exhaustive-deps
+      startedAt.current = Date.now()
+      queryClient.invalidateQueries({ queryKey: key })
+      return { ok: true }
+    } catch (err) {
+      wanted.forEach((d) => asked.current.delete(d))
+      return { ok: false, ...describe(err) }
+    } finally {
+      setChecking(false)
+    }
+  }, [clean, byDomain, projectId, queryClient, key])
 
   const apply = useCallback((assessment) => {
     queryClient.setQueryData(key, (old) => {
@@ -110,5 +115,5 @@ export function useCompetitorAssessments(projectId, domains, { autoRequest = tru
     }
   }, [projectId, apply, queryClient])
 
-  return { byDomain, status: q.isError ? "error" : q.isSuccess ? "success" : clean.length === 0 ? "idle" : "loading", pending, override, clear, reassess, refetch: () => q.refetch() }
+  return { byDomain, unchecked: unchecked.length, checking, checkMissing, status: q.isError ? "error" : q.isSuccess ? "success" : clean.length === 0 ? "idle" : "loading", pending, override, clear, reassess, refetch: () => q.refetch() }
 }

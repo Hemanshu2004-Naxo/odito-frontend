@@ -4,6 +4,8 @@ import { Zap } from "lucide-react"
 import { StatBox, StatGrid } from "@/components/ui/stat-box"
 import { SectionError, Skel } from "../domain-overview/SectionState"
 import { MISSING, formatCompact, formatExact } from "../domain-overview/format"
+import MetricDelta from "../reporting/MetricDelta"
+import { mapSummary } from "./mapRankedKeyword"
 import { POSITION_BOXES } from "./constants"
 
 const num = (v) => (v === null || v === undefined ? MISSING : <span title={formatExact(v)}>{formatCompact(v)}</span>)
@@ -11,9 +13,12 @@ const num = (v) => (v === null || v === undefined ? MISSING : <span title={forma
 /**
  * The five key-number boxes (design reference "All keywords"): Ranking keywords, Top 3, Rest of page 1, Quick wins, Deeper. Each is a
  * position filter — the one applied is bordered in its colour and tagged "Showing"; clicking the applied one again goes back to All.
- * The figures are the WHOLE domain, from the unfiltered totals (a filtered response's metrics describe only the matching rows).
+ * The figures are the WHOLE domain, from the unfiltered totals (a filtered response's metrics describe only the matching rows); each is compared
+ * with the same band of the closest saved domain-metrics snapshot.
  */
-export default function SummaryCards({ state, summary, position, onPosition }) {
+export default function SummaryCards({ state, summary, position, onPosition, comparison }) {
+  const before = comparison.part("rank-overview")?.baseline
+  const baseline = before ? mapSummary(before.values) : null
   if (state.status === "loading") {
     return (
       <StatGrid label="Key numbers">
@@ -36,6 +41,7 @@ export default function SummaryCards({ state, summary, position, onPosition }) {
             <StatBox
               label={b.label}
               value={num(summary[b.count])}
+              delta={<MetricDelta current={summary[b.count]} baseline={baseline?.[b.count]} baselineAt={before?.capturedAt} range={comparison.range} good={b.good} loading={comparison.status === "loading"} failed={comparison.status === "error"} updating={comparison.isUpdating} testId={`${b.testId}-delta`} />}
               sub={sub}
               accent={b.accent}
               valueClassName={b.valueClassName}

@@ -17,13 +17,15 @@ export const seoScanService = {
   start: (projectId, input) => apiService.request(`${base(projectId)}/seo-scans`, { method: 'POST', body: JSON.stringify(input) }),
 
   /**
-   * A page was opened: the server reads what the page needs, and queues ONE coordinated collection of whatever is missing or stale (it never
-   * waits for the provider). Safe to call repeatedly: a running collection is shared, a fresh page queues nothing, a failed dataset waits.
-   * @returns {Promise<{ success: boolean, data: { state: 'fresh'|'stale'|'missing', activity: string, lastUpdatedAt: string|null, hasData: boolean, lastError: object|null, nextAttemptAt: string|null, enqueued: object|null, scan: object|null, datasets: object[] } }>}
+   * Where a report page's saved data stands. A database read: viewing a report never queues or collects anything.
+   * @returns {Promise<{ success: boolean, data: { state: 'fresh'|'stale'|'missing', activity: 'idle'|'queued'|'collecting', lastUpdatedAt: string|null, hasData: boolean, lastError: object|null, scan: object|null, datasets: object[] } }>}
    */
-  ensure: (projectId, page, { signal } = {}) => apiService.request(`${base(projectId)}/seo-data/ensure`, { method: 'POST', body: JSON.stringify({ page }), signal }),
+  status: (projectId, page, { signal } = {}) => apiService.request(`${base(projectId)}/seo-data/status?${new URLSearchParams({ page })}`, { method: 'GET', signal }),
 
-  /** The optional manual refresh of one page's datasets (one per project per hour; refused while a collection is running). */
+  /** Saved figures now vs. the start of a range ('7d' | '30d' | '90d' | '12m'), per dataset: { latest, comparisonDate, baseline, series, history }. A database read. */
+  compare: (projectId, { parts, range }, { signal } = {}) => apiService.request(`${base(projectId)}/seo-data/comparison?${new URLSearchParams({ parts: [...parts].sort().join(','), range })}`, { method: 'GET', signal }),
+
+  /** The user's explicit refresh of one page's datasets: it queues a collection (or joins the one running for the same page). */
   refresh: (projectId, page) => apiService.request(`${base(projectId)}/seo-data/refresh`, { method: 'POST', body: JSON.stringify({ page }) }),
 
   /** Stored snapshots of one dataset (MongoDB only). */

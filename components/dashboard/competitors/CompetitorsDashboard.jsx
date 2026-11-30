@@ -141,7 +141,7 @@ function ProjectCompetitors({ projectId, project }) {
         <>
           <ControlsBar state={state} update={update} excludedCount={settings.excluded.length} onManage={() => setManageOpen(true)} activeCount={activeCount} onReset={cp.resetSettings} />
           <LandscapeChart state={page} rows={page.rows} self={cp.self} highlight={highlight} onSelect={selectDomain} />
-          <RelevanceFilters filter={relFilter} onFilter={setRelFilter} search={relSearch} onSearch={setRelSearch} counts={relCounts} loaded={page.rows.length} total={page.total} shown={filteredRows.length} disabled={page.status !== "success"} />
+          <RelevanceFilters filter={relFilter} onFilter={setRelFilter} search={relSearch} onSearch={setRelSearch} counts={relCounts} loaded={page.rows.length} total={page.total} shown={filteredRows.length} disabled={page.status !== "success"} unchecked={assessments.unchecked} checking={assessments.checking} onCheck={() => assessments.checkMissing().then((r) => { if (!r.ok) notify(r.message, "danger") })} />
           <CompetitorsTable
             page={tablePage}
             state={state}

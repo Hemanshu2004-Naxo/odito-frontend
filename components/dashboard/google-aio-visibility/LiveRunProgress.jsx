@@ -27,24 +27,28 @@ export default function LiveRunProgress({ active, live, onCancel, cancelling }) 
   const queued = active.status === "queued"
   const pct = n.total ? Math.round((n.completed / n.total) * 100) : 0
   const working = !queued && n.completed < n.total
+  // After the five Google searches have settled the worker asks Claude the same questions (only for a run that asked for it).
+  const claudeStage = !queued && active.progress?.stage === "claude"
   return (
-    <section aria-label="Run progress" className="rounded-xl border border-border/60 bg-card p-4">
+    <section aria-label="Run progress" className="rounded-[14px] border border-line bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-medium">
           <span className="size-1.5 animate-pulse rounded-full bg-current" aria-hidden />
           {STATUS_LABELS[active.status] || active.status}
-          <span className="font-normal text-muted-foreground tabular-nums">· {n.completed}/{n.total} questions</span>
+          <span className="font-normal text-text-faint tabular-nums">· {n.completed}/{n.total} questions</span>
         </div>
         <Button variant="outline" size="sm" onClick={() => onCancel(active.id)} disabled={cancelling || active.cancelRequested}>
           {active.cancelRequested ? "Cancelling…" : "Cancel run"}
         </Button>
       </div>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Questions processed">
-        <div className="h-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${queued ? 3 : Math.max(pct, 3)}%` }} />
+        <div className="h-full bg-good transition-[width] duration-500" style={{ width: `${queued ? 3 : Math.max(pct, 3)}%` }} />
       </div>
-      <p className="mt-2 text-sm text-muted-foreground tabular-nums" role="status" aria-live="polite">
+      <p className="mt-2 text-sm text-text-faint tabular-nums" role="status" aria-live="polite">
         {queued
           ? "Waiting for a worker to pick this run up."
+          : claudeStage
+          ? `Google searches finished (${n.succeeded} searched · ${n.failed} failed${n.skipped ? ` · ${n.skipped} not sent` : ""}) · now asking Claude the same questions…`
           : `${working && n.current ? `Searching question ${n.current} of ${n.total} · ` : ""}${n.succeeded} searched · ${n.failed} failed${n.skipped ? ` · ${n.skipped} not sent` : ""}`}
       </p>
     </section>

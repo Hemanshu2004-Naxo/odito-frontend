@@ -74,7 +74,7 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
   useUnsavedWarning(dirty)
   // Computed before any early return so the hook below always runs in the same order.
 
-  if (isLoading) return <div className="h-64 rounded-xl skeleton-base skeleton-shimmer" aria-busy="true" />
+  if (isLoading) return <div className="h-64 rounded-[14px] skeleton-base skeleton-shimmer" aria-busy="true" />
   if (error) return <ErrorNote>{describeQuestionError(error)}</ErrorNote>
   if (!d) return null
 
@@ -99,15 +99,15 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
       action={c.ready && !dirty ? <Pill tone="success">Ready for questions</Pill> : <Pill tone="warn">{dirty ? "Unsaved changes" : "Needs attention"}</Pill>}
     >
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); onSave() }} noValidate>
-        <section aria-label="Project" className="rounded-lg border border-border/60 bg-muted/30 p-3 text-sm">
+        <section aria-label="Project" className="rounded-lg border border-line bg-zebra p-3 text-sm">
           <dl className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
-            <div><dt className="inline text-muted-foreground">Business: </dt><dd className="inline">{d.project.name || "—"}</dd></div>
-            <div><dt className="inline text-muted-foreground">Website: </dt><dd className="inline break-all">{d.project.website || "—"}</dd></div>
-            <div><dt className="inline text-muted-foreground">How it operates: </dt><dd className="inline">{d.project.businessType || "—"}</dd></div>
-            <div><dt className="inline text-muted-foreground">Listed (physical) city: </dt><dd className="inline">{d.project.physicalCity || "—"}</dd></div>
+            <div><dt className="inline text-text-faint">Business: </dt><dd className="inline">{d.project.name || "—"}</dd></div>
+            <div><dt className="inline text-text-faint">Website: </dt><dd className="inline break-all">{d.project.website || "—"}</dd></div>
+            <div><dt className="inline text-text-faint">How it operates: </dt><dd className="inline">{d.project.businessType || "—"}</dd></div>
+            <div><dt className="inline text-text-faint">Listed (physical) city: </dt><dd className="inline">{d.project.physicalCity || "—"}</dd></div>
           </dl>
           {d.project.legacyIndustryText ? (
-            <p className="mt-2 text-xs text-muted-foreground">Previously saved as the industry: “{d.project.legacyIndustryText}”. Choose the industry below; it is not changed automatically.</p>
+            <p className="mt-2 text-xs text-text-faint">Previously saved as the industry: “{d.project.legacyIndustryText}”. Choose the industry below; it is not changed automatically.</p>
           ) : null}
         </section>
 
@@ -128,33 +128,33 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
               <option value="">Choose an industry</option>
               {d.industries.map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
             </select>
-            {fieldErrors.industry ? <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.industry}</p> : null}
+            {fieldErrors.industry ? <p role="alert" className="mt-1 text-xs text-poor-ink">{fieldErrors.industry}</p> : null}
           </div>
           <div>
             <label htmlFor="bp-sub" className="text-sm font-medium">Kind of business</label>
             <Input id="bp-sub" name="subIndustry" autoComplete="off" className="mt-2" value={form.subIndustry} placeholder="e.g. eye hospital…" maxLength={LIMITS.itemLength}
               aria-invalid={fieldErrors.subIndustry ? true : undefined} onChange={(e) => set("subIndustry")(e.target.value)} />
-            <p className="mt-1 text-xs text-muted-foreground">As a customer would say it. Used in every question.</p>
-            {fieldErrors.subIndustry ? <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.subIndustry}</p> : null}
+            <p className="mt-1 text-xs text-text-faint">As a customer would say it. Used in every question.</p>
+            {fieldErrors.subIndustry ? <p role="alert" className="mt-1 text-xs text-poor-ink">{fieldErrors.subIndustry}</p> : null}
           </div>
           <div>
             <label htmlFor="bp-city" className="text-sm font-medium">Main target city</label>
             <Input id="bp-city" name="targetCity" autoComplete="address-level2" className="mt-2" value={form.targetCity} placeholder="e.g. Mumbai…" maxLength={LIMITS.itemLength}
               aria-invalid={fieldErrors.targetCity ? true : undefined} onChange={(e) => set("targetCity")(e.target.value)} />
             {d.suggestions.city && !form.targetCity ? (
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-text-faint">
                 Suggested: {d.suggestions.city.value} ({SOURCE_TEXT[d.suggestions.city.source] || "from the project"}).{" "}
                 <button type="button" className="underline underline-offset-2" onClick={() => set("targetCity")(d.suggestions.city.value)}>Use it</button>
               </p>
-            ) : <p className="mt-1 text-xs text-muted-foreground">Where you want to be found. It may differ from where you are listed.</p>}
-            {fieldErrors.targetCity ? <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.targetCity}</p> : null}
+            ) : <p className="mt-1 text-xs text-text-faint">Where you want to be found. It may differ from where you are listed.</p>}
+            {fieldErrors.targetCity ? <p role="alert" className="mt-1 text-xs text-poor-ink">{fieldErrors.targetCity}</p> : null}
           </div>
           <div>
-            <label htmlFor="bp-state" className="text-sm font-medium">State / region <span className="font-normal text-muted-foreground">(optional)</span></label>
+            <label htmlFor="bp-state" className="text-sm font-medium">State / region <span className="font-normal text-text-faint">(optional)</span></label>
             <Input id="bp-state" name="targetState" autoComplete="address-level1" className="mt-2" value={form.targetState} placeholder="e.g. Maharashtra…" maxLength={LIMITS.itemLength}
               aria-invalid={fieldErrors.targetState ? true : undefined} onChange={(e) => set("targetState")(e.target.value)} />
-            <p className="mt-1 text-xs text-muted-foreground">Only needed when several places share the city's name.</p>
-            {fieldErrors.targetState ? <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.targetState}</p> : null}
+            <p className="mt-1 text-xs text-text-faint">Only needed when several places share the city's name.</p>
+            {fieldErrors.targetState ? <p role="alert" className="mt-1 text-xs text-poor-ink">{fieldErrors.targetState}</p> : null}
           </div>
           <div>
             <label htmlFor="bp-country" className="text-sm font-medium">Target country</label>
@@ -163,8 +163,8 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
               <option value="">Choose a country</option>
               {COUNTRY_OPTIONS.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
             </select>
-            <p className="mt-1 text-xs text-muted-foreground">Google is searched from this country (and city), so results match where your customers are.</p>
-            {fieldErrors.country ? <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.country}</p> : null}
+            <p className="mt-1 text-xs text-text-faint">Google is searched from this country (and city), so results match where your customers are.</p>
+            {fieldErrors.country ? <p role="alert" className="mt-1 text-xs text-poor-ink">{fieldErrors.country}</p> : null}
           </div>
           <div>
             <label htmlFor="bp-lang" className="text-sm font-medium">Question language</label>
@@ -189,11 +189,11 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
         </div>
 
         {c.missingForQuestions?.length ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-faint">
             Not confirmed yet: {c.missingForQuestions.map((m) => MISSING_INFO_TEXT[m] || m).join(", ")}. Questions that need them are skipped, never invented.
           </p>
         ) : null}
-        {(c.warnings || []).filter((w) => PROFILE_WARNING_TEXT[w]).map((w) => <p key={w} className="text-xs text-muted-foreground">{PROFILE_WARNING_TEXT[w]}</p>)}
+        {(c.warnings || []).filter((w) => PROFILE_WARNING_TEXT[w]).map((w) => <p key={w} className="text-xs text-text-faint">{PROFILE_WARNING_TEXT[w]}</p>)}
 
         {save.error ? <ErrorNote>{describeQuestionError(save.error)}</ErrorNote> : null}
         {generate.error ? <ErrorNote>{describeQuestionError(generate.error)}</ErrorNote> : null}
@@ -209,7 +209,7 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
               {generate.isPending ? "Generating…" : "Generate draft questions"}
             </Button>
           ) : null}
-          {dirty ? <span className="text-xs text-muted-foreground">Save your changes before generating questions.</span> : null}
+          {dirty ? <span className="text-xs text-text-faint">Save your changes before generating questions.</span> : null}
         </div>
       </form>
     </Panel>

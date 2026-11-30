@@ -13,12 +13,17 @@ import ActiveFilters from "../organic-keywords/ActiveFilters"
 import ExportDialog from "../backlinks/ExportDialog"
 import FilterBar from "./FilterBar"
 import FixFirst from "./FixFirst"
+import { useReportComparison } from "@/hooks/useReportComparison"
+import { useReportRange } from "@/hooks/useReportRange"
+import { partsOf } from "@/lib/reporting/reportParts"
 import SummaryStrip from "./SummaryStrip"
 import TabsBar from "./TabsBar"
 import TopPagesHeader from "./TopPagesHeader"
 import TopPagesTable from "./TopPagesTable"
 import { buildTopPagesCsv, downloadCsv, topPagesCsvFileName } from "./exportCsv"
 import { downloadTopPagesExport } from "./exportStream"
+
+const PARTS = partsOf("top-pages")
 
 /**
  * Top Pages for the selected project: every page of the domain that has backlinks, with its HTTP status, backlink and referring-domain counts,
@@ -42,6 +47,8 @@ function ProjectTopPages({ projectId, project }) {
   const projectDomain = domainFromUrl(project?.main_url)
   const tp = useTopPages(projectId, projectDomain)
   const { state, update, page } = tp
+  const [range] = useReportRange()
+  const comparison = useReportComparison(projectId, PARTS, range)
   const domain = tp.target || projectDomain
   const { toasts, notify, dismiss } = useToastQueue()
   const [exportOpen, setExportOpen] = useState(false)
@@ -71,7 +78,6 @@ function ProjectTopPages({ projectId, project }) {
     <div className="flex flex-col gap-[18px]">
       <TopPagesHeader
         domain={domain}
-        updatedAt={tp.updatedAt}
         pageCount={tp.counts.data?.pages ?? null}
         rowCount={page.rows.length}
         total={page.total}
@@ -85,7 +91,7 @@ function ProjectTopPages({ projectId, project }) {
         <ErrorNote>This project&apos;s website URL does not have a public domain name, so its pages cannot be loaded. Update the project URL in Settings.</ErrorNote>
       ) : (
         <>
-          <SummaryStrip counts={tp.counts} summary={tp.summary} tab={state.tab} onOpenTab={openTab} />
+          <SummaryStrip counts={tp.counts} summary={tp.summary} tab={state.tab} onOpenTab={openTab} comparison={comparison} />
 
           <div ref={tableRef} className="flex scroll-mt-4 flex-col gap-3.5">
             <FilterBar state={state} update={update} built={tp.built} activeCount={tp.chips.length} onClearAll={tp.clearFilters} />

@@ -16,6 +16,7 @@ import { formatRelativeTime as formatSyncTime } from '@/lib/formatRelativeTime'
  */
 export default function AnalyticsHeader({
   connected,
+  selected = false,
   propertyName,
   lastSyncedAt,
   syncing = false,
@@ -26,7 +27,8 @@ export default function AnalyticsHeader({
   onChangeProperty,
   onExport,
 }) {
-  const hasProperty = !!propertyName
+  // A property is chosen when the connection says so, even if its name has not loaded: the buttons must not depend on the name.
+  const hasProperty = selected || !!propertyName
 
   const handlers = useRef({ onSync, onChangeProperty, onExport })
   useEffect(() => { handlers.current = { onSync, onChangeProperty, onExport } })
@@ -43,7 +45,7 @@ export default function AnalyticsHeader({
       <span className="block text-right text-[12px] leading-[1.5] text-text-faint" data-testid="an-meta">
         {hasProperty ? (
           <>
-            <span className="block">Google Analytics 4 · <strong className="text-foreground" data-testid="an-property">{propertyName}</strong></span>
+            <span className="block">Google Analytics 4{propertyName ? <> · <strong className="text-foreground" data-testid="an-property">{propertyName}</strong></> : null}</span>
             <span className="block">
               {rangeLabel}
               {lastSyncedAt ? <span data-testid="an-synced">{rangeLabel ? ' · ' : ''}synced {formatSyncTime(lastSyncedAt)}</span> : null}
@@ -65,11 +67,9 @@ export default function AnalyticsHeader({
             <Repeat className="size-4" aria-hidden /> Change property
           </Button>
         ) : null}
-        {gaPropertyUrl ? (
-          <Button type="button" variant="outline" asChild>
-            <a href={gaPropertyUrl} target="_blank" rel="noreferrer"><ExternalLink className="size-4" aria-hidden /> Open in Google Analytics</a>
-          </Button>
-        ) : null}
+        <Button type="button" variant="outline" asChild>
+          <a href={gaPropertyUrl || 'https://analytics.google.com/'} target="_blank" rel="noreferrer"><ExternalLink className="size-4" aria-hidden /> Open in Google Analytics</a>
+        </Button>
         {canExport ? (
           <Button type="button" variant="outline" onClick={exportRows} disabled={exportDisabled} data-testid="an-export">
             <Download className="size-4" aria-hidden /> Export CSV

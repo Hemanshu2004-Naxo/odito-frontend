@@ -24,6 +24,13 @@ export function positionDelta(current, earlier) {
 
 const DEVICE_STATES = new Set(["ranked", "not_ranked", "scan_error", "not_collected"])
 
+/** Deepest position reached when it is below the tracked depth, else null. Reads depthReached / configuredDepth when the server sends them. */
+export function checkedTopOf(d) {
+  const reached = isNum(d?.depthReached) ? d.depthReached : isNum(d?.deepestOrganicRank) ? d.deepestOrganicRank : null
+  const tracked = isNum(d?.configuredDepth) ? d.configuredDepth : isNum(d?.requestedDepth) ? d.requestedDepth : null
+  return reached !== null && tracked !== null && reached < tracked ? reached : null
+}
+
 function mapDevice(d) {
   const status = DEVICE_STATES.has(d?.status) ? d.status : "not_collected"
   const position = isNum(d?.position) ? d.position : null
@@ -52,6 +59,10 @@ function mapDevice(d) {
     unresolvedCandidates: isNum(d?.unresolvedCandidates) ? d.unresolvedCandidates : 0,
     notRankedKind: d?.notRankedKind === "partial" || d?.notRankedKind === "uncertain" ? d.notRankedKind : null,
     lowConfidence: d?.lowConfidence === true,
+    // A position kept through a FAILED check is the last known one, not a current ranking ("Last known #N · <date>").
+    stale: position !== null && (d?.rankStale === true || status === "scan_error"),
+    // "checked top N": the check reached fewer positions than the keyword is tracked for (partial answer or a shallower request).
+    checkedTop: checkedTopOf(d),
     sinceLastScan: positionDelta(position, isNum(d?.previousPosition) ? d.previousPosition : null),
     sinceWeek: positionDelta(position, isNum(d?.prevWeekPosition) ? d.prevWeekPosition : null),
     sinceMonth: positionDelta(position, isNum(d?.prevMonthPosition) ? d.prevMonthPosition : null),
@@ -68,7 +79,7 @@ function mapSeries(list) {
     .sort((a, b) => a.t - b.t)
 }
 
-const AVAILABILITY = new Set(["ok", "no_data", "unavailable", "error", "rate_limited", "not_configured"])
+const AVAILABILITY = new Set(["ok", "not_collected", "no_data", "unavailable", "error", "rate_limited", "not_configured"])
 const availability = (v) => (AVAILABILITY.has(v) ? v : "unavailable")
 
 /** Last month vs the month before, as a percent; null when either is unknown or the earlier one is 0 (no base to compare to). */

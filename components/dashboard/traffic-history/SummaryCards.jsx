@@ -3,7 +3,8 @@
 import { cn } from "@/lib/utils"
 import { SectionBoundary, Skel } from "../domain-overview/SectionState"
 import { MISSING, formatCompact, formatExact, formatUsdCompact, formatUsdExact } from "../domain-overview/format"
-import { ChangeText } from "./ui"
+import MetricDelta from "../reporting/MetricDelta"
+import { top10Count } from "@/lib/seoMetrics"
 import { METRICS } from "./trafficStory"
 
 export const TRAFFIC_HINT = "Estimated from rankings × CTR"
@@ -18,12 +19,14 @@ const Skeleton = () => (
   </div>
 )
 
+const BASE = { traffic: (o) => o?.etv, keywords: (o) => o?.count, value: (o) => o?.estimated_paid_traffic_cost, top10: (o) => (o ? top10Count(o) : null) }
+
 /**
- * Four cards: the latest month against the FIRST month of the selected range, with the range's peak underneath. Each card is a button
+ * Four cards: the current figure against the start of the selected range (the first point of the main chart), with the range's peak underneath. Each card is a button
  * that puts its metric on the main chart; the chosen one is outlined and badged "On chart". green = up, red = down; a missing figure or a
  * zero starting point has no percentage ("—").
  */
-export default function SummaryCards({ state, summary, selected = "traffic", onSelect }) {
+export default function SummaryCards({ state, summary, selected = "traffic", onSelect, baseline, range, loading = false, updating = false }) {
   return (
     <SectionBoundary state={state} skeleton={<Skeleton />}>
       <div className="grid gap-3" style={GRID} data-testid="th-summary" role="group" aria-label="Metric shown on the chart">
@@ -53,10 +56,17 @@ export default function SummaryCards({ state, summary, selected = "traffic", onS
                 {on ? <span className="rounded-full bg-ink px-2 py-0.5 text-[11px] font-extrabold text-white">On chart</span> : null}
               </span>
               <span className="block text-[32px] leading-none font-extrabold tracking-[-0.03em] tabular-nums" title={exact(m.latest)} data-testid={`th-latest-${key}`}>{compact(m.latest)}</span>
-              <span className="flex items-center gap-1.5 text-[12px] font-bold" title={m.change.basis ? `Latest month ${m.change.basis}` : undefined}>
-                <ChangeText percent={m.change.percent} direction={m.change.direction} testId={`th-change-${key}`} />
-                {m.change.basis ? <span className={cn(m.change.direction === "down" ? "text-poor-ink" : m.change.direction === "up" ? "text-good-ink-strong" : "text-text-faint")}>{m.change.basis}</span> : null}
-              </span>
+              <MetricDelta
+                current={m.latest}
+                baseline={baseline ? BASE[key](baseline.organic) : undefined}
+                baselineAt={baseline?.at}
+                label={baseline?.label}
+                range={range}
+                prefix={key === "value" ? "$" : ""}
+                loading={loading}
+                updating={updating}
+                testId={`th-change-${key}`}
+              />
               <span className="block text-[11px] text-text-faint" data-testid={`th-peak-${key}`}>
                 Peak {m.peak.value === null ? MISSING : <span className="tabular-nums" title={exact(m.peak.value)}>{compact(m.peak.value)}</span>}
                 {m.peak.label ? <> ({m.peak.label})</> : null}

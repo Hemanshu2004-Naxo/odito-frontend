@@ -82,17 +82,7 @@ export default function SearchConsolePage() {
     })
   }
 
-  useEffect(() => {
-    if (
-      !selected &&
-      sites.length === 1 &&
-      !selectMutation.isPending &&
-      !selectMutation.isSuccess
-    ) {
-      selectSiteAndSync(sites[0].siteUrl)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sites, selected])
+  // Choosing the site (even when there is only one) is the user's click: it starts the first sync, so opening the page never does.
 
   const pickerResolving = sitesQuery.isLoading || selectMutation.isPending
 

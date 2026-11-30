@@ -66,7 +66,7 @@ export default function DistributionChart({ state, range }) {
   const note = describeRankGroups(range)
 
   return (
-    <OverviewCard title="Where keywords ranked each month" description="Number of keywords by Google position" className="h-full" testId="th-distribution-card">
+    <OverviewCard title="Where keywords ranked each month" description="Number of keywords by Google position · monthly history, last 12 months" className="h-full" testId="th-distribution-card">
       <SectionBoundary state={state} skeleton={<Skel className="h-[220px] w-full rounded-lg" />} empty={!hasData} emptyMessage="No ranking distribution data for this range.">
         <KeyLegend items={RANK_GROUPS} label="Position groups" />
         <div className="mt-3.5 h-[220px] w-full [&_.recharts-cartesian-axis-tick-value]:fill-[var(--text-muted)] [&_.recharts-cartesian-axis-tick-value]:text-[10px]" data-testid="th-distribution-chart">

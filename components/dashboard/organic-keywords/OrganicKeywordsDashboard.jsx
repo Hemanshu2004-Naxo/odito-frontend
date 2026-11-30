@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useProject } from "@/contexts/ProjectContext"
 import { useOrganicKeywords } from "@/hooks/useOrganicKeywords"
 import { useAddKeyword, useKeywords } from "@/hooks/useKeywordQueries"
+import { useReportComparison } from "@/hooks/useReportComparison"
+import { useReportRange } from "@/hooks/useReportRange"
 import { useToastQueue } from "@/hooks/useToastQueue"
+import { partsOf } from "@/lib/reporting/reportParts"
 import ToastStack from "@/components/shared/ToastStack"
 import { ErrorNote } from "@/components/dashboard/shared/parts"
 import { domainFromUrl, formatExact } from "../domain-overview/format"
@@ -16,6 +19,8 @@ import SummaryCards, { QuickWinNote } from "./SummaryCards"
 import { describeActiveFilters } from "./buildKeywordFilters"
 import { EXPORT_ALL_LIMIT, lastReachablePage } from "./constants"
 import { buildKeywordsCsv, downloadCsv, keywordsCsvFileName } from "./exportCsv"
+
+const PARTS = partsOf("organic-keywords")
 
 /**
  * All keywords (design reference "Rankings & traffic — All keywords") for the selected project: every keyword the domain ranks for in
@@ -37,6 +42,8 @@ export default function OrganicKeywordsDashboard() {
 function ProjectOrganicKeywords({ projectId, project }) {
   const kw = useOrganicKeywords(projectId)
   const { state, update, page, totals } = kw
+  const [range] = useReportRange()
+  const comparison = useReportComparison(projectId, PARTS, range)
   const { toasts, notify, dismiss } = useToastQueue()
   const [exporting, setExporting] = useState(false)
 
@@ -115,13 +122,13 @@ function ProjectOrganicKeywords({ projectId, project }) {
 
   return (
     <div className="flex flex-col gap-[18px]">
-      <OrganicKeywordsHeader market={kw.market} updatedAt={kw.updatedAt} exportProps={exportProps} />
+      <OrganicKeywordsHeader market={kw.market} exportProps={exportProps} />
 
       {noDomain ? (
         <ErrorNote>This project&apos;s website URL does not have a public domain name, so its keywords cannot be loaded. Update the project URL in Settings.</ErrorNote>
       ) : (
         <>
-          <SummaryCards state={totals} summary={totals.summary} position={state.position} onPosition={(position) => update({ position })} />
+          <SummaryCards state={totals} summary={totals.summary} position={state.position} onPosition={(position) => update({ position })} comparison={comparison} />
           <QuickWinNote count={totals.status === "success" ? totals.summary?.quickWins : null} active={state.position === "11-20"} onShow={() => update({ position: "11-20", movement: "all" })} />
           <FilterBar state={state} update={update} built={kw.built} activeCount={chips.length} onClearAll={clearAll} hasBrandTerms={kw.brand.hasTerms} movement={totals.status === "success" ? totals.summary?.movement : null} onGroup={onGroup} />
           <ActiveFilters chips={chips} onRemove={(chip) => update(chip.clear)} onClearAll={clearAll} />

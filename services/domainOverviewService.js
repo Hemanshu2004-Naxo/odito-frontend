@@ -65,10 +65,10 @@ function setAnchorsParams(query, a) {
 
 /**
  * Opening a page only READS what Odito has stored. When nothing was ever collected for a view the server says `missing` (and `result` is
- * null): that is not a successful empty answer, so it surfaces as a NOT_SCANNED error that every section already knows how to show. The
- * app collects it by itself (useAutoCollect) and the section is read again when its dataset completes; `refetch` (Retry) is a free read.
+ * null): that is not a successful empty answer, so it surfaces as a NOT_SCANNED error that every section already knows how to show. It is
+ * collected when the user refreshes the report, and the section is read again when its dataset completes; `refetch` (Retry) is a free read.
  */
-export const NOT_SCANNED_MESSAGE = 'This data is being collected automatically. It will appear here as soon as it is ready.'
+export const NOT_SCANNED_MESSAGE = 'No saved results for this view yet. Use Refresh at the top of the page to collect this report.'
 function throwWhenNotCollected(res) {
   if (res?.data?.missing === true) throw Object.assign(new Error(NOT_SCANNED_MESSAGE), { status: 404, code: 'NOT_SCANNED' })
   return res
