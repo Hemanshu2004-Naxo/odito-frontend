@@ -44,8 +44,10 @@ export function describeRefresh({ data, result, collecting = false }) {
   }
   if (collecting) return result?.joined ? { tone: "muted", text: "A collection is already running; this page will update when it finishes." } : null
   if (data?.lastError) {
+    // With nothing saved, the page's sections already say the data is not available; the bar adds no error on top.
+    if (!data.hasData) return null
     const why = ERROR_TEXT[data.lastError.code] ?? "an error occurred"
-    return { tone: "bad", text: `The last refresh failed: ${why}.${data.hasData ? " Showing the saved results." : ""}` }
+    return { tone: "muted", text: `The last refresh failed: ${why}. Showing the saved results.` }
   }
   return null
 }

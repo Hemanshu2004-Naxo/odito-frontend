@@ -85,7 +85,7 @@ function ProjectMyCompetitors({ projectId }) {
         {mc.status === "loading" ? (
           <div className="space-y-2" aria-hidden>{Array.from({ length: 4 }, (_, i) => <Skel key={i} className="h-10 w-full" />)}</div>
         ) : mc.status === "error" ? (
-          <SectionError message={mc.error?.message} onRetry={mc.refetch} />
+          <SectionError message={mc.error?.message} code={mc.error?.code} onRetry={mc.refetch} />
         ) : mc.competitors.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-10 text-center" data-testid="mc-empty">
             <Users className="size-6 text-muted-foreground" aria-hidden />

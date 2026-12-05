@@ -55,7 +55,7 @@ const FigureSkeleton = () => (
 /** The body of one card, driven by the section its figure comes from. */
 function Body({ state, noData, children }) {
   if (!state || state.status === "loading") return <FigureSkeleton />
-  if (state.status === "error") return <SectionError className="p-3" message={state.error?.message} onRetry={state.refetch} />
+  if (state.status === "error") return <SectionError className="p-3" message={state.error?.message} code={state.error?.code} onRetry={state.refetch} />
   if (noData) return <><Figure value={MISSING} /><Caption>No ranking data yet</Caption></>
   return children
 }

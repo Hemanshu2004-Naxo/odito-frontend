@@ -17,7 +17,7 @@ import { mapTrackedKeywordDetails } from "./mapTrackedKeywordDetails"
 import RankHistoryChart from "./RankHistoryChart"
 
 /**
- * The expanded row of a tracked keyword: overview, 12-month search volume, desktop / mobile ranking with history, SERP features, paid
+ * The expanded row of a tracked keyword: overview, 12-month search volume, the position with its history, SERP features, paid
  * competition, and the ranking page's backlinks. It fetches only when it is mounted (a row mounts it on expand), and each optional
  * source can be missing without hiding the rest: a figure that is not available is "—", with the reason said next to it.
  */
@@ -72,7 +72,7 @@ const lastKnown = (d) => `Last known #${d.position}${d.lastVerifiedAt ? ` · ${s
 const positionText = (d) => (d.position !== null ? (d.stale ? lastKnown(d) : `#${d.position}`) : d.status === "not_ranked" ? "Not ranked" : d.status === "scan_error" ? "Scan failed" : "Not checked")
 
 const RANK_COPY = {
-  not_collected: (d, name) => ({ main: "Not checked", sub: `${name} ranking has not been collected for this keyword yet. Rescan it to collect it.` }),
+  not_collected: () => ({ main: "Not checked", sub: "The ranking has not been collected for this keyword yet. Rescan it to collect it." }),
   scan_error: (d) => ({ main: d.position !== null ? lastKnown(d) : "Scan failed", sub: d.position !== null ? `Previous position retained. The most recent check failed, so this is not newly verified${d.lastVerifiedAt ? ` — last verified ${d.lastVerifiedAt.toLocaleDateString()}` : ""}.` : "The last check failed, so the position is unknown. This is not a confirmed ranking." }),
   not_ranked: (d) => ({
     main: "Not ranked",
@@ -88,8 +88,8 @@ const RANK_COPY = {
   ranked: (d) => ({ main: `${d.lowConfidence ? "≈ " : ""}#${d.position}`, sub: d.lowConfidence ? "Matched by brand name only: the result's website could not be read, so this position is approximate." : d.partial ? `Found in partial results${d.returnedResults !== null && d.requestedDepth !== null ? ` (${d.returnedResults} of ${d.requestedDepth} requested results returned)` : ""}. The position is real, but the check was not complete.` : null }),
 }
 
-/** One device's position: its state in words, never a 0. */
-function DeviceRank({ name, d }) {
+/** The keyword's position: its state in words, never a 0. */
+function PositionRank({ name, d }) {
   const copy = RANK_COPY[d.status](d, name)
   // Why a check could not verify the ranking (provider failure, partial coverage, redirect links with no readable destination).
   const reason = d.status === "scan_error" && d.error ? d.error : null
@@ -100,7 +100,6 @@ function DeviceRank({ name, d }) {
       <div className="text-xs text-muted-foreground">{name}</div>
       <div className={cn("mt-0.5 text-lg font-semibold tabular-nums", tone)}>{copy.main}</div>
       {copy.sub ? <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{copy.sub}</p> : null}
-      {d.status === "ranked" && d.checkedTop !== null ? <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground" data-testid={`rank-checked-top-${name.toLowerCase()}`} title="Fewer positions were checked than this keyword is tracked for; a position beyond them is not known.">checked top {d.checkedTop}</p> : null}
       {reason ? <p className="mt-0.5 text-[11px] leading-4 text-amber-800 dark:text-amber-300" data-testid={`rank-reason-${name.toLowerCase()}`}>{reason}</p> : null}
       {d.status === "ranked" || d.status === "scan_error" ? (
         <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
@@ -194,7 +193,7 @@ function Loaded({ d, keyword, collect }) {
   const metricsNotice = noVolumeReported ? NO_VOLUME_NOTICE : (METRICS_NOTICE[d.availability.keywordMetrics] ?? null)
   const hasFeatures = d.serpFeatures.length > 0
   const googleUrl = d.googleUrl ?? googleSearchUrl(keyword)
-  const depth = d.desktop.depth ?? 100
+  const depth = d.position.depth ?? 100
   return (
     <div className="grid gap-5">
       {metricsNotice ? <Notice tone={noVolumeReported || d.availability.keywordMetrics === "no_data" || d.availability.keywordMetrics === "unavailable" ? "muted" : "warn"} testId="kw-metrics-notice">{metricsNotice}</Notice> : null}
@@ -207,7 +206,7 @@ function Loaded({ d, keyword, collect }) {
 
       {/* A. overview */}
       <Section title="Overview">
-        <dl className="grid grid-cols-2 gap-2 @min-[620px]/main:grid-cols-3 @min-[980px]/main:grid-cols-6">
+        <dl className="grid grid-cols-2 gap-2 @min-[620px]/main:grid-cols-3 @min-[980px]/main:grid-cols-5">
           <Fact label="Search volume" hint={`Average searches per month${d.market ? ` in ${d.market.location}` : ""}. It is the keyword's market-wide demand, not how many people saw your site.`}>
             <span title={formatExact(d.volume)} data-testid="kw-volume">{formatCompact(d.volume)}</span>
           </Fact>
@@ -222,11 +221,8 @@ function Loaded({ d, keyword, collect }) {
           <Fact label="Intent" hint="What the searcher wants: information, a specific site, to compare options, or to buy.">
             {d.intent ? <span className="inline-flex items-center gap-1.5"><IntentBadge intent={d.intent} /><span className="text-xs font-normal">{d.intent.label}</span></span> : MISSING}
           </Fact>
-          <Fact label="Desktop position" hint="Where this site ranks on Google desktop results at the project's location.">
-            <span data-testid="kw-desktop-position" className={d.desktop.stale ? "text-muted-foreground" : undefined}>{positionText(d.desktop)}</span>
-          </Fact>
-          <Fact label="Mobile position" hint="Where this site ranks on Google mobile results at the project's location.">
-            <span data-testid="kw-mobile-position" className={d.mobile.stale ? "text-muted-foreground" : undefined}>{positionText(d.mobile)}</span>
+          <Fact label="Position" hint="Where this site ranks in Google's organic results at the project's location.">
+            <span data-testid="kw-position" className={d.position.stale ? "text-muted-foreground" : undefined}>{positionText(d.position)}</span>
           </Fact>
           <Fact label="Last checked">
             <span className="text-xs font-normal" data-testid="kw-last-checked">{d.lastScannedAt ? formatDateTime(d.lastScannedAt.toISOString()) : MISSING}</span>
@@ -243,15 +239,12 @@ function Loaded({ d, keyword, collect }) {
         </Section>
 
         {/* C. ranking */}
-        <Section title="Ranking" hint="Desktop and mobile are scanned separately, so they can differ. Positions are organic results at the project's location.">
-          <div className="grid gap-2 @min-[620px]/main:grid-cols-2">
-            <DeviceRank name="Desktop" d={d.desktop} />
-            <DeviceRank name="Mobile" d={d.mobile} />
-          </div>
+        <Section title="Ranking" hint="One organic Google check per scan, at the project's location.">
+          <PositionRank name="Position" d={d.position} />
           <div className="mt-3">
             {d.availability.rankHistory === "error"
               ? <Notice tone="warn" testId="kw-history-error">Ranking history could not be loaded right now.</Notice>
-              : <RankHistoryChart desktop={d.history.desktop} mobile={d.history.mobile} keyword={keyword} depth={depth} windowDays={d.history.windowDays ?? 180} />}
+              : <RankHistoryChart points={d.history.position} keyword={keyword} depth={depth} windowDays={d.history.windowDays ?? 180} />}
           </div>
           {d.maps.position !== null || d.maps.listing ? (
             <div className="mt-3 flex items-start gap-2 rounded-lg border border-border/60 bg-card px-3 py-2 text-xs" data-testid="kw-maps">

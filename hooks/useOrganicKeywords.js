@@ -85,7 +85,7 @@ export function useOrganicKeywords(projectId) {
   })
 
   const totalsEnvelope = totalsQ.data?.data ?? null
-  const summary = useMemo(() => mapSummary(totalsEnvelope?.result?.metrics), [totalsEnvelope])
+  const summary = useMemo(() => mapSummary(totalsEnvelope?.result?.metrics, { totalCount: totalsEnvelope?.result?.totalCount ?? null }), [totalsEnvelope])
   const pageEnvelope = pageQ.data?.data ?? null
   const mapped = useMemo(() => mapKeywordsPage(pageEnvelope, { domainTraffic: summary.traffic }), [pageEnvelope, summary.traffic])
 

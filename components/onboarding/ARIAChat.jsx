@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import apiService from '@/lib/apiService';
 import BusinessResultsList from '@/components/business/BusinessResultsList.jsx';
 import ButtonGroup from './ButtonGroup';
+import OditoAvatar from './OditoAvatar';
 import KeywordRecommendationCard from './KeywordRecommendationCard';
 import WebsiteFallbackForm from './WebsiteFallbackForm';
 import { parseWebsiteUrl, detectWebsiteInput } from '@/lib/onboarding/websiteUrl';
@@ -1425,12 +1426,12 @@ const ARIAChat = ({ onComplete }) => {
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, opacity: 0.8 }}>
       <div style={{
         width: 20, height: 20,
-        border: '2px solid rgba(255,255,255,0.2)',
+        border: '2px solid rgba(var(--ob-ink, 255, 255, 255), 0.2)',
         borderTop: '2px solid #10b981',
         borderRadius: '50%',
         animation: 'spin 1s linear infinite'
       }} />
-      <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>{message}</span>
+      <span style={{ fontSize: 13, color: 'rgba(var(--ob-ink, 255, 255, 255), 0.7)' }}>{message}</span>
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
@@ -1486,25 +1487,25 @@ const ARIAChat = ({ onComplete }) => {
 
   // ── Website Manual Fallback: Scraping progress ─────────────────────
   const renderScrapingProgress = () => (
-    <div style={{ marginTop: 12, padding: 16, background: 'rgba(255,255,255,0.04)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)' }}>
+    <div style={{ marginTop: 12, padding: 16, background: 'rgba(var(--ob-ink, 255, 255, 255), 0.04)', borderRadius: 12, border: '1px solid rgba(var(--ob-ink, 255, 255, 255), 0.08)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
         <div style={{
           width: 22, height: 22,
-          border: '2px solid rgba(255,255,255,0.15)',
+          border: '2px solid rgba(var(--ob-ink, 255, 255, 255), 0.15)',
           borderTop: '2px solid #8b5cf6',
           borderRadius: '50%',
           animation: 'spin 1s linear infinite'
         }} />
-        <span style={{ fontSize: 14, color: '#fff', fontWeight: 500 }}>Analyzing your website...</span>
+        <span style={{ fontSize: 14, color: 'rgb(var(--ob-ink, 255, 255, 255))', fontWeight: 500 }}>Analyzing your website...</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(var(--ob-ink, 255, 255, 255), 0.6)' }}>
           <span style={{ color: '#10b981' }}>✅</span> Connected to website
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(var(--ob-ink, 255, 255, 255), 0.6)' }}>
           <span style={{ color: '#10b981' }}>✅</span> Reading page metadata
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(var(--ob-ink, 255, 255, 255), 0.5)' }}>
           <span>⏳</span> Extracting business information...
         </div>
       </div>
@@ -1515,20 +1516,20 @@ const ARIAChat = ({ onComplete }) => {
   const renderExtractedDataConfirmation = (data) => {
     if (!data) return null;
     const rows = [
-      ['Business', data.businessName, { fontSize: 14, color: '#fff', fontWeight: 500 }],
+      ['Business', data.businessName, { fontSize: 14, color: 'rgb(var(--ob-ink, 255, 255, 255))', fontWeight: 500 }],
       ['Address', data.address],
       ['Phone', data.phone],
       ['Email', data.email],
       ['Category', data.category],
     ];
     return (
-      <div style={{ marginTop: 12, padding: 16, background: 'rgba(255,255,255,0.04)', borderRadius: 12, border: '1px solid rgba(99,102,241,0.2)', boxSizing: 'border-box' }}>
+      <div style={{ marginTop: 12, padding: 16, background: 'rgba(var(--ob-ink, 255, 255, 255), 0.04)', borderRadius: 12, border: '1px solid rgba(99,102,241,0.2)', boxSizing: 'border-box' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {rows.map(([label, value, valueStyle]) => value && (
             <div key={label} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
-              <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', minWidth: 80, flexShrink: 0 }}>{label}</span>
+              <span style={{ fontSize: 13, color: 'rgba(var(--ob-ink, 255, 255, 255), 0.5)', minWidth: 80, flexShrink: 0 }}>{label}</span>
               <span style={{
-                fontSize: 13, color: 'rgba(255,255,255,0.8)', flex: 1, minWidth: 0,
+                fontSize: 13, color: 'rgba(var(--ob-ink, 255, 255, 255), 0.8)', flex: 1, minWidth: 0,
                 overflowWrap: 'anywhere', wordBreak: 'break-word',
                 ...valueStyle
               }}>{value}</span>
@@ -1536,11 +1537,11 @@ const ARIAChat = ({ onComplete }) => {
           ))}
           {/* Confidence indicator */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Confidence:</span>
-            <div style={{ flex: 1, height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2, overflow: 'hidden' }}>
+            <span style={{ fontSize: 12, color: 'rgba(var(--ob-ink, 255, 255, 255), 0.4)' }}>Confidence:</span>
+            <div style={{ flex: 1, height: 4, background: 'rgba(var(--ob-ink, 255, 255, 255), 0.1)', borderRadius: 2, overflow: 'hidden' }}>
               <div style={{ width: `${data.confidence || 0}%`, height: '100%', background: data.confidence >= 60 ? '#10b981' : data.confidence >= 30 ? '#f59e0b' : '#ef4444', borderRadius: 2, transition: 'width 0.5s ease' }} />
             </div>
-            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{data.confidence || 0}%</span>
+            <span style={{ fontSize: 12, color: 'rgba(var(--ob-ink, 255, 255, 255), 0.4)' }}>{data.confidence || 0}%</span>
           </div>
         </div>
         <div style={{ marginTop: 14 }}>
@@ -1600,7 +1601,7 @@ const ARIAChat = ({ onComplete }) => {
       <div className="chat-scroll-area">
         {messages.map((m, i) => (
           <div key={i} className={`chat-message-row ${m.type}`}>
-            {m.type === "ai" && <div className="chat-avatar">✦</div>}
+            {m.type === "ai" && <OditoAvatar />}
             <div className="chat-bubble-group">
               <div
                 className={`chat-bubble ${m.type}`}
@@ -1680,7 +1681,7 @@ const ARIAChat = ({ onComplete }) => {
         {/* Business search loading (UNCHANGED) */}
         {flowState === FLOW_STATES.SEARCHING_BUSINESS && (
           <div className="chat-message-row ai">
-            <div className="chat-avatar">✦</div>
+            <OditoAvatar />
             <div className="chat-bubble-group">
               <BusinessResultsList
                 results={[]}

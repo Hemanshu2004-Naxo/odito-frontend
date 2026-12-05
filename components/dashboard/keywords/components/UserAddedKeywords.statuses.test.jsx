@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest"
-import { render, screen, fireEvent } from "@testing-library/react"
+import { render, screen, fireEvent, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import UserAddedKeywords, { notRankedNote, isLowConfidence } from "./UserAddedKeywords"
+import UserAddedKeywords, { notRankedNote, isLowConfidence, checkedTopNote } from "./UserAddedKeywords"
 
 vi.mock("@/lib/apiService", () => ({ default: { getTrackedKeywordDetails: vi.fn(() => new Promise(() => {})) } }))
 const withClient = (ui) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>
@@ -15,6 +15,17 @@ describe("notRankedNote: a check that ran but found no ranking, said as exactly 
     expect(notRankedNote({ status: "not_found" }, 100).text).toBe("Not in top 100")
     expect(notRankedNote(undefined).text).toBe("Not ranked")
   })
+
+  it("a complete check where Google itself had fewer results than requested says so (real asgeyehospital.com: 65 of 100)", () => {
+    const full = { result_completeness: "full", coverage_complete: true, requested_depth: 100, scan_params: { configured_depth: 100 } }
+    const a = notRankedNote({ ...full, status: "not_found", returned_results: 65 })
+    expect(a.text).toBe("Not in Google's 65 results")
+    expect(a.title).toMatch(/Google showed only 65 results for this search \(top 100 requested\)/)
+    expect(notRankedNote({ ...full, status: "not_found_uncertain", returned_results: 61, unresolved_candidates: 7 }).text).toBe("Not in Google's 61 results (7 unreadable)")
+    // the full depth returned, or a partial answer: unchanged
+    expect(notRankedNote({ ...full, status: "not_found", returned_results: 100 }).text).toBe("Not in top 100")
+    expect(notRankedNote({ ...full, result_completeness: "partial", coverage_complete: false, status: "not_found_partial", returned_results: 19 }).text).toBe("Not in top 19 (partial)")
+  })
   it("low confidence is only flagged for brand-name matches", () => {
     expect(isLowConfidence([{ rank: 4, url: "u", match_confidence: "low" }])).toBe(true)
     expect(isLowConfidence([{ rank: 4, url: "u" }])).toBe(false)
@@ -25,14 +36,14 @@ describe("notRankedNote: a check that ran but found no ranking, said as exactly 
 describe("keyword table statuses", () => {
   it("desktop partial / uncertain / complete not-found show their own note and NEVER the Scan Error badge", () => {
     const partial = row({ current_rank: null, desktop_scan: { status: "not_found_partial", returned_results: 9 } })
-    expect(partial.querySelector('[data-testid="desktop-not-ranked-note"]').textContent).toBe("Not in top 9 (partial)")
+    expect(partial.querySelector('[data-testid="desktop-not-ranked-note"]').textContent).toBe("Not in top 9 results (partial)")
     expect(partial.textContent).not.toMatch(/Scan Error/)
     expect(partial.querySelector('[data-testid="desktop-status-not-ranked"]').textContent).toBe("Not ranked (partial)")
     const uncertain = row({ current_rank: null, desktop_scan: { status: "not_found_uncertain", returned_results: 40, unresolved_candidates: 2 } })
-    expect(uncertain.querySelector('[data-testid="desktop-not-ranked-note"]').textContent).toBe("Not in top 40 (2 unreadable)")
+    expect(uncertain.querySelector('[data-testid="desktop-not-ranked-note"]').textContent).toBe("Not in top 40 results (2 unreadable)")
     expect(uncertain.textContent).not.toMatch(/Scan Error/)
     const complete = row({ current_rank: null, desktop_scan: { status: "not_found", returned_results: 100 } })
-    expect(complete.querySelector('[data-testid="desktop-not-ranked-note"]').textContent).toBe("Not in top 100")
+    expect(complete.querySelector('[data-testid="desktop-not-ranked-note"]').textContent).toBe("Not in top 100 results")
   })
 
   it("desktop: a rank kept through a failed scan is 'Last known #N · <date>' in grey and the status is Scan Error, not Page 1", () => {
@@ -43,9 +54,16 @@ describe("keyword table statuses", () => {
     expect(stale.textContent).not.toMatch(/Page 1/)
   })
 
-  it("desktop: 'checked top N' under a rank found in a shallower check", () => {
-    row({ current_rank: 3, desktop_scan: { status: "partial_success", depth_reached: 9, requested_depth: 100 } })
-    expect(screen.getByTestId("desktop-checked-top").textContent).toBe("checked top 9")
+  it("desktop: no 'checked top N' under a rank, even when the check fell short", () => {
+    row({ current_rank: 1, desktop_scan: { status: "partial_success", depth_reached: 8, requested_depth: 100, result_completeness: "short", coverage_complete: false } })
+    expect(screen.queryByTestId("desktop-checked-top")).toBeNull()
+  })
+
+  it("desktop: 'checked top N' under a not-found verdict from a short check; none when the check was complete", () => {
+    const short = row({ current_rank: null, desktop_scan: { status: "not_found", returned_results: 9, depth_reached: 9, requested_depth: 100, result_completeness: "short", coverage_complete: false } })
+    expect(within(short).getByTestId("desktop-checked-top").textContent).toBe("checked top 9")
+    const full = row({ current_rank: null, desktop_scan: { status: "not_found", returned_results: 47, depth_reached: 47, requested_depth: 100, result_completeness: "full", coverage_complete: true } })
+    expect(within(full).queryByTestId("desktop-checked-top")).toBeNull()
   })
 
   it("a real scan_error still shows Scan Error (and no not-ranked note); null is never shown as rank 0", () => {
@@ -64,9 +82,10 @@ describe("keyword table statuses", () => {
     expect(verified.querySelector('[data-testid="desktop-low-confidence"]')).toBeNull()
   })
 
-  it("mobile uses its own scan: partial / uncertain notes, independent of desktop", () => {
+  it("stored mobile data is never shown (one position per keyword)", () => {
     const c = row({ current_rank: 3, mobile: { last_scan_status: "ok", current_rank: null, tracked_depth: 50, scan: { status: "not_found_uncertain", returned_results: 50, unresolved_candidates: 1 } } })
-    expect(c.querySelector('[data-testid="mobile-not-ranked-note"]').textContent).toBe("Not in top 50 (1 unreadable)")
+    expect(c.querySelector('[data-testid^="mobile-"]')).toBeNull()
+    expect(c.querySelector('[data-label="Mobile"]')).toBeNull()
   })
 })
 
@@ -80,12 +99,33 @@ describe("Retry on a failed check", () => {
     expect(onRescan).toHaveBeenCalledWith("best eye center")
   })
 
-  it("a mobile-only scan error also offers Retry; healthy rows do not", () => {
+  it("healthy rows offer no Retry, even when old stored mobile data says its last check failed", () => {
     rows({ current_rank: 4, mobile: { last_scan_status: "error", current_rank: null } }, vi.fn())
-    expect(screen.getByTestId("kw-retry")).toBeTruthy()
-    document.body.innerHTML = ""
-    rows({ current_rank: 4, mobile: { last_scan_status: "ok", current_rank: 6 } }, vi.fn())
     expect(screen.queryByTestId("kw-retry")).toBeNull()
   })
 })
 
+describe("checkedTopNote: \"checked top N\" only when the check fell short", () => {
+  it("a complete check with fewer results than requested shows no label", () => {
+    expect(checkedTopNote({ depth_reached: 47, requested_depth: 100, result_completeness: "full", coverage_complete: true })).toBe(null)
+    expect(checkedTopNote({ depth_reached: 47, requested_depth: 100, result_completeness: "full" })).toBe(null)
+  })
+  it("a partial (40106) check still shows the label", () => {
+    expect(checkedTopNote({ depth_reached: 8, requested_depth: 100, result_completeness: "partial", coverage_complete: false })?.text).toBe("checked top 8")
+  })
+  it("a short check still shows the label", () => {
+    expect(checkedTopNote({ depth_reached: 60, requested_depth: 100, result_completeness: "short", coverage_complete: false })?.text).toBe("checked top 60")
+  })
+  it("an old record without coverage fields keeps the depth comparison", () => {
+    expect(checkedTopNote({ depth_reached: 47, requested_depth: 100 })?.text).toBe("checked top 47")
+  })
+  it("ranked #1 with 8 of 100 (short) -> no note: a found rank never gets one", () => {
+    expect(checkedTopNote({ depth_reached: 8, requested_depth: 100, result_completeness: "short", coverage_complete: false }, 1)).toBe(null)
+  })
+  it("not found with 9 of 100 (short) -> 'checked top 9'", () => {
+    expect(checkedTopNote({ depth_reached: 9, requested_depth: 100, result_completeness: "short", coverage_complete: false }, null)?.text).toBe("checked top 9")
+  })
+  it("not found with a full answer -> no note", () => {
+    expect(checkedTopNote({ depth_reached: 47, requested_depth: 100, result_completeness: "full", coverage_complete: true }, null)).toBe(null)
+  })
+})

@@ -7,7 +7,7 @@ import { useProject } from '@/contexts/ProjectContext'
 import { usePageHeader } from '@/components/layout/page-header-context'
 import { Button } from '@/components/ui/button'
 import { useAgentTools, useAgentChangeCounts } from '@/hooks/useAgent'
-import { siteHost } from '@/lib/agent/agentView'
+import { siteHost, siteConnection } from '@/lib/agent/agentView'
 import { EmptyNote } from './parts'
 
 export const AGENT_SECTIONS = Object.freeze([
@@ -21,6 +21,8 @@ export const AGENT_SECTIONS = Object.freeze([
 export function wordpressPill(tools) {
   if (!tools) return null
   const wp = tools.connections?.wordpress?.connected
+  const site = siteConnection(tools)
+  if (site.isWix) return site.wixConnected ? { label: 'Wix connected', tone: 'good' } : { label: 'Wix not connected', tone: 'muted' }
   if (!wp) return { label: 'WordPress not connected', tone: 'muted' }
   if (tools.bridge?.ok) return { label: `WordPress connected · Bridge v${tools.bridge.version}`, tone: 'good' }
   return { label: 'WordPress connected · Bridge needs an update', tone: 'fair' }

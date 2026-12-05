@@ -4,7 +4,7 @@
  *
  *   runs      POST/GET /projects/:id/agent/runs, GET .../runs/:runId, POST .../runs/:runId/cancel
  *   chats     GET /projects/:id/agent/conversations, GET .../conversations/:id (runs of one chat)
- *   changes   GET /projects/:id/agent/changes, GET .../:changeId, POST .../:changeId/approve|reject|undo
+ *   changes   GET /projects/:id/agent/changes, GET .../:changeId, POST .../:changeId/approve|reject|undo|reapply
  *   settings  GET /projects/:id/agent/tools, GET/PUT .../agent/policies
  *   drafts    GET /projects/:id/agent/review-drafts, POST .../:draftId/discard
  */
@@ -40,6 +40,13 @@ export const agentService = {
   approveChange: (projectId, changeId) => apiService.post(`${base(projectId)}/changes/${encodeURIComponent(changeId)}/approve`, {}),
   rejectChange: (projectId, changeId) => apiService.post(`${base(projectId)}/changes/${encodeURIComponent(changeId)}/reject`, {}),
   undoChange: (projectId, changeId) => apiService.post(`${base(projectId)}/changes/${encodeURIComponent(changeId)}/undo`, {}),
+  /** Puts an undone change back. 200 with status rolled_back + reapply.error when nothing was written (e.g. REAPPLY_CONFLICT). */
+  /** Suggestions the owner reviews in the chat before they reach the change log (like / another one / pick one). */
+  listRunSuggestions: (projectId, runId) => apiService.get(`${base(projectId)}/runs/${encodeURIComponent(runId)}/suggestions`),
+  dislikeSuggestion: (projectId, suggestionId) => apiService.post(`${base(projectId)}/suggestions/${encodeURIComponent(suggestionId)}/dislike`, {}),
+  /** index: which shown candidate (omit for "Like it" on the one shown). The value itself always comes from the server. */
+  chooseSuggestion: (projectId, suggestionId, index) => apiService.post(`${base(projectId)}/suggestions/${encodeURIComponent(suggestionId)}/choose`, index === undefined ? {} : { index }),
+  reapplyChange: (projectId, changeId) => apiService.post(`${base(projectId)}/changes/${encodeURIComponent(changeId)}/reapply`, {}),
 
   getTools: (projectId) => apiService.get(`${base(projectId)}/tools`),
   getPolicies: (projectId) => apiService.get(`${base(projectId)}/policies`),

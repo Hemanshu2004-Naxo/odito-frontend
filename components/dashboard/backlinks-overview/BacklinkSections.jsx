@@ -25,7 +25,7 @@ const dash = (v) => (v === null || v === undefined ? MISSING : v)
  */
 export function KeyNumbers({ state, summary: s, extras, comparison }) {
   const loading = !state || state.status === "loading"
-  if (state?.status === "error") return <SectionError message={state.error?.message} onRetry={state.refetch} />
+  if (state?.status === "error") return <SectionError message={state.error?.message} code={state.error?.code} onRetry={state.refetch} />
   const t = s?.totals ?? {}
   const d = s?.derived ?? {}
   const broken = (t.brokenBacklinks ?? 0) > 0

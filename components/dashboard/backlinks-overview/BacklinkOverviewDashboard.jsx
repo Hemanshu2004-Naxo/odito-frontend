@@ -55,7 +55,7 @@ function ProjectBacklinks({ projectId, project }) {
       />
 
       {bl.status === "error" && !noDomain ? (
-        <div data-testid="bo-page-error"><SectionError message={bl.error?.message} onRetry={bl.refetch} /></div>
+        <div data-testid="bo-page-error"><SectionError message={bl.error?.message} code={bl.error?.code} onRetry={bl.refetch} /></div>
       ) : null}
 
       {noDomain ? (

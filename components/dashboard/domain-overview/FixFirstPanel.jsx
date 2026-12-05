@@ -3,7 +3,8 @@
 import Link from "next/link"
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, RefreshCw } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Skel } from "./SectionState"
+import { useContext } from "react"
+import { CollectingContext, Skel } from "./SectionState"
 import { issueDestination } from "./overviewInsights"
 
 const SEVERITY = {
@@ -63,7 +64,9 @@ function IssueRow({ issue }) {
  */
 export default function FixFirstPanel({ issues }) {
   const { issues: list, pending, failed, total, checked } = issues
-  const waiting = pending.length > 0
+  // A check that has no saved data yet while this page's data is being collected is still coming, not broken.
+  const collecting = useContext(CollectingContext)
+  const waiting = pending.length > 0 || (collecting && failed.length > 0)
   const allClear = !waiting && list.length === 0 && checked.length > 0
   const counts = describeCounts(list)
 

@@ -12,12 +12,15 @@ import { SidebarNavGroup } from "./SidebarNavGroup"
  *
  * @param {{ primaryItems: any[], groups: any[], isCollapsed?: boolean }} props
  */
-export function SidebarNav({ primaryItems, groups, isCollapsed = false }) {
+const EXACT_HREFS = new Set(["/app/dashboard", "/system-admin"])
+const isExact = (item) => EXACT_HREFS.has(item.href)
+
+export function SidebarNav({ primaryItems = [], groups = [], isCollapsed = false }) {
   if (isCollapsed) {
     return (
       <nav aria-label="Main" className="flex flex-col gap-0.5 px-2.5">
         {primaryItems.map((item) => (
-          <SidebarItem key={item.id} item={item} isCollapsed exact={item.href === "/app/dashboard"} />
+          <SidebarItem key={item.id} item={item} isCollapsed exact={isExact(item)} />
         ))}
         {groups.map((group) => (
           <div key={group.id} className="flex flex-col gap-0.5">
@@ -34,7 +37,7 @@ export function SidebarNav({ primaryItems, groups, isCollapsed = false }) {
   return (
     <nav aria-label="Main" className="flex flex-col gap-0.5">
       {primaryItems.map((item) => (
-        <SidebarItem key={item.id} item={item} exact={item.href === "/app/dashboard"} />
+        <SidebarItem key={item.id} item={item} exact={isExact(item)} />
       ))}
       {groups.map((group) => (
         <SidebarNavGroup key={group.id} group={group} />

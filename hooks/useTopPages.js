@@ -169,19 +169,19 @@ export function useTopPages(projectId, projectDomain) {
     tabCounts,
     counts: {
       status: counts ? "success" : countsQ.isError ? "error" : "loading",
-      error: countsQ.isError ? { message: describeSectionError(countsQ.error) } : null,
+      error: countsQ.isError ? { message: describeSectionError(countsQ.error), code: countsQ.error?.code ?? null } : null,
       refetch: () => countsQ.refetch(),
       data: counts,
     },
     fixFirst: {
       status: fixQ.data?.data ? "success" : fixQ.isError ? "error" : counts && counts.errors === 0 ? "none" : "loading",
-      error: fixQ.isError ? { message: describeSectionError(fixQ.error) } : null,
+      error: fixQ.isError ? { message: describeSectionError(fixQ.error), code: fixQ.error?.code ?? null } : null,
       refetch: () => fixQ.refetch(),
       rows: fixRows,
     },
     summary: {
       status: summaryEnvelope ? "success" : summaryQ.isError ? "error" : "loading",
-      error: summaryQ.isError ? { message: describeSectionError(summaryQ.error) } : null,
+      error: summaryQ.isError ? { message: describeSectionError(summaryQ.error), code: summaryQ.error?.code ?? null } : null,
       refetch: () => summaryQ.refetch(),
       data: summary,
     },

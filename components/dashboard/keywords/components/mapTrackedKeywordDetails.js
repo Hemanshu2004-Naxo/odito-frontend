@@ -112,13 +112,14 @@ export function mapTrackedKeywordDetails(data) {
     highBid: isNum(o.highTopOfPageBid) ? o.highTopOfPageBid : null,
     monthly,
     volumeChange: volumeChange(monthly),
-    desktop: mapDevice(data.rankings?.desktop),
-    mobile: mapDevice(data.rankings?.mobile),
+    // One position per keyword (2026-12-04): the server's `desktop` ranking (every earlier desktop check, and checks saved before devices
+    // existed). Old mobile data is still returned by the server but not shown.
+    position: mapDevice(data.rankings?.desktop),
     maps: {
       position: isNum(maps.position) ? maps.position : null,
       listing: maps.listing && typeof maps.listing === "object" ? maps.listing : null,
     },
-    history: { desktop: mapSeries(data.history?.desktop), mobile: mapSeries(data.history?.mobile), windowDays: isNum(data.history?.windowDays) ? data.history.windowDays : null },
+    history: { position: mapSeries(data.history?.desktop), windowDays: isNum(data.history?.windowDays) ? data.history.windowDays : null },
     serpFeatures: serpFeatureList(data.serpFeatures),
     googleUrl: typeof data.googleUrl === "string" && /^https?:\/\//.test(data.googleUrl) ? data.googleUrl : null,
     referringDomains: isNum(data.backlinks?.referringDomains) ? data.backlinks.referringDomains : null,

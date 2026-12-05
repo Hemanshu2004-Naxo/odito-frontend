@@ -213,7 +213,7 @@ function KeywordRow({ row, isOpen, onToggle, panelId, indented, showUrl, track }
  * The results section: the table (grouped or flat), its footer ("Showing x–y of N keywords · in K groups" and the position colour key)
  * and the pagination. While a new page loads the previous rows stay, dimmed.
  */
-export default function KeywordsTable({ page, state, update, activeCount, onClearAll, viewKey, track }) {
+export default function KeywordsTable({ page, state, update, activeCount, onClearAll, viewKey, track, collect = null }) {
   const baseId = `ok-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const [open, setOpen] = useState(null)
   // The open row belongs to the view it was opened in (page, sort, filters): when that changes it closes.
@@ -260,8 +260,21 @@ export default function KeywordsTable({ page, state, update, activeCount, onClea
 
   return (
     <section className="overflow-hidden rounded-section border border-line bg-card" aria-label="Keywords" data-testid="ok-results">
-      {page.status === "error" ? (
-        <div className="p-5"><SectionError message={page.error?.message} onRetry={page.refetch} /></div>
+      {page.status === "error" && page.error?.code === "NOT_SCANNED" ? (
+        // Nothing saved yet: "Retry" would only read the (empty) store again. This starts the collection itself (same as the bar's Refresh).
+        <div className="flex flex-col items-center justify-center gap-3 p-7 text-center text-[14px] text-text-soft" data-testid="ok-not-collected">
+          <p className="m-0">
+            {collect?.collecting ? "Collecting your keywords. This page updates when it is done." : "Your keywords have not been collected yet."}
+          </p>
+          {collect ? (
+            <Button type="button" size="sm" onClick={collect.onCollect} disabled={collect.collecting || collect.pending}>
+              {collect.collecting || collect.pending ? "Collecting…" : "Collect keywords"}
+            </Button>
+          ) : null}
+          {collect?.note ? <p className={cn("m-0 text-[12px]", collect.note.tone === "bad" ? "text-poor-ink" : "text-text-faint")} role="status">{collect.note.text}</p> : null}
+        </div>
+      ) : page.status === "error" ? (
+        <div className="p-5"><SectionError message={page.error?.message} code={page.error?.code} onRetry={page.refetch} /></div>
       ) : noRows ? (
         <div className="flex flex-col items-center justify-center gap-3 p-7 text-center text-[14px] text-text-soft" data-testid="ok-empty">
           {filtered ? (

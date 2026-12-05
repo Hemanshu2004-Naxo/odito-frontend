@@ -155,7 +155,7 @@ export default function CompareSection({ compare, settings, onNotify }) {
           Pin competitors with ☆ to compare them here.
         </div>
       ) : compare.status === "error" ? (
-        <SectionError message={compare.error?.message} onRetry={compare.refetch} />
+        <SectionError message={compare.error?.message} code={compare.error?.code} onRetry={compare.refetch} />
       ) : compare.status === "loading" ? (
         <div className="space-y-3" data-testid="cp-compare-skeleton" aria-hidden>
           <Skel className="h-[280px] w-full rounded-lg" />

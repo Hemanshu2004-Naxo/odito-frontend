@@ -19,7 +19,7 @@ export function KeyedSnapshotDeltas({ projectId, spec, enabled = true }) {
 
   let body
   if (q.isLoading) body = <Skel className="h-28 w-full" />
-  else if (q.isError) body = <SectionError message={describeSectionError(q.error)} onRetry={() => q.refetch()} />
+  else if (q.isError) body = <SectionError message={describeSectionError(q.error)} code={q.error?.code} onRetry={() => q.refetch()} />
   else if (!latest) body = <EmptyNote>{spec.emptyMessage}</EmptyNote>
   else if (!previous) body = <NotEnoughHistory latestAt={formatDay(latest.capturedAt)} note={period === "previous" ? undefined : `No stored snapshot is ${period === "week" ? "a week" : "a month"} old yet.`} />
   else {

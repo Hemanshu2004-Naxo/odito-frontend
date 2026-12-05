@@ -231,11 +231,12 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.kw-table { min-width: 1160px; }
+.kw-table { min-width: 1060px; }
 
 .kw-grid {
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) 100px 100px 58px 84px 84px 92px 92px 52px 76px 100px 66px;
+  /* Keyword | Position | Maps | Trend | Last Scan | Prev Week | Prev Month | Best | Benchmark | Status | Actions (one position since 2026-12-04) */
+  grid-template-columns: minmax(150px, 1fr) 112px 58px 84px 84px 92px 92px 52px 76px 100px 66px;
   gap: 8px;
 }
 

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Check, Download, Loader2, Minus, X } from 'lucide-react'
 import apiService from '@/lib/apiService'
 import { Button } from '@/components/ui/button'
-import { changeToolMeta, changeStatusView, taskProgress, pagePath } from '@/lib/agent/agentView'
+import { changeMeta, changeStatusView, taskProgress, pagePath, siteConnection } from '@/lib/agent/agentView'
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
 import { Card, CardHead, SourceTag, LoadingRows, ErrorNote, EmptyNote, Notice } from './parts'
 
@@ -31,7 +31,7 @@ export function AgentTasksPanel({ proposals = [], loading }) {
       <ul className="m-0 list-none p-0">
         {proposals.map((c) => {
           const s = changeStatusView(c.status)
-          const meta = changeToolMeta(c.tool)
+          const meta = changeMeta(c)
           return (
             <li key={c.id} className={`grid grid-cols-[26px_minmax(0,1fr)] gap-2.5 border-t border-line-subtle px-4 py-2.5 ${c.status === 'proposed' ? 'bg-fair-surface-soft' : ''}`}>
               <span aria-hidden="true" className={`mt-0.5 flex size-[22px] items-center justify-center rounded-full text-white ${DOT[s.tone]}`}>
@@ -49,6 +49,7 @@ export function AgentTasksPanel({ proposals = [], loading }) {
   )
 }
 
+const WIX_CONNECTION = { key: 'wix', name: 'Wix', initial: 'Wx', color: '#111111', can: 'Publish SEO titles and meta descriptions after your approval', href: '/app/settings/profile' }
 const CONNECTIONS = [
   { key: 'wordpress', name: 'WordPress', initial: 'W', color: '#21759B', can: 'Read pages; propose SEO fields, FAQ schema and alt text', href: '/app/settings/profile' },
   { key: 'searchConsole', name: 'Search Console', initial: 'G', color: '#4256D6', can: 'Read clicks, queries and indexing', href: '/app/google-visibility/search-console' },
@@ -93,7 +94,7 @@ export function AgentConnectionsPanel({ toolsQuery }) {
       {toolsQuery.isError && !toolsQuery.data && <ErrorNote message={agentErrorMessage(toolsQuery.error, 'Could not load the connections.')} onRetry={() => toolsQuery.refetch()} />}
       {data && (
         <ul className="m-0 list-none p-0">
-          {CONNECTIONS.map((c) => {
+          {(siteConnection(data).isWix ? [WIX_CONNECTION, ...CONNECTIONS.slice(1)] : CONNECTIONS).map((c) => {
             const on = !!data.connections?.[c.key]?.connected
             const bridgeLine = c.key === 'wordpress' && on ? (data.bridge?.ok ? ` · Bridge ${data.bridge.version}` : ' · Bridge needs an update') : ''
             return (

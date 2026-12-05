@@ -7,6 +7,9 @@ import { useAddKeyword, useKeywords } from "@/hooks/useKeywordQueries"
 import { useReportComparison } from "@/hooks/useReportComparison"
 import { useReportRange } from "@/hooks/useReportRange"
 import { useToastQueue } from "@/hooks/useToastQueue"
+import { useManualRefresh } from "@/hooks/useManualRefresh"
+import { usePageData } from "@/hooks/usePageData"
+import { describeRefresh } from "@/components/dashboard/reporting/reportStatus"
 import { partsOf } from "@/lib/reporting/reportParts"
 import ToastStack from "@/components/shared/ToastStack"
 import { ErrorNote } from "@/components/dashboard/shared/parts"
@@ -116,6 +119,16 @@ function ProjectOrganicKeywords({ projectId, project }) {
   }), [page.rows.length, page.total, exporting, page.status, kw.built.tooMany, onExportPage, onExportAll])
   const onGroup = useCallback((group) => update({ group, page: state.page }), [update, state.page])
 
+  // "Not collected yet": the table's own button starts this page's collection (the same request as the Refresh in the report bar).
+  const pageData = usePageData(projectId, "organic-keywords")
+  const manual = useManualRefresh(projectId, "organic-keywords")
+  const collect = {
+    onCollect: manual.refresh,
+    pending: manual.pending,
+    collecting: pageData.collecting,
+    note: describeRefresh({ data: pageData.data, result: manual.result, collecting: pageData.collecting }),
+  }
+
   const noDomain = (page.status === "error" && page.error?.code === "INVALID_TARGET") || (totals.status === "error" && totals.error?.code === "INVALID_TARGET")
   // The unfiltered view with nothing at all: the empty state of the whole page, not "no match".
   const viewKey = JSON.stringify(kw.request)
@@ -132,7 +145,7 @@ function ProjectOrganicKeywords({ projectId, project }) {
           <QuickWinNote count={totals.status === "success" ? totals.summary?.quickWins : null} active={state.position === "11-20"} onShow={() => update({ position: "11-20", movement: "all" })} />
           <FilterBar state={state} update={update} built={kw.built} activeCount={chips.length} onClearAll={clearAll} hasBrandTerms={kw.brand.hasTerms} movement={totals.status === "success" ? totals.summary?.movement : null} onGroup={onGroup} />
           <ActiveFilters chips={chips} onRemove={(chip) => update(chip.clear)} onClearAll={clearAll} />
-          <KeywordsTable page={page} state={state} update={update} activeCount={chips.length} onClearAll={clearAll} viewKey={viewKey} track={track} />
+          <KeywordsTable page={page} state={state} update={update} activeCount={chips.length} onClearAll={clearAll} viewKey={viewKey} track={track} collect={collect} />
           <p className="m-0 text-[12px] text-text-faint">
             Data from DataForSEO Labs (ranked_keywords){kw.market ? <> for Google {kw.market.location}</> : null}. Track adds a keyword to Keyword ranking.
           </p>

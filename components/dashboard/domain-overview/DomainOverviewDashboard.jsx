@@ -6,6 +6,7 @@ import { useDomainOverview } from "@/hooks/useDomainOverview"
 import { useDomainHub } from "@/hooks/useDomainHub"
 import { useReportComparison } from "@/hooks/useReportComparison"
 import { useReportRange } from "@/hooks/useReportRange"
+import { usePageCollecting } from "@/hooks/usePageCollecting"
 import { buildOrganicSeries } from "@/lib/reporting/organicSeries"
 import { comparisonLabel, reportRange } from "@/lib/reporting/ranges"
 import { partsOf } from "@/lib/reporting/reportParts"
@@ -20,6 +21,7 @@ import TopKeywordsCard from "./TopKeywordsCard"
 import CompetitorsCard from "./CompetitorsCard"
 import BacklinksCard from "./BacklinksCard"
 import OneLineBanner from "./OneLineBanner"
+import { CollectingContext } from "./SectionState"
 import { mapBacklinkSummary } from "../backlinks-overview/mapBacklinkSummary"
 import { downloadCsv } from "../referring-domains/exportCsv"
 import { buildOverviewCsv, overviewCsvFileName } from "./exportOverview"
@@ -54,6 +56,8 @@ export default function DomainOverviewDashboard() {
 
 function ProjectDomainOverview({ projectId, project }) {
   const { sections, competitorSettings } = useDomainOverview(projectId)
+  // A collection of this page's data is queued / running (e.g. the one queued when the project was created): "not collected" sections say so.
+  const collecting = usePageCollecting(projectId, "domain-overview")
   const vm = mapDomainOverview(sections)
 
   const entries = Object.entries(sections)
@@ -111,6 +115,7 @@ function ProjectDomainOverview({ projectId, project }) {
         : { status: "success" }
 
   return (
+    <CollectingContext.Provider value={collecting}>
     <div className="flex flex-col gap-5">
       <DomainOverviewHeader
         domain={domain}
@@ -145,5 +150,6 @@ function ProjectDomainOverview({ projectId, project }) {
         </>
       )}
     </div>
+    </CollectingContext.Provider>
   )
 }

@@ -29,20 +29,24 @@ export function KeywordPositionsCard({ rows }) {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[420px] border-separate border-spacing-0 text-[14px]">
-            <caption className="sr-only">Tracked keyword positions on desktop and mobile</caption>
+            <caption className="sr-only">Tracked keyword positions in Google search and Google Maps</caption>
             <thead>
               <tr className="text-left text-[12px] font-bold uppercase tracking-[0.05em] text-text-faint">
                 <th scope="col" className="px-3 py-2 font-bold">Keyword</th>
-                <th scope="col" className="w-24 px-3 py-2 font-bold">Desktop</th>
-                <th scope="col" className="w-24 px-3 py-2 font-bold">Mobile</th>
+                <th scope="col" className="w-32 px-3 py-2 font-bold">Position</th>
+                <th scope="col" className="w-24 px-3 py-2 font-bold">Maps</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.id} className={i % 2 ? "" : "bg-zebra"}>
                   <td className="rounded-l-control px-3 py-3 font-semibold">{r.keyword}</td>
-                  <td className="px-3 py-3"><span className="flex items-baseline gap-[5px]"><strong className="text-[16px]">{r.desktop ?? "—"}</strong>{r.desktop !== null ? change(r.desktopChange) : <span className="text-[12px] text-text-faint">not in top 100</span>}</span></td>
-                  <td className="rounded-r-control px-3 py-3"><span className="flex items-baseline gap-[5px]"><strong className="text-[16px]">{r.mobile ?? "—"}</strong>{r.mobile !== null && change(r.mobileChange)}</span></td>
+                  <td className="px-3 py-3" data-testid="home-kw-position">{r.position !== null
+                    ? <span className="flex items-baseline gap-[5px]"><strong className="text-[16px]">{r.position}</strong>{change(r.change)}</span>
+                    : <span className="text-[13px] font-semibold text-text-faint">Not ranked</span>}</td>
+                  <td className="rounded-r-control px-3 py-3" data-testid="home-kw-maps">{r.maps !== null
+                    ? <span title="Google Maps position" className="inline-flex items-center gap-1 whitespace-nowrap text-[14px] font-bold text-good-ink-strong"><MapPin className="size-3.5" aria-hidden />#{r.maps}</span>
+                    : <span className="text-text-faint">—</span>}</td>
                 </tr>
               ))}
             </tbody>

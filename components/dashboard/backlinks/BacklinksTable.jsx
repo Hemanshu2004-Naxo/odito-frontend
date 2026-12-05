@@ -193,7 +193,7 @@ export default function BacklinksTable({ page, state, update, onSort, onFilterDo
       ) : null}
 
       {page.status === "error" ? (
-        <div className="p-5"><SectionError message={page.error?.message} onRetry={page.refetch} /></div>
+        <div className="p-5"><SectionError message={page.error?.message} code={page.error?.code} onRetry={page.refetch} /></div>
       ) : noRows ? (
         filtered ? (
           <div className="m-5 flex min-h-40 flex-col items-center justify-center gap-3 rounded-[12px] border border-dashed border-line-hover bg-card px-4 py-8 text-center text-[14px] text-text-soft" data-testid="bl-empty">

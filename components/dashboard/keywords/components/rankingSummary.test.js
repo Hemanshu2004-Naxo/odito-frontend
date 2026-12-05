@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest"
-import { BANDS, bandOf, buildRankingSummary, chipBand, deviceRanks, linePoints, weekDelta } from "./rankingSummary"
-
-const mobile = (current_rank, over = {}) => ({ last_scan_status: "ok", current_rank, ...over })
+import { BANDS, bandOf, buildRankingSummary, chipBand, positionRanks, linePoints, weekDelta } from "./rankingSummary"
+import { comparePosition } from "./rankingComparison"
 
 describe("bands", () => {
   it("5 bands, edges inclusive; unknown rank is no band", () => {
@@ -13,53 +12,56 @@ describe("bands", () => {
   })
 })
 
-describe("deviceRanks", () => {
-  it("desktop: an explicit null current_rank stays null (never falls back to best); a legacy doc without the field does", () => {
-    expect(deviceRanks({ current_rank: null, best_rank: 4 }, "desktop").now).toBeNull()
-    expect(deviceRanks({ best_rank: 4 }, "desktop").now).toBe(4)
+describe("positionRanks", () => {
+  it("an explicit null current_rank stays null (never falls back to best); a legacy doc without the field does", () => {
+    expect(positionRanks({ current_rank: null, best_rank: 4 }).now).toBeNull()
+    expect(positionRanks({ best_rank: 4 }).now).toBe(4)
   })
-  it("mobile reads only keyword.mobile and only a successful check", () => {
-    expect(deviceRanks({ current_rank: 3 }, "mobile").now).toBeNull()
-    expect(deviceRanks({ mobile: { last_scan_status: "error", current_rank: 5 } }, "mobile").now).toBeNull()
-    expect(deviceRanks({ mobile: mobile(7, { prev_week_rank: 9, prev_month_rank: 12 }) }, "mobile")).toEqual({ now: 7, lastWeek: 9, lastMonth: 12 })
+  it("reads the single position only; stored mobile data is ignored", () => {
+    expect(positionRanks({ current_rank: 3, prev_week_rank: 5, prev_month_rank: 9, mobile: { last_scan_status: "ok", current_rank: 1, prev_week_rank: 1 } }))
+      .toEqual({ now: 3, lastWeek: 5, lastMonth: 9 })
+    expect(positionRanks({ current_rank: null, mobile: { last_scan_status: "ok", current_rank: 1 } }).now).toBeNull()
   })
 })
 
 describe("buildRankingSummary", () => {
   const kws = [
-    { current_rank: 2, prev_week_rank: 4, prev_month_rank: 6, mobile: mobile(1, { prev_week_rank: 1 }) },
-    { current_rank: 12, prev_week_rank: 10, mobile: mobile(15) },
+    { current_rank: 2, prev_week_rank: 4, prev_month_rank: 6, mobile: { last_scan_status: "ok", current_rank: 1 } },
+    { current_rank: 12, prev_week_rank: 10 },
     { current_rank: 30 },
     { current_rank: null },
   ]
-  it("averages only known ranks and counts the bands", () => {
-    const s = buildRankingSummary(kws, "desktop")
+  it("one average position over known ranks only, and the bands", () => {
+    const s = buildRankingSummary(kws)
     expect(s.total).toBe(4)
-    expect(s.avgNow.desktop).toBeCloseTo((2 + 12 + 30) / 3)
-    expect(s.avgNow.mobile).toBeCloseTo(8)
+    expect(s.avgNow).toBeCloseTo((2 + 12 + 30) / 3)
     expect(s.bands.map((b) => b.count)).toEqual([1, 0, 1, 1, 0])
+    expect(s).not.toHaveProperty("mobileBetter")
   })
   it("improved / dropped / new use last week; a keyword with no last-week rank is new, not a change", () => {
-    const s = buildRankingSummary(kws, "desktop")
-    expect(s).toMatchObject({ improved: 1, dropped: 1, fresh: 1 })
-    expect(buildRankingSummary(kws, "mobile")).toMatchObject({ improved: 0, dropped: 0, fresh: 1 }) // 1 -> 1 is no change; 15 has no last week
+    expect(buildRankingSummary(kws)).toMatchObject({ improved: 1, dropped: 1, fresh: 1 })
   })
   it("week-over-week average only counts keywords that have both numbers", () => {
-    const s = buildRankingSummary(kws, "desktop")
     // only the two keywords with both numbers: last week (4 + 10) / 2 = 7, now (2 + 12) / 2 = 7 (the 30 and the null are left out)
-    expect(s.desktopDelta.text).toBe("No change vs last week")
-    expect(buildRankingSummary([{ current_rank: 2, prev_week_rank: 5 }, { current_rank: 8, prev_week_rank: 9 }, { current_rank: 40 }], "desktop").desktopDelta).toEqual({ text: "▲ 2.0 better than last week", tone: "good" })
+    expect(buildRankingSummary(kws).weekDelta.text).toBe("No change vs last week")
+    expect(buildRankingSummary([{ current_rank: 2, prev_week_rank: 5 }, { current_rank: 8, prev_week_rank: 9 }, { current_rank: 40 }]).weekDelta).toEqual({ text: "▲ 2.0 better than last week", tone: "good" })
   })
-  it("mobile-better counts only keywords checked on both devices", () => {
-    const s = buildRankingSummary(kws, "desktop")
-    expect(s.bothKnown).toBe(2)
-    expect(s.mobileBetter).toBe(1)
+  it("trend = last month -> last week -> now", () => {
+    expect(buildRankingSummary([{ current_rank: 4, prev_week_rank: 6, prev_month_rank: 8 }]).trend).toEqual([8, 6, 4])
   })
   it("an empty list gives nulls and zeros, never NaN", () => {
-    const s = buildRankingSummary([], "desktop")
-    expect(s.avgNow).toEqual({ desktop: null, mobile: null })
+    const s = buildRankingSummary([])
+    expect(s.avgNow).toBeNull()
     expect(s.total).toBe(0)
     expect(weekDelta(null, 3).tone).toBe("muted")
+  })
+})
+
+describe("comparison (saved history)", () => {
+  it("compares the position with the server's desktop baseline (old desktop history = past position); mobile baselines are ignored", () => {
+    const keywords = [{ keyword: "A", current_rank: 5 }, { keyword: "b", current_rank: 12 }, { keyword: "c", current_rank: null }]
+    const baselines = { a: { desktop: { rank: 8 }, mobile: { rank: 1 } }, b: { desktop: { rank: 10 } }, c: { desktop: { rank: 3 } } }
+    expect(comparePosition(keywords, baselines)).toEqual({ now: 8.5, before: 9, n: 2, improved: 1, dropped: 1 })
   })
 })
 

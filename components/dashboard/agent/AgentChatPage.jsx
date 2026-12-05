@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { FileText, MessageCircleQuestion, Plus, Search, Sparkles, TrendingUp, Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useAgentConversations, useAgentConversation, useAgentChanges, useAgentLive, useStartAgentRun } from '@/hooks/useAgent'
+import { useAgentConversations, useAgentConversation, useAgentChanges, useAgentLive, useAgentRun, useStartAgentRun } from '@/hooks/useAgent'
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
 import {
-  isActiveRun, runTitle, runMeta, groupRunsByDay, greeting, SUGGESTION_CATEGORIES, SUGGESTION_TAGS,
+  isActiveRun, runTitle, runMeta, groupRunsByDay, greeting, SUGGESTION_CATEGORIES, SUGGESTION_TAGS, followUpsFor, NEXT_ONE,
 } from '@/lib/agent/agentView'
 import AgentShell from './AgentShell'
 import AgentConversation from './AgentConversation'
@@ -121,12 +121,6 @@ function ChatHome({ host, composer, onPick, tools }) {
 /** A chat for the rail, shaped like a run so runTitle/runMeta/groupRunsByDay work: newest message's state, first request's title. */
 export const chatRow = (c) => ({ ...(c.latestRun || {}), id: c.id, task: c.task, createdAt: c.updatedAt || c.createdAt, runIds: c.runIds || [] })
 
-const FIRST = { label: 'What should I fix first this week?', text: 'What should I fix first this week? Give me a short priority list based on my open issues and Search Console data.' }
-const FOLLOW_UPS = {
-  fix_issues: [FIRST, { label: 'Write missing meta descriptions', text: 'Find pages with a missing or poor meta description and propose new descriptions.' }],
-  custom: [FIRST, { label: 'Summarise my open SEO issues', text: 'Summarise my open SEO issues in plain language, grouped by how much they matter.' }],
-}
-
 /**
  * /app/agent — Chat (design frames 1, 1b, 1c), like a ChatGPT/Claude chat: `?run=<id>` opens the chat that run belongs
  * to (any run id of the chat works), no id = the home screen. The first message starts a new chat (POST /agent/runs)
@@ -168,6 +162,11 @@ function ChatBody({ projectId, host, tools, runId, draft, setDraft, maxProposals
   const chatRuns = runId ? (chatQ.data?.data?.runs || []) : []
   const chatId = runId ? (chatQ.data?.data?.conversation?.id || null) : null
   const lastRun = chatRuns[chatRuns.length - 1]
+  // The chat list leaves out each answer (finalSummary); the newest answer comes from its own run query (the same
+  // cached query the conversation renders), so the "Yes, do the next one" chip can see what the agent asked.
+  const lastRunQ = useAgentRun(projectId, lastRun?.id)
+  const lastRunFull = lastRunQ.data?.data?.run
+  const chipRuns = lastRun && lastRunFull ? [...chatRuns.slice(0, -1), { ...lastRun, ...lastRunFull }] : chatRuns
   const openByRunId = useMemo(() => {
     const m = {}
     for (const c of openQ.data?.data?.items || []) m[c.runId] = (m[c.runId] || 0) + 1
@@ -190,7 +189,7 @@ function ChatBody({ projectId, host, tools, runId, draft, setDraft, maxProposals
   const chatMissing = !!runId && chatQ.isError && !chatQ.data && chatQ.error?.response?.status === 404
 
   const conn = tools?.connections
-  const uses = ['Site audit', conn?.wordpress?.connected && 'WordPress', conn?.searchConsole?.connected && 'Search Console', conn?.businessProfile?.connected && 'Reviews'].filter(Boolean)
+  const uses = ['Site audit', conn?.wordpress?.connected && 'WordPress', conn?.wix?.connected && 'Wix', conn?.searchConsole?.connected && 'Search Console', conn?.businessProfile?.connected && 'Reviews'].filter(Boolean)
 
   const startTask = (task) => {
     setStartError(null)
@@ -232,11 +231,12 @@ function ChatBody({ projectId, host, tools, runId, draft, setDraft, maxProposals
               projectId={projectId} runs={chatRuns} byRun={byRun} host={host} openCount={chatOpenCount}
               loading={chatQ.isLoading} error={chatQ.isError ? agentErrorMessage(chatQ.error, 'Could not load this chat.') : null} onReload={() => chatQ.refetch()}
               onRetry={(task) => task && startTask({ kind: task.kind, ...(task.kind === 'custom' ? { text: task.text } : {}), maxProposals: task.maxProposals || maxProposals })} retrying={start.isPending}
+              onNext={() => startTask({ kind: 'custom', text: NEXT_ONE.text, maxProposals })} nextBusy={start.isPending || !!busyReason}
             />
             <div className="sticky bottom-0 mt-auto flex flex-col items-center gap-2.5 bg-gradient-to-b from-transparent to-card to-[24%] px-4 pb-[18px] pt-3 sm:px-6">
               {lastRun && !lastActive && !draft && (
                 <div className="flex w-full max-w-[860px] flex-wrap gap-2">
-                  {(FOLLOW_UPS[lastRun.task?.kind] || FOLLOW_UPS.custom).map((f) => (
+                  {followUpsFor(chipRuns).map((f) => (
                     <button key={f.label} type="button" onClick={() => { setDraft(f.text); inputRef.current?.focus() }}
                       className="h-[34px] rounded-full border border-line bg-card px-3 text-[13px] font-semibold text-foreground hover:border-line-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">{f.label}</button>
                   ))}

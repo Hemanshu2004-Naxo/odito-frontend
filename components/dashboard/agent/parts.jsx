@@ -190,6 +190,15 @@ export function AgentMarkdown({ text }) {
     const line = raw.trimEnd()
     const t = line.trim()
     if (!t) { flush(); return }
+    // Markdown table rows ("| a | b |"); the "|---|---|" separator row is dropped.
+    if (/^\|.*\|$/.test(t)) {
+      if (/^\|[\s:|-]+\|$/.test(t)) return
+      const cells = t.slice(1, -1).split('|').map((c) => c.trim())
+      const prev = blocks[blocks.length - 1]
+      if (!list && prev?.type === 'table') prev.rows.push(cells)
+      else { flush(); blocks.push({ type: 'table', key: n, head: cells, rows: [] }) }
+      return
+    }
     if (/^-{2,}$|^\*{3,}$|^_{3,}$/.test(t)) { flush(); blocks.push({ type: 'hr', key: n }); return }
     const h = t.match(/^(#{1,4})\s+(.*)$/)
     if (h) { flush(); blocks.push({ type: 'h', key: n, text: h[2] }); return }
@@ -212,6 +221,24 @@ export function AgentMarkdown({ text }) {
     <div className="flex flex-col gap-2.5" data-testid="agent-answer">
       {blocks.map((bl) => {
         if (bl.type === 'hr') return <hr key={bl.key} className="my-1 border-line-subtle" />
+        if (bl.type === 'table') {
+          return (
+            <div key={bl.key} className="overflow-x-auto rounded-[12px] border border-line">
+              <table className="w-full border-collapse text-[14px]">
+                <thead className="bg-surface-subtle">
+                  <tr>{bl.head.map((c, i) => <th key={i} scope="col" className="px-3 py-2 text-left font-extrabold">{inline(c, `${bl.key}-h${i}`)}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {bl.rows.map((r, ri) => (
+                    <tr key={ri} className="border-t border-line-subtle">
+                      {bl.head.map((_, ci) => <td key={ci} className="px-3 py-2 align-top">{inline(r[ci] || '', `${bl.key}-${ri}-${ci}`)}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        }
         if (bl.type === 'h') return <h3 key={bl.key} className="m-0 pt-1 text-[16px] font-extrabold">{inline(bl.text.replace(/^\*\*|\*\*$/g, ''), bl.key)}</h3>
         if (bl.type === 'ul' || bl.type === 'ol') {
           const Tag = bl.type

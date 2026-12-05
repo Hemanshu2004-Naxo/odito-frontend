@@ -6,7 +6,7 @@ import { Check, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useApproveChange, useRejectChange, useUndoChange } from '@/hooks/useAgent'
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
-import { changeToolMeta, changeStatusView, changeRisk, isOpenProposal, canUndo, valueText, pagePath } from '@/lib/agent/agentView'
+import { changeMeta, changeStatusView, changeRisk, isOpenProposal, canUndo, changeValueText, pagePath, writeVia } from '@/lib/agent/agentView'
 import { Pill, ConfirmDialog, ValueBox } from './parts'
 
 const SHOWN = 6
@@ -75,8 +75,8 @@ export default function RunProposals({ projectId, proposals, host }) {
           return (
             <div role="row" key={c.id} className="grid gap-1 border-t border-line-subtle px-3.5 py-2.5 text-[13px] leading-[1.4] first:border-t-0 sm:grid-cols-[minmax(0,.9fr)_minmax(0,.7fr)_minmax(0,1.6fr)_auto] sm:items-center sm:gap-3 sm:first:border-t">
               <span role="cell" className="truncate text-indigo" title={c.target?.url}>{pagePath(c.target?.url)}</span>
-              <span role="cell" className="font-bold">{changeToolMeta(c.tool).label}</span>
-              <span role="cell" className="line-clamp-3 whitespace-pre-wrap break-words font-semibold text-good-ink">{valueText(c.after) || '(empty)'}</span>
+              <span role="cell" className="font-bold">{changeMeta(c).label}</span>
+              <span role="cell" className="line-clamp-3 whitespace-pre-wrap break-words font-semibold text-good-ink">{changeValueText(c, c.after) || '(empty)'}</span>
               <span role="cell"><Pill tone={s.tone}>{s.label}</Pill></span>
             </div>
           )
@@ -109,7 +109,7 @@ export default function RunProposals({ projectId, proposals, host }) {
                   : `${oneByOne.length} change${oneByOne.length === 1 ? ' needs' : 's need'} your OK one by one`}
               </strong>
               <span className="text-[13px] text-text-strong">
-                {host || 'Your site'} · through the Odito SEO Bridge plugin · {quick.length ? <span className="font-bold text-good-ink">low risk</span> : 'medium risk or human review'} · every change can be undone
+                {host || 'Your site'} · {writeVia([...quick, ...oneByOne])} · {quick.length ? <span className="font-bold text-good-ink">low risk</span> : 'medium risk or human review'} · every change can be undone
               </span>
               {quick.length > 0 && oneByOne.length > 0 && <span className="text-[12.5px] font-bold text-fair-ink">{oneByOne.length} other change{oneByOne.length === 1 ? ' is' : 's are'} not included: medium risk or human-review changes are approved one by one in Approvals.</span>}
             </span>
@@ -144,11 +144,11 @@ export default function RunProposals({ projectId, proposals, host }) {
       <ConfirmDialog
         open={dialog === 'allow'} onOpenChange={(v) => !v && setDialog(null)} returnFocusRef={allowRef}
         title={`Publish ${quick.length} low-risk change${quick.length === 1 ? '' : 's'}?`}
-        description="Each value below is written to its page through the Odito SEO Bridge exactly as shown. You can undo each one later."
+        description={`Each value below is written to its page ${writeVia(quick)} exactly as shown. You can undo each one later.`}
         confirmLabel="Allow and publish" confirmTone="good" onConfirm={() => batch('allow')}
       >
         <ul className="m-0 flex max-h-[45vh] list-none flex-col gap-2 overflow-y-auto p-0">
-          {quick.map((c) => <li key={c.id}><ValueBox label={`${changeToolMeta(c.tool).label} · ${pagePath(c.target?.url)}`} value={valueText(c.after)} tone="new" /></li>)}
+          {quick.map((c) => <li key={c.id}><ValueBox label={`${changeMeta(c).label} · ${pagePath(c.target?.url)}`} value={changeValueText(c, c.after)} tone="new" /></li>)}
         </ul>
       </ConfirmDialog>
       <ConfirmDialog
@@ -164,7 +164,7 @@ export default function RunProposals({ projectId, proposals, host }) {
         confirmLabel="Undo all" confirmTone="danger" onConfirm={() => batch('undo')}
       >
         <ul className="m-0 flex max-h-[45vh] list-none flex-col gap-2 overflow-y-auto p-0">
-          {applied.map((c) => <li key={c.id}><ValueBox label={`Restores · ${pagePath(c.target?.url)}`} value={valueText(c.before)} /></li>)}
+          {applied.map((c) => <li key={c.id}><ValueBox label={`Restores · ${pagePath(c.target?.url)}`} value={changeValueText(c, c.before)} /></li>)}
         </ul>
       </ConfirmDialog>
     </div>

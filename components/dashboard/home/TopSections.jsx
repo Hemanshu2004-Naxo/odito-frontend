@@ -10,6 +10,13 @@ import { formatCompact, formatInt, toneVar } from "./homeData"
 
 // ── Key highlights ────────────────────────────────────────────────────────────
 
+/** "+3 new · −1 lost", or a plain line when there is nothing (or no change) to show. */
+function linkingDelta(last30) {
+  if (!last30 || (last30.new === null && last30.lost === null)) return "Referring domains"
+  if (!last30.new && !last30.lost) return "No change in 30 days"
+  return `+${formatInt(last30.new ?? 0)} new · −${formatInt(last30.lost ?? 0)} lost`
+}
+
 /**
  * Six boxes (reference "Key highlights · last 28 days"). Each value is real or "—".
  * Organic traffic is compared with the saved figures at the start of the selected range (`trafficDelta`, the reports' MetricDelta).
@@ -34,7 +41,7 @@ export function KeyHighlights(p) {
         <StatBox label="Pages crawled" value={formatInt(p.pagesCrawled)} icon={Files} accent="#0A86A0" href="/app/onpage"
           delta="In the latest audit" />
         <StatBox label="Linking sites" value={formatCompact(p.linkingSites)} icon={Link2} accent="#7647D1" href="/app/referring-domains"
-          delta={p.last30 && (p.last30.new !== null || p.last30.lost !== null) ? `+${formatInt(p.last30.new)} new · −${formatInt(p.last30.lost)} lost` : "Referring domains"} />
+          delta={linkingDelta(p.last30)} />
         <StatBox label="Google reviews" value={p.rating !== null ? p.rating.toFixed(1) : "—"} icon={Star} accent="#CA8A04" href="/app/google-visibility/business-profile/reviews"
           delta={p.reviews !== null ? `${formatInt(p.reviews)} reviews` : "Business Profile not connected"} />
       </StatGrid>
@@ -56,7 +63,7 @@ export function AreaSummary({ areas, generatedFrom }) {
   const best = scored.length ? scored.reduce((x, y) => (y.score > x.score ? y : x)) : null
   const worst = scored.length ? scored.reduce((x, y) => (y.score < x.score ? y : x)) : null
   return (
-    <section aria-labelledby="as" className="flex flex-col gap-[18px] rounded-feature border border-info-border p-6" style={{ background: "linear-gradient(110deg,#EFF6FF 0%,#FFFFFF 40%,#EFF6FF 80%)" }}>
+    <section aria-labelledby="as" className="flex flex-col gap-[18px] rounded-feature border border-info-border p-6" style={{ background: "linear-gradient(110deg,var(--info-surface) 0%,var(--card) 40%,var(--info-surface) 80%)" }}>
       <div className="flex min-w-[260px] flex-1 items-start gap-3.5">
         <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-lg bg-teal text-white">
           <Sparkles className="size-5" strokeWidth={2} />

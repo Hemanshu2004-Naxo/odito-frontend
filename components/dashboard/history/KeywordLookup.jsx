@@ -38,7 +38,7 @@ export default function KeywordLookup({ projectId }) {
       {keyword ? (
         <div className="mt-3" aria-live="polite">
           {q.isLoading ? <Skel className="h-20 w-full" />
-            : q.isError ? <SectionError message={describeSectionError(q.error)} onRetry={() => q.refetch()} />
+            : q.isError ? <SectionError message={describeSectionError(q.error)} code={q.error?.code} onRetry={() => q.refetch()} />
               : points.length === 0 ? <p className="text-sm text-muted-foreground">No stored scan contains “{keyword}”.</p>
                 : (
                   <>

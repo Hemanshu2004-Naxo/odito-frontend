@@ -44,8 +44,9 @@ describe("mapTrackedKeywordDetails", () => {
     expect(d.cpc).toBeNull()
     expect(d.referringDomains).toBeNull()
     expect(d.backlinks).toBeNull()
-    expect(d.desktop.position).toBeNull()
-    expect(d.desktop.status).toBe("not_collected")
+    expect(d.position.position).toBeNull()
+    expect(d.position.status).toBe("not_collected")
+    expect(d).not.toHaveProperty("mobile")
     expect(d.monthly).toEqual([])
     expect(d.availability.keywordMetrics).toBe("unavailable")
   })
@@ -76,11 +77,12 @@ describe("mapTrackedKeywordDetails", () => {
 
   it("history is oldest first and a not-found scan keeps its place as null", () => {
     const d = mapTrackedKeywordDetails(payload({ history: { volume: [], desktop: [{ at: "2026-10-20T00:00:00Z", position: null }, { at: "2026-10-01T00:00:00Z", position: 9 }, { at: "bad", position: 3 }], mobile: [] } }))
-    expect(d.history.desktop.map((p) => p.position)).toEqual([9, null])
+    expect(d.history.position.map((p) => p.position)).toEqual([9, null])
+    expect(d.history).not.toHaveProperty("mobile")
   })
 
-  it("an unknown device state is not_collected, never ranked", () => {
-    expect(mapTrackedKeywordDetails(payload({ rankings: { desktop: { status: "weird", position: 3 } } })).desktop.status).toBe("not_collected")
+  it("an unknown ranking state is not_collected, never ranked", () => {
+    expect(mapTrackedKeywordDetails(payload({ rankings: { desktop: { status: "weird", position: 3 } } })).position.status).toBe("not_collected")
   })
 
   it("the chart shows the last 12 months, and SERP features drop the organic baseline", () => {
@@ -152,8 +154,10 @@ describe("expandable tracked keyword rows", () => {
     expect(first.getAttribute("aria-controls")).toBe(region.id)
     expect(screen.getByTestId("kw-volume")).toHaveTextContent("1.9K")
     expect(screen.getByTestId("kw-kd")).toHaveTextContent("42")
-    expect(screen.getByTestId("kw-desktop-position")).toHaveTextContent("#7")
-    expect(screen.getByTestId("kw-mobile-position")).toHaveTextContent("Not checked")
+    expect(screen.getByTestId("kw-position")).toHaveTextContent("#7")
+    // one position per keyword: no mobile figure or card
+    expect(screen.queryByTestId("kw-mobile-position")).toBeNull()
+    expect(screen.queryByTestId("rank-mobile")).toBeNull()
     expect(screen.getByTestId("kw-competition")).toHaveTextContent("Low")
     expect(screen.getByTestId("kw-cpc")).toHaveTextContent("$1.25")
     expect(screen.getByTestId("kw-bid")).toHaveTextContent("$0.40 – $2.10")
@@ -226,34 +230,43 @@ describe("expandable tracked keyword rows", () => {
     })))
     renderTable()
     fireEvent.click(toggles()[0])
-    const desktop = await screen.findByTestId("rank-desktop")
+    const desktop = await screen.findByTestId("rank-position")
     expect(desktop).toHaveAttribute("data-status", "scan_error")
     expect(desktop).toHaveTextContent("#12")
     expect(desktop).toHaveTextContent("Previous position retained")
     expect(desktop).toHaveTextContent("not newly verified")
     expect(desktop).toHaveTextContent(/last verified/i)
-    expect(screen.getByTestId("rank-mobile")).toHaveTextContent("Previous position retained")
-    expect(screen.getByTestId("rank-mobile")).not.toHaveTextContent(/last verified/i)
+    expect(screen.getByTestId("rank-reason-position")).toHaveTextContent("partial results")
+    expect(screen.queryByTestId("rank-mobile")).toBeNull()
   })
 
   it("a position kept through a failed check reads 'Last known #N · <date>' in grey, in the card and in the summary facts", async () => {
     api.getTrackedKeywordDetails.mockImplementation(() => ok(payload({
       rankings: {
-        desktop: device({ status: "ranked", position: 3, deepestOrganicRank: 8, requestedDepth: 10, configuredDepth: 100 }),
-        mobile: device({ status: "scan_error", position: 1, rankStale: true, rankingUrl: null, rankingUrls: [], scanError: "failed", lastVerifiedAt: "2026-11-30T05:32:57Z" }),
+        desktop: device({ status: "scan_error", position: 1, rankStale: true, rankingUrl: null, rankingUrls: [], scanError: "failed", lastVerifiedAt: "2026-11-30T05:32:57Z" }),
+        mobile: device({ status: "ranked", position: 3 }),
       },
     })))
     renderTable()
     fireEvent.click(toggles()[0])
-    const mobile = await screen.findByTestId("rank-mobile")
-    expect(mobile).toHaveTextContent("Last known #1 · Nov 30")
-    expect(mobile.querySelector(".text-lg").className).toContain("text-muted-foreground")
-    expect(screen.getByTestId("kw-mobile-position")).toHaveTextContent("Last known #1 · Nov 30")
-    expect(screen.getByTestId("kw-mobile-position").className).toContain("text-muted-foreground")
-    // desktop: ranked, but only the top 8 positions were reached against a tracked depth of 100
-    expect(screen.getByTestId("rank-checked-top-desktop")).toHaveTextContent("checked top 8")
-    expect(screen.getByTestId("kw-desktop-position")).toHaveTextContent("#3")
-    expect(screen.queryByTestId("rank-checked-top-mobile")).toBeNull()
+    const card = await screen.findByTestId("rank-position")
+    expect(card).toHaveTextContent("Last known #1 · Nov 30")
+    expect(card.querySelector(".text-lg").className).toContain("text-muted-foreground")
+    expect(screen.getByTestId("kw-position")).toHaveTextContent("Last known #1 · Nov 30")
+    expect(screen.getByTestId("kw-position").className).toContain("text-muted-foreground")
+    // stored mobile data is never shown
+    expect(screen.getByTestId("kw-details")).not.toHaveTextContent("#3")
+  })
+
+  it("a found position never gets a 'checked top N' note, even when the check reached fewer positions than tracked", async () => {
+    api.getTrackedKeywordDetails.mockImplementation(() => ok(payload({
+      rankings: { desktop: device({ status: "ranked", position: 3, deepestOrganicRank: 8, requestedDepth: 10, configuredDepth: 100 }) },
+    })))
+    renderTable()
+    fireEvent.click(toggles()[0])
+    await screen.findByTestId("rank-position")
+    expect(screen.queryByTestId("rank-checked-top-position")).toBeNull()
+    expect(screen.getByTestId("kw-position")).toHaveTextContent("#3")
   })
 
   it("a position found in partial results is shown as real but incomplete, with how much of the SERP came back", async () => {
@@ -266,10 +279,10 @@ describe("expandable tracked keyword rows", () => {
     })))
     renderTable()
     fireEvent.click(toggles()[0])
-    const desktop = await screen.findByTestId("rank-desktop")
+    const desktop = await screen.findByTestId("rank-position")
     expect(desktop).toHaveTextContent("#6")
     expect(desktop).toHaveTextContent("Found in partial results (80 of 100 requested results returned)")
-    expect(screen.getByTestId("rank-mobile")).not.toHaveTextContent(/partial/i)
+    expect(screen.queryByTestId("rank-mobile")).toBeNull()
   })
 
   it("verified not found vs not found within a SHORT result list vs unresolved links vs provider failure are four different messages; null is never rank 0", async () => {
@@ -282,19 +295,15 @@ describe("expandable tracked keyword rows", () => {
     })))
     renderTable()
     fireEvent.click(toggles()[0])
-    const desktop = await screen.findByTestId("rank-desktop")
+    const desktop = await screen.findByTestId("rank-position")
     expect(desktop).toHaveTextContent("Not found in the 48 organic results returned (100 requested)")
     expect(desktop).toHaveTextContent("Positions beyond that were not covered")
     expect(desktop).not.toHaveTextContent("top 100")
-    const mobile = screen.getByTestId("rank-mobile")
-    expect(mobile).toHaveTextContent("#15")
-    expect(mobile).toHaveTextContent("Previous position retained")
-    expect(screen.getByTestId("rank-reason-mobile")).toHaveTextContent(/redirect links/)
-    expect(screen.getByTestId("rank-reason-mobile")).not.toHaveTextContent(/could not be reached/)
+    expect(screen.queryByTestId("rank-mobile")).toBeNull()
     expect(screen.getByTestId("kw-details").textContent).not.toMatch(/#0/)
   })
 
-  it("partial / uncertain not-found and a low-confidence rank each say what they are", async () => {
+  it("a partial not-found says what it is (not a scan failure)", async () => {
     api.getTrackedKeywordDetails.mockImplementation(() => ok(payload({
       rankings: {
         desktop: device({ status: "not_ranked", position: null, rankingUrl: null, rankingUrls: [], trackedDepth: 9, notRankedKind: "partial" }),
@@ -304,8 +313,7 @@ describe("expandable tracked keyword rows", () => {
     })))
     renderTable()
     fireEvent.click(toggles()[0])
-    expect(await screen.findByTestId("rank-desktop")).toHaveTextContent("Not in top 9 (partial)")
-    expect(screen.getByTestId("rank-mobile")).toHaveTextContent("Not in top 40 (2 unreadable)")
+    expect(await screen.findByTestId("rank-position")).toHaveTextContent("Not in top 9 (partial)")
     expect(screen.getByTestId("kw-details")).not.toHaveTextContent("Scan failed")
   })
 
@@ -319,7 +327,7 @@ describe("expandable tracked keyword rows", () => {
     })))
     renderTable()
     fireEvent.click(toggles()[0])
-    const d = await screen.findByTestId("rank-desktop")
+    const d = await screen.findByTestId("rank-position")
     expect(d).toHaveTextContent("≈ #4")
     expect(d).toHaveTextContent("Matched by brand name only")
   })
@@ -334,10 +342,10 @@ describe("expandable tracked keyword rows", () => {
     })))
     renderTable()
     fireEvent.click(toggles()[0])
-    expect(await screen.findByTestId("rank-desktop")).toHaveTextContent("Not found in the top 100 results.")
+    expect(await screen.findByTestId("rank-position")).toHaveTextContent("Not found in the top 100 results.")
   })
 
-  it("keeps not ranked, scan failed and never checked apart, and never prints a position of 0", async () => {
+  it("not ranked is its own state (stored mobile data ignored) and never prints a position of 0", async () => {
     api.getTrackedKeywordDetails.mockImplementation(() => ok(payload({
       rankings: {
         desktop: device({ status: "not_ranked", position: null, previousPosition: null, bestPosition: null, rankingUrl: null, rankingUrls: [], trackedDepth: 100 }),
@@ -347,17 +355,30 @@ describe("expandable tracked keyword rows", () => {
     })))
     renderTable()
     fireEvent.click(toggles()[0])
-    const desktop = await screen.findByTestId("rank-desktop")
+    const desktop = await screen.findByTestId("rank-position")
     expect(desktop).toHaveAttribute("data-status", "not_ranked")
     expect(desktop).toHaveTextContent("Not ranked")
     expect(desktop).toHaveTextContent("top 100")
-    const mobile = screen.getByTestId("rank-mobile")
-    expect(mobile).toHaveAttribute("data-status", "scan_error")
-    expect(mobile).toHaveTextContent("Scan failed")
-    expect(mobile).toHaveTextContent("not a confirmed ranking")
-    expect(screen.getByTestId("kw-desktop-position")).toHaveTextContent("Not ranked")
-    expect(screen.getByTestId("kw-mobile-position")).toHaveTextContent("Scan failed")
-    expect(screen.getByTestId("kw-details").textContent).not.toMatch(/#0\b/)
+    expect(screen.queryByTestId("rank-mobile")).toBeNull()
+    expect(screen.getByTestId("kw-position")).toHaveTextContent("Not ranked")
+    expect(screen.getByTestId("kw-details").textContent).not.toMatch(/#0/)
+  })
+
+  it("a failed check with no earlier position says Scan failed, never a position", async () => {
+    api.getTrackedKeywordDetails.mockImplementation(() => ok(payload({
+      rankings: {
+        desktop: device({ status: "scan_error", position: null, previousPosition: null, bestPosition: null, rankingUrl: null, rankingUrls: [], scanError: "Ranking check timed out. Please try again." }),
+        maps: { position: null, listing: null },
+      },
+    })))
+    renderTable()
+    fireEvent.click(toggles()[0])
+    const card = await screen.findByTestId("rank-position")
+    expect(card).toHaveAttribute("data-status", "scan_error")
+    expect(card).toHaveTextContent("Scan failed")
+    expect(card).toHaveTextContent("not a confirmed ranking")
+    expect(screen.getByTestId("kw-position")).toHaveTextContent("Scan failed")
+    expect(screen.getByTestId("kw-details").textContent).not.toMatch(/#0/)
   })
 
   it("provider figures unavailable: dashes with the reason, and the rankings are still shown", async () => {
@@ -377,7 +398,7 @@ describe("expandable tracked keyword rows", () => {
     expect(screen.getByTestId("kw-serp-empty")).toBeInTheDocument()
     expect(screen.getByTestId("kw-backlinks-empty")).toBeInTheDocument()
     expect(screen.getByTestId("kw-referring-domains")).toHaveTextContent("—")
-    expect(screen.getByTestId("kw-desktop-position")).toHaveTextContent("#7")
+    expect(screen.getByTestId("kw-position")).toHaveTextContent("#7")
     expect(screen.getByTestId("kw-view-google")).toHaveAttribute("href", expect.stringContaining("google.com/search?q=best%20eye%20center%20near%20me"))
   })
 
@@ -388,13 +409,13 @@ describe("expandable tracked keyword rows", () => {
     expect(await screen.findByTestId("rank-history-empty")).toBeInTheDocument()
   })
 
-  it("lists every ranking URL per device and opens them safely in a new tab", async () => {
+  it("lists every ranking URL of the position and opens them safely in a new tab", async () => {
     api.getTrackedKeywordDetails.mockImplementation(() => ok(payload()))
     renderTable()
     fireEvent.click(toggles()[0])
-    const list = await screen.findByTestId("rank-urls-desktop")
+    const list = await screen.findByTestId("rank-urls-position")
     expect(within(list).getAllByRole("link")).toHaveLength(2)
-    const link = screen.getByTestId("rank-url-desktop")
+    const link = screen.getByTestId("rank-url-position")
     expect(link).toHaveAttribute("target", "_blank")
     expect(link.getAttribute("rel")).toContain("noopener")
   })
@@ -429,7 +450,7 @@ describe("expandable tracked keyword rows", () => {
     api.getTrackedKeywordDetails.mockImplementation(() => ok(payload({ rankings: { ...payload().rankings, desktop: device({ previousPosition: null, prevWeekPosition: null, prevMonthPosition: null }) } })))
     renderTable()
     fireEvent.click(toggles()[0])
-    const desktop = await screen.findByTestId("rank-desktop")
+    const desktop = await screen.findByTestId("rank-position")
     const dds = [...desktop.querySelectorAll("dd")].slice(0, 3)
     expect(dds.map((d) => d.textContent.trim())).toEqual(["—", "—", "—"])
   })

@@ -23,7 +23,7 @@ export default function ChangesPanel({ projectId, spec, enabled = true }) {
   if (q.isLoading) {
     body = <div className="space-y-2" aria-busy="true"><Skel className="h-14 w-full" /><Skel className="h-24 w-full" /></div>
   } else if (q.isError) {
-    body = <SectionError message={describeSectionError(q.error)} onRetry={() => q.refetch()} />
+    body = <SectionError message={describeSectionError(q.error)} code={q.error?.code} onRetry={() => q.refetch()} />
   } else if (!data?.hasData) {
     body = <EmptyNote>{spec.emptyMessage}</EmptyNote>
   } else if (!data.reference) {

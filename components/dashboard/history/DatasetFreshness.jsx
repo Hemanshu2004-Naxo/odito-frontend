@@ -32,7 +32,7 @@ const STATE = {
 export default function DatasetFreshness({ projectId, page, enabled = true, now = Date.now() }) {
   const q = useDatasetFreshness(projectId, page, enabled)
   if (q.isLoading) return <Skel className="h-16 w-full" />
-  if (q.isError) return <SectionError message={describeSectionError(q.error)} onRetry={() => q.refetch()} />
+  if (q.isError) return <SectionError message={describeSectionError(q.error)} code={q.error?.code} onRetry={() => q.refetch()} />
   const rows = q.data?.data?.datasets ?? []
   return (
     <ul className="grid gap-1.5 sm:grid-cols-2" aria-label="Data freshness" data-testid="dataset-freshness">

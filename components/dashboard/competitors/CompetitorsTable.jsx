@@ -210,7 +210,7 @@ export default function CompetitorsTable({
       </div>
 
       {page.status === "error" ? (
-        <div className="p-5"><SectionError message={page.error?.message} onRetry={page.refetch} /></div>
+        <div className="p-5"><SectionError message={page.error?.message} code={page.error?.code} onRetry={page.refetch} /></div>
       ) : noRows ? (
         <div className="m-5 flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground" data-testid="cp-empty">
           {filterInfo?.active ? (

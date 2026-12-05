@@ -232,6 +232,17 @@ export default function PageSpeedPageContent() {
   const hasData       = !!(pagespeedData?.mobile || pagespeedData?.desktop)
   const isRescanning  = rescanMutation.isPending
 
+  // The status query polls while a scan runs; when it stops running, load the
+  // results it saved. (The socket listener above needs window.__socket, which
+  // nothing sets, so this is what actually brings in a finished scan.)
+  const wasRunningRef = useRef(false)
+  useEffect(() => {
+    if (wasRunningRef.current && !isRunning) {
+      queryClient.invalidateQueries({ queryKey: ['pagespeed', activeProjectId] })
+    }
+    wasRunningRef.current = isRunning
+  }, [isRunning, activeProjectId, queryClient])
+
   const handleRescan = () => {
     if (isRescanning || isRunning) return
     rescanMutation.mutate()

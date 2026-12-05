@@ -104,8 +104,11 @@ export function mapRankedKeyword(item, ctx = {}) {
  * they must never feed these). Every figure is null when the provider sent no metrics.
  * @returns {import("./types").Summary}
  */
-export function mapSummary(metrics) {
-  const m = metrics && typeof metrics === "object" ? metrics : null
+export function mapSummary(metrics, { totalCount = null } = {}) {
+  // A domain that ranks for nothing: the provider sends no metrics but a total of 0. Every figure is then a real 0, not "unknown".
+  const none = !(metrics && typeof metrics === "object") && totalCount === 0
+  const m = metrics && typeof metrics === "object" ? metrics
+    : none ? { count: 0, pos_1: 0, pos_2_3: 0, pos_4_10: 0, pos_11_20: 0, pos_21_30: 0, etv: 0, is_new: 0, is_up: 0, is_down: 0 } : null
   return {
     total: m && isNum(m.count) ? m.count : null,
     top3: m ? sumKnown([m.pos_1, m.pos_2_3]) : null,

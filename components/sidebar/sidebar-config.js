@@ -23,6 +23,7 @@ import {
   MousePointer2,
   MapPin,
   BrainCircuit,
+  ListChecks,
 } from "lucide-react"
 
 /**
@@ -54,6 +55,7 @@ export const primaryNavItems = [
     icon: Sparkle,
     badge: "New",
   },
+  { id: "weekly", label: "This week", href: "/app/weekly", icon: ListChecks },
 ]
 
 /** Top-level collapsible groups; `sectionIds` render in this order inside the group. */

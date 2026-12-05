@@ -35,7 +35,7 @@ export default function SummaryStrip({ counts, summary, tab, onOpenTab, comparis
   ]
   return (
     <div className="flex flex-col gap-2" data-testid="tp-summary">
-      {counts.status === "error" ? (
+      {counts.status === "error" && counts.error?.code !== "NOT_SCANNED" ? (
         <p role="alert" className="m-0 flex flex-wrap items-center gap-2 rounded-[12px] border border-poor-border bg-poor-surface-soft px-3 py-2 text-[13px] text-poor-ink">
           {counts.error?.message}
           <button type="button" onClick={counts.refetch} className="font-bold underline underline-offset-2">Retry</button>

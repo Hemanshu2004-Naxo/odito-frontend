@@ -155,7 +155,7 @@ export default function DashboardPageContent() {
   const rankingData = useKeywords(projectId).data?.data?.[0] ?? null
   const kwRows = trackedKeywordRows(rankingData?.keywords)
   const kwRanked = (rankingData?.keywords ?? []).length
-  const kwTop100 = kwRows.filter((r) => r.desktop !== null).length
+  const kwTop100 = kwRows.filter((r) => r.position !== null).length
 
   // ── Domain Overview (DataForSEO, stored data only) ──
   const { sections, competitorSettings } = useDomainOverview(projectId)
@@ -215,7 +215,7 @@ export default function DashboardPageContent() {
     { name: "Technical", href: "/app/technicalchecks", icon: Wrench, score: technical, metric: pill(technical), text: "Indexing, HTTPS, sitemap, canonicals and security headers." },
     { name: "Accessibility", href: "/app/accessibility", icon: Accessibility, score: null, metric: null, text: "Keyboard, focus and contrast checks for every page." },
     { name: "Performance", href: "/app/pagespeed", icon: Gauge, score: mobileScore ?? performance, metric: pill(mobileScore ?? performance), text: mobileLcpValue !== null ? `Mobile shows the main content in ${formatMetricValue("lcp", mobileLcpValue)}.` : "Lighthouse scores for mobile and desktop." },
-    { name: "Keyword Ranking", href: "/app/keywords", icon: TrendingUp, score: null, metric: kwRanked ? `${kwTop100}/${kwRanked}` : null, text: kwRanked ? `${kwTop100} of your ${kwRanked} tracked keyword${kwRanked === 1 ? " is" : "s are"} in the top 100.` : "Track your service keywords to see progress." },
+    { name: "Keyword Ranking", href: "/app/keywords", icon: TrendingUp, score: null, metric: kwRanked ? `${kwTop100}/${kwRanked}` : null, text: kwRanked ? `${kwTop100} of your ${kwRanked} tracked keyword${kwRanked === 1 ? " ranks" : "s rank"} in Google.` : "Track your service keywords to see progress." },
     { name: "Search Console", href: "/app/google-visibility/search-console", icon: Search, score: null, metric: gscOn ? formatCompact(clicks) : null, text: gscOn ? `${formatInt(clicks)} clicks from Google in the ${rangeLabel}.` : "Not connected." },
     { name: "Google Analytics", href: "/app/google-visibility/analytics", icon: BarChart3, score: null, metric: gaOn ? formatCompact(gaTrends?.totals?.sessions ?? null) : null, text: gaOn ? `${formatInt(gaTrends?.totals?.sessions ?? null)} sessions in the ${rangeLabel}.` : "Not connected." },
     { name: "Google Business Profile", href: "/app/google-visibility/business-profile", icon: MapPin, score: null, metric: avgRating !== null ? `${avgRating.toFixed(1)}★` : null, text: reviewsTotal !== null ? `${formatInt(reviewsTotal)} Google reviews.` : gbpOn ? "Connected." : "Not connected." },

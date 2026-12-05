@@ -66,11 +66,13 @@ describe("homeData: never invents a value", () => {
   it("trackedKeywordRows: ranked first, a present-but-null rank stays unranked", () => {
     const rows = trackedKeywordRows([
       { keyword: "b", current_rank: null, best_rank: 3 },
-      { keyword: "a", current_rank: 14, last_scan_rank: 19, mobile: { current_rank: 17, prev_scan_rank: 21 } },
+      { keyword: "a", current_rank: 14, last_scan_rank: 19, maps_rank: 2, mobile: { current_rank: 17, prev_scan_rank: 21 } },
     ])
     expect(rows.map((r) => r.keyword)).toEqual(["a", "b"])
-    expect(rows[0]).toMatchObject({ desktop: 14, desktopChange: 5, mobile: 17, mobileChange: 4 })
-    expect(rows[1].desktop).toBeNull()
+    expect(rows[0]).toMatchObject({ position: 14, change: 5, maps: 2 })
+    expect(rows[1].maps).toBeNull()
+    expect(rows[0]).not.toHaveProperty("mobile")
+    expect(rows[1].position).toBeNull()
     expect(rankChangeLabel(5)).toEqual({ text: "↑5", good: true })
     expect(rankChangeLabel(-4)).toEqual({ text: "↓4", good: false })
     expect(rankChangeLabel(null)).toEqual({ text: "—", good: null })

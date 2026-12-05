@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useAgentRuns, useAgentChanges, useUndoChange } from '@/hooks/useAgent'
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
-import { runStatusView, changeStatusView, changeToolMeta, changeOutcome, canUndo, valueText, shortDate, pagePath } from '@/lib/agent/agentView'
+import { runStatusView, changeStatusView, changeMeta, changeOutcome, canUndo, changeValueText, shortDate, pagePath } from '@/lib/agent/agentView'
 import { Pill, LoadingRows, ErrorNote, EmptyNote, ConfirmDialog, ValueBox, SourceTag } from './parts'
 
 function RunList({ projectId, currentRunId, onSelect }) {
@@ -45,7 +45,7 @@ function ChangeRow({ projectId, change }) {
   const [confirm, setConfirm] = useState(false)
   const undoRef = useRef(null)
   const [error, setError] = useState(null)
-  const meta = changeToolMeta(change.tool)
+  const meta = changeMeta(change)
   const s = changeStatusView(change.status)
   const outcome = ['rolled_back', 'rollback_conflict', 'failed', 'apply_uncertain'].includes(change.status) ? changeOutcome(change) : null
   const doUndo = () => {
@@ -79,8 +79,8 @@ function ChangeRow({ projectId, change }) {
         returnFocusRef={undoRef}
       >
         <div className="grid gap-2.5 sm:grid-cols-2">
-          <ValueBox label="Now on the page" value={valueText(change.afterObserved ?? change.after)} />
-          <ValueBox label="Will be restored" value={valueText(change.before)} tone="new" />
+          <ValueBox label="Now on the page" value={changeValueText(change, change.afterObserved ?? change.after)} />
+          <ValueBox label="Will be restored" value={changeValueText(change, change.before)} tone="new" />
         </div>
       </ConfirmDialog>
     </li>

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 // No network: the agent API module and the socket service are mocked; React Query is real.
 const api = vi.hoisted(() => ({
-  approveChange: vi.fn(), rejectChange: vi.fn(), undoChange: vi.fn(), getRun: vi.fn(), cancelRun: vi.fn(), startRun: vi.fn(),
+  approveChange: vi.fn(), rejectChange: vi.fn(), undoChange: vi.fn(), reapplyChange: vi.fn(), listRunSuggestions: vi.fn(), dislikeSuggestion: vi.fn(), chooseSuggestion: vi.fn(), getRun: vi.fn(), cancelRun: vi.fn(), startRun: vi.fn(),
   getPolicies: vi.fn(), setPolicy: vi.fn(), listChanges: vi.fn(), listRuns: vi.fn(), getTools: vi.fn(), listReviewDrafts: vi.fn(),
   listConversations: vi.fn(), getConversation: vi.fn(),
 }))
@@ -131,9 +131,9 @@ describe('Approvals page', () => {
     expect(screen.getByTestId('ap-kpi-low').textContent).toContain('1')
     expect(screen.getByTestId('ap-kpi-medium').textContent).toContain('3')
     expect(screen.getByTestId('ap-kpi-blocked').textContent).toContain('1')
-    // Bulk approve exists for low risk only.
-    expect(screen.getByRole('button', { name: 'Approve 1 low-risk change' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /medium-risk change/ })).toBe(null)
+    // Bulk approve exists for low and medium risk; the FAQ (human review) is never part of it.
+    expect(screen.getByRole('button', { name: 'Approve 1 low risk change' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Approve 1 medium risk change' })).toBeTruthy()
     // FAQ (human review) is locked until the review box is ticked.
     const faqRow = screen.getAllByTestId('proposal-row').find((r) => r.textContent.includes('FAQ schema'))
     fireEvent.click(within(faqRow).getByRole('button', { name: 'Approve' }))
@@ -150,6 +150,39 @@ describe('Approvals page', () => {
     fireEvent.click(within(bRow).getByRole('button', { name: 'Ask agent to re-propose' }))
     await waitFor(() => expect(api.startRun).toHaveBeenCalledWith('p1', expect.objectContaining({ kind: 'custom', maxProposals: 1 })))
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/agent?run=r9'))
+  })
+
+  it('medium risk: Approve all publishes one proposal per page and field, and leaves the duplicate for the owner', async () => {
+    const t1 = { ...CHANGE, id: 'm1', target: { url: 'https://shop.example/a', field: 'title' }, after: 'Title A' }
+    const t2 = { ...CHANGE, id: 'm2', target: { url: 'https://shop.example/b', field: 'title' }, after: 'Title B' }
+    const dup = { ...CHANGE, id: 'm3', target: { url: 'https://shop.example/a', field: 'title' }, after: 'Title A, other wording' }
+    api.listChanges.mockImplementation(changesBy({ proposed: [t1, t2, dup], failed: [] }))
+    api.approveChange.mockResolvedValue({ data: { ...CHANGE, status: 'verified' } })
+    wrap(<AgentApprovalsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve all 2 medium risk changes' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain('Title A')
+    expect(dialog.textContent).toContain('Title B')
+    expect(dialog.textContent).toContain('1 other proposal for the same page and field is left for you to choose')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and publish all' }))
+    await waitFor(() => expect(api.approveChange).toHaveBeenCalledTimes(2))
+    expect(api.approveChange.mock.calls.map((c) => c[1])).toEqual(['m1', 'm2'])
+  })
+
+  it('source filter: Weekly tasks shows only Weekly Tasks proposals (proposedBy.kind system), AI Agent the rest', async () => {
+    const weekly = { ...CHANGE, id: 'w1', target: { url: 'https://shop.example/weekly-page', field: 'title' }, proposedBy: { kind: 'system' } }
+    const mine = { ...CHANGE, id: 'g1', target: { url: 'https://shop.example/agent-page', field: 'title' }, proposedBy: { kind: 'agent' } }
+    api.listChanges.mockImplementation(changesBy({ proposed: [weekly, mine], failed: [] }))
+    wrap(<AgentApprovalsPage />)
+    expect((await screen.findByTestId('ap-kpi-all')).textContent).toContain('2')
+    fireEvent.click(screen.getByTestId('ap-source-weekly'))
+    expect(screen.getByTestId('ap-source-weekly').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('ap-kpi-all').textContent).toContain('1')
+    expect(screen.getAllByTestId('proposal-row').map((r) => r.textContent).join(' ')).toContain('weekly-page')
+    expect(screen.getAllByTestId('proposal-row').map((r) => r.textContent).join(' ')).not.toContain('agent-page')
+    fireEvent.click(screen.getByTestId('ap-source-agent'))
+    expect(screen.getAllByTestId('proposal-row').map((r) => r.textContent).join(' ')).toContain('agent-page')
+    expect(screen.getAllByTestId('proposal-row').map((r) => r.textContent).join(' ')).not.toContain('weekly-page')
   })
 
   it('nothing waiting: the empty state', async () => {
@@ -175,6 +208,51 @@ describe('Change log page', () => {
     expect(group.textContent).toContain('Old title that is too long for search')
     fireEvent.click(within(group).getByRole('button', { name: 'Confirm undo' }))
     await waitFor(() => expect(api.undoChange).toHaveBeenCalledWith('p1', 'c1'))
+  })
+
+  it('shows the full page URL as a link, and the open row says exactly what changed', async () => {
+    const url = 'https://shop.example/services/white-label-website-design-agency/wordpress-website'
+    const verified = { ...CHANGE, status: 'verified', target: { ...CHANGE.target, url }, after: 'White Label WordPress Website Design Services | Shop' }
+    api.listChanges.mockImplementation(changesBy({ all: [verified], allTotal: 1 }))
+    wrap(<AgentChangeLogPage />)
+    const link = (await screen.findAllByTestId('log-url'))[0]
+    expect(link.textContent).toBe(url)
+    expect(link.getAttribute('href')).toBe(url)
+    expect(link.getAttribute('target')).toBe('_blank')
+    const box = screen.getByTestId('log-what-changed')
+    expect(box.textContent).toContain(url)
+    expect(box.textContent).toContain('Old title that is too long for search')
+    expect(box.textContent).toContain('White Label WordPress Website Design Services | Shop')
+  })
+
+  it('an undone change offers Reapply (row and history); it confirms the exact value, then calls reapply', async () => {
+    const undone = { ...CHANGE, status: 'rolled_back', approval: { at: '2026-11-27T10:00:00Z' }, history: [{ status: 'proposed', at: CHANGE.createdAt }, { status: 'approved' }, { status: 'executing' }, { status: 'verified' }, { status: 'rolling_back' }, { status: 'rolled_back' }] }
+    const verified = { ...CHANGE, id: 'c2', status: 'verified' }
+    api.listChanges.mockImplementation(changesBy({ all: [undone, verified], allTotal: 2 }))
+    api.reapplyChange.mockResolvedValue({ data: { ...undone, status: 'verified' } })
+    wrap(<AgentChangeLogPage />)
+    expect(await screen.findByTestId('log-reapply')).toBeTruthy()
+    expect(screen.getAllByTestId('log-reapply')).toHaveLength(1)
+    expect(screen.getByTestId('log-reapply-detail')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('log-reapply-detail'))
+    const group = screen.getByRole('group', { name: 'Confirm reapply' })
+    expect(group.textContent).toContain('This will write again exactly:')
+    expect(group.textContent).toContain('About Shop Example | shop.example')
+    expect(api.reapplyChange).not.toHaveBeenCalled()
+    fireEvent.click(within(group).getByRole('button', { name: 'Confirm reapply' }))
+    await waitFor(() => expect(api.reapplyChange).toHaveBeenCalledWith('p1', 'c1'))
+  })
+
+  it('a reapply the server stopped (page edited after the undo) says so honestly; a request failure shows an error', async () => {
+    const stopped = { ...CHANGE, status: 'rolled_back', reapply: { error: { code: 'REAPPLY_CONFLICT', message: 'x' } }, history: [{ status: 'rolled_back' }, { status: 'executing', code: 'REAPPLY' }, { status: 'rolled_back', code: 'REAPPLY_CONFLICT' }] }
+    api.listChanges.mockImplementation(changesBy({ all: [stopped], allTotal: 1 }))
+    api.reapplyChange.mockRejectedValue(Object.assign(new Error('nope'), { status: 409, code: 'NOT_REAPPLIABLE' }))
+    wrap(<AgentChangeLogPage />)
+    expect(await screen.findByText(/Reapply stopped: The page was edited after the undo/)).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'History' }).textContent).toContain('Reapplying')
+    fireEvent.click(screen.getByTestId('log-reapply'))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Confirm reapply' })).getByRole('button', { name: 'Confirm reapply' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Only an undone change can be reapplied.')
   })
 })
 
@@ -309,6 +387,15 @@ describe('AgentMarkdown', () => {
     expect(container.querySelector('img')).toBe(null)
     expect(container.textContent).not.toMatch(/\*\*|##/)
   })
+  it('renders a Markdown table as a table (the GA comparison answer showed raw pipes)', async () => {
+    const { AgentMarkdown } = await import('./parts')
+    const { container } = render(<AgentMarkdown text={'**Per-day averages:**\n| | Users/day | Sessions/day |\n|--|--|--|\n| 27 Sep-16 Oct | ~81 | ~85 |\n| Last 30 days | **~57** | ~60 |\nSo users per day are down.'} />)
+    expect(container.querySelectorAll('th').length).toBe(3)
+    expect(container.querySelectorAll('tbody tr').length).toBe(2)
+    expect(container.querySelector('tbody tr td').textContent).toBe('27 Sep-16 Oct')
+    expect(container.querySelector('tbody strong').textContent).toBe('~57')
+    expect(container.textContent).not.toMatch(/\||--/)
+  })
 })
 
 describe('live socket updates', () => {
@@ -374,5 +461,134 @@ describe('agent avatar', () => {
     expect(decodeURIComponent(img.getAttribute('src'))).toContain('/logo/odito-mark-on-dark.png')
     expect(img.getAttribute('alt')).toBe('')
     expect(container.firstChild.getAttribute('aria-hidden')).toBe('true')
+  })
+})
+
+describe('Apply-to-your-website card (suggest_change, no WordPress)', () => {
+  const result = (over = {}) => ({ index: 7, type: 'tool_result', toolName: 'suggest_change', isError: false, contentPreview: JSON.stringify({
+    pageUrl: 'https://krishna.example/age-limit-for-lasik-surgery', field: 'meta_description', fieldLabel: 'Meta description',
+    value: 'Wondering if you are too old for LASIK? Learn what age limits apply.', chars: 68,
+    currentValue: '<untrusted_evidence label="currentvalue">Is there an age limit?</untrusted_evidence>', reason: 'Too long now.', apply: 'manual_until_wordpress', ...over }) })
+  it('shows the page, the new text, Copy text and Connect WordPress; site text unwrapped; errors and other tools ignored', async () => {
+    const { default: RunSuggestions, runSuggestions } = await import('./SuggestionCards')
+    expect(runSuggestions([result(), { ...result(), isError: true }, { ...result(), toolName: 'read_crawled_page' }, { ...result(), contentPreview: '{"cut' }]).length).toBe(1)
+    wrap(<RunSuggestions steps={[result()]} />)
+    const card = screen.getByTestId('suggestion-card')
+    expect(within(card).getByText('/age-limit-for-lasik-surgery')).toBeTruthy()
+    expect(within(card).getByText(/too old for LASIK/)).toBeTruthy()
+    expect(card.textContent).toMatch(/Now: Is there an age limit\?/); expect(card.textContent).not.toMatch(/untrusted/)
+    expect(within(card).getByRole('link', { name: /Connect WordPress/ }).getAttribute('href')).toBe('/app/settings/profile')
+    const writeText = vi.fn(async () => {})
+    Object.assign(navigator, { clipboard: { writeText } })
+    fireEvent.click(within(card).getByRole('button', { name: /Copy text/ }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Wondering if you are too old for LASIK? Learn what age limits apply.'))
+    await waitFor(() => expect(within(card).getByRole('button', { name: /Copied/ })).toBeTruthy())
+  })
+  it('on a Wix site (not connected): Connect Wix and Wix editor steps, never Connect WordPress', async () => {
+    api.getTools.mockResolvedValue({ data: { ...TOOLS, site: { platform: 'wix', platformSource: 'address' }, connections: { wordpress: { connected: false }, wix: { connected: false }, searchConsole: { connected: false }, businessProfile: { connected: false } } } })
+    const { default: RunSuggestions } = await import('./SuggestionCards')
+    wrap(<RunSuggestions projectId="p1" steps={[result({ pageUrl: 'https://samir.wixsite.com/vibrant-online-store' })]} />)
+    const card = screen.getByTestId('suggestion-card')
+    expect(await within(card).findByRole('link', { name: /Connect Wix/ })).toBeTruthy()
+    expect(within(card).queryByRole('link', { name: /Connect WordPress/ })).toBeNull()
+    expect(within(card).getByTestId('manual-note').textContent).toMatch(/Wix editor.*SEO settings.*Or connect Wix/)
+    expect(card.textContent).not.toMatch(/WordPress|SEO plugin/)
+  })
+  it('on a connected Wix site, image alt text: no connect button, says it is yours to paste', async () => {
+    api.getTools.mockResolvedValue({ data: { ...TOOLS, site: { platform: 'wix', platformSource: 'connection' }, connections: { wordpress: { connected: false }, wix: { connected: true, homepageUrl: 'https://samir.wixsite.com/vibrant-online-store' }, searchConsole: { connected: false }, businessProfile: { connected: false } } } })
+    const { default: RunSuggestions } = await import('./SuggestionCards')
+    wrap(<RunSuggestions projectId="p1" steps={[result({ pageUrl: 'https://samir.wixsite.com/vibrant-online-store/blog', field: 'image_alt', fieldLabel: 'Image alt text', imageUrl: 'https://static.wixstatic.com/a.jpg' })]} />)
+    const card = screen.getByTestId('suggestion-card')
+    await waitFor(() => expect(within(card).getByTestId('manual-note').textContent).toMatch(/click the image.*this one is yours to paste/))
+    expect(within(card).queryByRole('link', { name: /Connect/ })).toBeNull()
+  })
+  it('renders nothing when the run made no suggestion', async () => {
+    const { default: RunSuggestions } = await import('./SuggestionCards')
+    const { container } = wrap(<RunSuggestions steps={[]} />)
+    expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('Suggestion review card (like / another one / pick one)', () => {
+  const step = { index: 3, type: 'tool_result', toolName: 'suggest_change', isError: false, contentPreview: JSON.stringify({
+    suggestionId: 's1', pageUrl: 'https://shop.example/shop', field: 'meta_title', fieldLabel: 'Meta title', value: 'Shop SEO Services | Shop', chars: 24, apply: 'like_to_propose' }) }
+  const cand = (value) => ({ value, reason: 'Names the offer first.', source: 'agent', chars: value.length })
+  const sugg = (over = {}) => ({ id: 's1', runId: 'r1', field: 'meta_title', fieldLabel: 'Meta title', pageUrl: 'https://shop.example/shop', imageUrl: null, currentValue: 'Shop - Infiniite',
+    candidates: [cand('Shop SEO Services | Shop')], maxCandidates: 3, status: 'open', chosenIndex: null, changeId: null, lastError: null, ...over })
+  const show = async (s, props = {}) => {
+    api.listRunSuggestions.mockResolvedValue({ data: { items: [s] } })
+    const { default: RunSuggestions } = await import('./SuggestionCards')
+    wrap(<RunSuggestions projectId="p1" runId="r1" steps={[step]} {...props} />)
+    return screen.findByTestId('review-card')
+  }
+
+  it('open: asks if they like it; Like it sends no value (the server uses the stored one); Don’t like it asks for another', async () => {
+    api.chooseSuggestion.mockResolvedValue({ data: sugg({ status: 'accepted', chosenIndex: 0 }) })
+    api.dislikeSuggestion.mockResolvedValue({ data: sugg() })
+    const card = await show(sugg())
+    expect(card.textContent).toContain('Do you like this meta title?')
+    expect(card.textContent).toContain('Now: Shop - Infiniite')
+    fireEvent.click(within(card).getByRole('button', { name: /try another \(2 left\)/ }))
+    await waitFor(() => expect(api.dislikeSuggestion).toHaveBeenCalledWith('p1', 's1'))
+    fireEvent.click(within(card).getByRole('button', { name: /Like it/ }))
+    await waitFor(() => expect(api.chooseSuggestion).toHaveBeenCalledWith('p1', 's1', undefined))
+  })
+
+  it('the third one offers "show all 3"; choosing lets the owner pick one of the three', async () => {
+    const three = [cand('First title for the shop page'), cand('Second title for the shop page'), cand('Third title for the shop page')]
+    let card = await show(sugg({ candidates: three }))
+    expect(card.textContent).toContain('Suggestion 3 of 3')
+    expect(within(card).getByRole('button', { name: /show all 3/ })).toBeTruthy()
+    cleanup()
+    api.chooseSuggestion.mockResolvedValue({ data: sugg({ candidates: three, status: 'accepted', chosenIndex: 1 }) })
+    card = await show(sugg({ candidates: three, status: 'choosing' }))
+    const use = within(card).getByRole('button', { name: 'Use this one' })
+    expect(use.disabled).toBe(true)
+    expect(within(card).getAllByRole('radio')).toHaveLength(3)
+    fireEvent.click(within(card).getByLabelText(/Second title/))
+    fireEvent.click(use)
+    await waitFor(() => expect(api.chooseSuggestion).toHaveBeenCalledWith('p1', 's1', 1))
+  })
+
+  it('accepted: says it waits for approval in the change log, and "Do the next one" sends the follow-up', async () => {
+    const onNext = vi.fn()
+    const card = await show(sugg({ status: 'accepted', chosenIndex: 0, changeId: 'c9' }), { onNext })
+    expect(card.textContent).toContain('Added to the change log')
+    expect(within(card).getByRole('link', { name: 'Review in Change log' }).getAttribute('href')).toBe('/app/agent/changes')
+    fireEvent.click(within(card).getByTestId('suggestion-next'))
+    expect(onNext).toHaveBeenCalled()
+  })
+
+  it('accepted without WordPress: copy card; a failed action shows an honest error', async () => {
+    let card = await show(sugg({ status: 'accepted_manual', chosenIndex: 0 }))
+    expect(within(card).getByRole('button', { name: /Copy text/ })).toBeTruthy()
+    expect(within(card).queryByTestId('suggestion-next')).toBe(null)
+    cleanup()
+    api.dislikeSuggestion.mockRejectedValue(Object.assign(new Error('x'), { code: 'REGENERATE_FAILED' }))
+    card = await show(sugg())
+    fireEvent.click(within(card).getByRole('button', { name: /try another/ }))
+    expect((await within(card).findByRole('alert')).textContent).toMatch(/could not be written just now/)
+  })
+})
+
+describe('Wix approval card for any page (wix_page_seo)', () => {
+  const PRODUCT = 'https://samir.wixsite.com/vibrant-online-store/product-page/baseball-cap'
+  const wixChange = (over = {}) => ({ ...CHANGE, id: 'w1', tool: 'wix_page_seo', target: { type: 'page', id: 'STORES_PRODUCT:prod-1', url: PRODUCT, field: 'seo_tags' },
+    before: { title: 'Baseball Cap | Vibrant Online Store', description: 'A cap.', hasOverride: false, tags: [] },
+    after: { title: 'Baseball Cap | Vibrant Online Store', description: 'A bright cotton baseball cap with an adjustable strap.', hasOverride: true, tags: [], changed: ['description'] }, ...over })
+  it('a description-only change shows just the description pair, says the title is not changed, and asks to publish the meta description on the page', async () => {
+    const { default: ApprovalCard } = await import('./ApprovalCard')
+    wrap(<ApprovalCard projectId="p1" change={wixChange()} />)
+    const values = screen.getByTestId('wix-approval-values')
+    expect(values.textContent).toMatch(/Meta description now.*A cap\..*New meta description.*adjustable strap/)
+    expect(values.textContent).not.toMatch(/SEO title now/)
+    expect(values.textContent).toMatch(/The SEO title is not changed/)
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and apply' }))
+    expect(await screen.findByText('Publish this meta description on your Wix page?')).toBeTruthy()
+  })
+  it('verified: "Live and verified" names the page and the meta description', async () => {
+    const { default: ApprovalCard } = await import('./ApprovalCard')
+    wrap(<ApprovalCard projectId="p1" change={wixChange({ status: 'verified', verification: { ok: true, live: { ok: true, state: 'live' } } })} />)
+    expect(screen.getByText('Live and verified: the public page shows the new meta description.')).toBeTruthy()
   })
 })

@@ -27,7 +27,7 @@ export default function SummaryCards({ state, summary, position, onPosition, com
     )
   }
   if (state.status === "error") {
-    return <SectionError message={state.error?.message} onRetry={state.refetch} />
+    return <SectionError message={state.error?.message} code={state.error?.code} onRetry={state.refetch} />
   }
   return (
     <StatGrid label="Key numbers" className="[&>*]:min-w-0">

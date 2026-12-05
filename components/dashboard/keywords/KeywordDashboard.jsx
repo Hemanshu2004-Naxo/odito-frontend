@@ -8,14 +8,14 @@ import { usePageHeader } from '@/components/layout/page-header-context';
 import { Button } from '@/components/ui/button';
 import UserAddedKeywords from './components/UserAddedKeywords';
 import AddKeywordModal from './components/AddKeywordModal';
-import { RankingKpis, RankingSummaryBand, RankingDistribution } from './components/RankingOverview';
+import { RankingKpis } from './components/RankingOverview';
 import { buildRankingSummary } from './components/rankingSummary';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query/keys';
 import { useKeywords, useDeleteKeyword, useRankingComparison } from '@/hooks/useKeywordQueries';
 import { useReportRange } from '@/hooks/useReportRange';
 import RangeTabs from '@/components/dashboard/reporting/RangeTabs';
-import { compareDevice, bandPoints } from './components/rankingComparison';
+import { comparePosition } from './components/rankingComparison';
 import './styles/keywords.css';
 
 export default function KeywordDashboard() {
@@ -64,7 +64,7 @@ export default function KeywordDashboard() {
     setRescanError(null);
     setRescanningKeywords(prev => new Set(prev).add(keyword));
     try {
-      await apiService.rescanKeyword(projectId, keyword);
+      const res = await apiService.rescanKeyword(projectId, keyword);
       // Rescan changes rank data but not the tracked-keyword count/usage —
       // a simple refetch keeps this in sync with React Query's cache
       // without hand-rolling a local-state merge (the old approach). A
@@ -76,13 +76,17 @@ export default function KeywordDashboard() {
       // The rescan changed this keyword's rank and history: an open row must not keep showing the old ones. Open rows refetch now,
       // closed ones refetch the next time they are opened.
       queryClient.invalidateQueries({ queryKey: queryKeys.keywords.details(projectId) });
+      // The request went through but the ranking check itself failed (the previous position is kept): say so, never silently.
+      if (res?.data?.keyword?.status === 'scan_error') {
+        setRescanError({ keyword, message: 'Scan failed — try again. The previous position is kept.' });
+      }
     } catch (err) {
       // A hard failure of the REQUEST itself (network drop, the 30-minute
       // cooldown's 429, an unexpected 500) — never silently reverted to
       // whatever the row showed before; the user is told the rescan itself
       // didn't go through.
       console.error('Rescan failed for keyword:', keyword, err);
-      setRescanError({ keyword, message: err?.message || 'Failed to rescan this keyword. Please try again.' });
+      setRescanError({ keyword, message: `Scan failed — try again.${err?.message ? ` (${err.message})` : ''}` });
     } finally {
       setRescanningKeywords(prev => {
         const next = new Set(prev);
@@ -104,11 +108,9 @@ export default function KeywordDashboard() {
   const atLimit = usage?.limit !== null && usage?.limit !== undefined && usage.used >= usage.limit;
   const keywords = useMemo(() => rankingData?.keywords ?? [], [rankingData]);
 
-  // What the table shows: which device's position the bands / sorting use, an optional band, and the search box.
-  const [device, setDevice] = useState('desktop');
-  const [band, setBand] = useState(null);
+  // What the table shows: the search box (one position per keyword).
   const [query, setQuery] = useState('');
-  const summary = useMemo(() => buildRankingSummary(keywords, device), [keywords, device]);
+  const summary = useMemo(() => buildRankingSummary(keywords), [keywords]);
 
   // The selected range (shared with the other reports): saved positions then vs. now. A database read; it never checks a ranking.
   const [range, setRange] = useReportRange();
@@ -119,11 +121,8 @@ export default function KeywordDashboard() {
     range: cmpData?.range ?? range,
     updating: cmpQuery.isPlaceholderData && cmpQuery.isFetching,
     baselineAt: cmpData?.baselineAt ?? null,
-    desktop: compareDevice(keywords, cmpData?.baselines, 'desktop'),
-    mobile: compareDevice(keywords, cmpData?.baselines, 'mobile'),
-    points: bandPoints(cmpData, summary),
-    hasHistory: (cmpData?.points?.length ?? 0) > 0,
-  }), [cmpData, cmpQuery.isError, cmpQuery.isPlaceholderData, cmpQuery.isFetching, range, keywords, summary]);
+    position: comparePosition(keywords, cmpData?.baselines),
+  }), [cmpData, cmpQuery.isError, cmpQuery.isPlaceholderData, cmpQuery.isFetching, range, keywords]);
 
   // The title, breadcrumb, "Google India · checked …" note and the mint "+ Add keywords" button live in the shell header (design reference).
   const lastChecked = rankingData?.last_scanned_at || rankingData?.created_at || null;
@@ -157,14 +156,12 @@ export default function KeywordDashboard() {
     <div className="keyword-dashboard flex flex-col gap-[18px]">
       {atLimit ? <p className="m-0 text-[13px] text-poor-ink">Maximum keywords reached for your current plan. Upgrade your subscription to track more keywords.</p> : null}
       {deleteError ? notice(deleteError, () => setDeleteError(null)) : null}
-      {rescanError ? notice(`Scan failed for "${rescanError.keyword}": ${rescanError.message}`, () => setRescanError(null)) : null}
+      {rescanError ? notice(`"${rescanError.keyword}": ${rescanError.message}`, () => setRescanError(null)) : null}
 
       {showOverview ? (
         <>
           <div className="flex justify-end"><RangeTabs value={range} onChange={setRange} className="w-full sm:w-auto" /></div>
-          <RankingKpis summary={summary} device={device} loading={false} comparison={comparison} />
-          <RankingSummaryBand summary={summary} comparison={comparison} />
-          <RankingDistribution summary={summary} device={device} onDevice={setDevice} band={band} onBand={setBand} />
+          <RankingKpis summary={summary} loading={false} comparison={comparison} />
         </>
       ) : null}
 
@@ -178,8 +175,6 @@ export default function KeywordDashboard() {
         onDelete={handleDeleteKeyword}
         rescanningKeywords={rescanningKeywords}
         deletingKeyword={deleteMutation.isPending ? deleteMutation.variables : null}
-        device={device}
-        band={band}
         query={query}
         onQuery={setQuery}
       />

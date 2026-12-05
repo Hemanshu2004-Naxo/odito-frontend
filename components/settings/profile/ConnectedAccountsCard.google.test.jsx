@@ -15,6 +15,8 @@ import ConnectedAccountsCard from "./ConnectedAccountsCard"
 
 const mockProject = { activeProjectId: "project-1" }
 
+// The Wix row is its own unit (WixProviderRow.test.jsx); keep it (and the agent/socket modules it imports) out of these tests.
+vi.mock("@/components/settings/profile/WixProviderRow", () => ({ default: () => null }))
 vi.mock("@/contexts/ProjectContext", () => ({
   useProject: () => mockProject,
 }))

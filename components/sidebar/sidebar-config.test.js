@@ -10,10 +10,11 @@ describe('sidebar config: top level (design reference)', () => {
     expect(primaryNavItems.map((i) => [i.label, i.href])).toEqual([
       ['Dashboard', '/app/dashboard'],
       ['AI Agent', '/app/agent'],
+      ['This week', '/app/weekly'],
     ])
     expect(primaryNavItems[1]).toMatchObject({ badge: 'New' })
     expect(primaryNavItems[1].hidden).toBeFalsy()
-    expect(getPrimaryNavItems().map((i) => i.label)).toEqual(['Dashboard', 'AI Agent'])
+    expect(getPrimaryNavItems().map((i) => i.label)).toEqual(['Dashboard', 'AI Agent', 'This week'])
   })
 
   it('groups in order: SEO, then Report and History; Leads and Social Media stay hidden', () => {

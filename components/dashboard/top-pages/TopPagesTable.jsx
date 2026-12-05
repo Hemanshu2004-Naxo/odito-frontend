@@ -235,7 +235,7 @@ export default function TopPagesTable({ page, state, update, onSort, viewKey, no
       </div>
 
       {page.status === "error" ? (
-        <div className="p-5"><SectionError message={page.error?.message} onRetry={page.refetch} /></div>
+        <div className="p-5"><SectionError message={page.error?.message} code={page.error?.code} onRetry={page.refetch} /></div>
       ) : empty ? (
         <div className="p-5">
           {empty.kind === "filtered" ? (

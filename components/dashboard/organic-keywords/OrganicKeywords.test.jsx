@@ -10,6 +10,9 @@ const scanSvc = vi.hoisted(() => ({ saved: {}, compare: null }))
 vi.mock("@/services/seoScanService", async () => {
   const { comparisonAnswer } = await import("@/test-utils/reportComparison")
   scanSvc.compare = vi.fn(async (_pid, q) => comparisonAnswer(q, scanSvc.saved))
+  scanSvc.status = vi.fn(async () => ({ success: true, data: { page: "organic-keywords", state: "missing", activity: "idle", hasData: false, datasets: [], scan: null } }))
+  scanSvc.list = vi.fn(async () => ({ success: true, data: { scans: [] } }))
+  scanSvc.refresh = vi.fn(async () => ({ success: true, data: { accepted: true, joined: false, scan: null } }))
   return { default: scanSvc, seoScanService: scanSvc }
 })
 vi.mock("@/services/domainOverviewService", () => ({
@@ -37,6 +40,8 @@ vi.mock("@/components/ui/sheet", () => ({
   SheetDescription: ({ children }) => <p>{children}</p>,
   SheetFooter: ({ children }) => <div>{children}</div>,
 }))
+// The page's collection status (GET /seo-data/status + the scan socket) is not what these tests are about: idle, nothing running.
+vi.mock("@/hooks/usePageData", () => ({ usePageData: () => ({ status: "ready", data: null, scan: null, collecting: false, refetch: () => {} }) }))
 vi.mock("@/contexts/ProjectContext", () => ({ useProject: () => ({ activeProject: project.current }) }))
 vi.mock("next/link", () => ({ default: ({ href, children, ...p }) => <a href={href} {...p}>{children}</a> }))
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
@@ -1020,3 +1025,23 @@ describe("Organic Keywords: Brand / Non-brand (the project's saved brand terms)"
     expect(pageCalls().length).toBe(0)
   })
 })
+
+describe("nothing collected yet / a domain that ranks for nothing", () => {
+  test("not collected: the table offers Collect keywords (it starts this page's refresh), not a Retry that only re-reads", async () => {
+    serve(async () => { throw Object.assign(new Error("No saved results for this view yet."), { status: 404, code: "NOT_SCANNED" }) })
+    renderPage()
+    const box = await screen.findByTestId("ok-not-collected")
+    expect(within(box).getByText("Your keywords have not been collected yet.")).toBeTruthy()
+    expect(within(box).queryByRole("button", { name: /retry/i })).toBeNull()
+    fireEvent.click(within(box).getByRole("button", { name: "Collect keywords" }))
+    await waitFor(() => expect(scanSvc.refresh).toHaveBeenCalledWith("p1", "organic-keywords"))
+  })
+
+  test("0 keywords saved: the cards say 0 (not —) and the table says the domain ranks for nothing", async () => {
+    serve(async () => ok(pageEnvelope([], { total: 0, metrics: null })))
+    renderPage()
+    expect(await screen.findByText("This domain doesn't rank for any keywords yet.")).toBeTruthy()
+    await waitFor(() => expect(screen.getAllByText("0").length).toBeGreaterThanOrEqual(5))
+  })
+})
+

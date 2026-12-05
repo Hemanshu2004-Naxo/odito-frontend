@@ -5,9 +5,10 @@ import { ExternalLink, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useApproveChange, useRejectChange } from '@/hooks/useAgent'
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
-import { changeToolMeta, changeStatusView, changeOutcome, isOpenProposal, valueText, shortDate, pagePath } from '@/lib/agent/agentView'
+import { changeMeta, changeStatusView, changeOutcome, isOpenProposal, changeValueText, shortDate, pagePath, isWixChange, wixWords, wixFieldLabel, wixFieldText, wixTurnsNoindexOn, NOINDEX_WARNING } from '@/lib/agent/agentView'
 import { Pill, SourceTag, ValueBox, ConfirmDialog } from './parts'
 
+const NEW_LABEL = { title: 'New SEO title', description: 'New meta description', canonical: 'New canonical URL', noindex: 'Noindex after approval', nofollow: 'Nofollow after approval' }
 const RISK = { low: { label: 'Low risk', tone: 'good' }, medium: { label: 'Medium risk', tone: 'fair' }, high: { label: 'High risk', tone: 'poor' } }
 
 /**
@@ -16,9 +17,13 @@ const RISK = { low: { label: 'Low risk', tone: 'good' }, medium: { label: 'Mediu
  * a confirmation with the exact new value; Approve = approve + apply on the backend, and the card then shows the
  * result (verified / applied with a warning / failed with the reason / outcome unknown). The value can never be
  * edited here: an approved change is exactly the proposal.
+ *
+ * A Wix homepage change (tool wix_homepage_seo) shows the title and the meta description as two now/new pairs, says
+ * that approving publishes them on Wix, and its outcome separates "live and verified", draft-only saves, verification
+ * delays and permission errors. `children` renders below the outcome (e.g. Undo / Check again).
  */
-export default function ApprovalCard({ projectId, change }) {
-  const meta = changeToolMeta(change.tool)
+export default function ApprovalCard({ projectId, change, children = null }) {
+  const meta = changeMeta(change)
   const status = changeStatusView(change.status)
   const risk = RISK[meta.risk] || RISK.medium
   const approve = useApproveChange(projectId)
@@ -28,10 +33,14 @@ export default function ApprovalCard({ projectId, change }) {
   const [error, setError] = useState(null)
   const open = isOpenProposal(change)
   const outcome = changeOutcome(change)
-  const before = valueText(change.before)
-  const after = valueText(change.after)
+  const before = changeValueText(change, change.before)
+  const after = changeValueText(change, change.after)
   const human = change.review?.humanRequired === true
   const titleId = `chg-${change.id}-title`
+  const wix = isWixChange(change)
+  const words = wix ? wixWords(change) : null
+  const noindexOn = wix && wixTurnsNoindexOn(change)
+  const statusPill = wix && change.status === 'verified' ? { label: 'Live and verified', tone: 'good' } : status
 
   const doApprove = () => {
     setError(null)
@@ -53,7 +62,7 @@ export default function ApprovalCard({ projectId, change }) {
         <span className="flex flex-wrap items-center gap-1.5">
           {human && <Pill tone="violet"><ShieldAlert className="size-3" aria-hidden="true" />Needs human review</Pill>}
           <Pill tone={risk.tone}>{risk.label}</Pill>
-          <Pill tone={status.tone}>{status.label}</Pill>
+          <Pill tone={statusPill.tone}>{statusPill.label}</Pill>
         </span>
       </div>
       <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-text-soft">
@@ -64,10 +73,24 @@ export default function ApprovalCard({ projectId, change }) {
         {open && change.expiresAt && <span>· expires {shortDate(change.expiresAt)}</span>}
       </span>
       {human && change.review?.note && <p className="m-0 rounded-[10px] bg-violet-surface px-3 py-2 text-[12.5px] text-accent-violet">{change.review.note}</p>}
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        <ValueBox label="Now" value={before} />
-        <ValueBox label="Proposed" value={after} tone="new" />
-      </div>
+      {wix ? (
+        <div className="flex flex-col gap-2.5" data-testid="wix-approval-values">
+          {words.fields.map((field) => (
+            <div key={field} className="grid gap-2.5 sm:grid-cols-2" data-testid={`wix-approval-${field}`}>
+              <ValueBox label={`${wixFieldLabel(field)} now`} value={wixFieldText(field, change.before)} />
+              <ValueBox label={NEW_LABEL[field]} value={wixFieldText(field, change.after)} tone="new" />
+            </div>
+          ))}
+          {noindexOn && <p role="note" data-testid="wix-noindex-warning" className="m-0 rounded-[10px] border border-poor-border bg-poor-surface px-3 py-2 text-[13px] font-bold text-poor-ink">{NOINDEX_WARNING}</p>}
+          {!words.indexing && words.fields.length === 1 && <p className="m-0 text-[12px] text-text-soft">The {words.fields[0] === 'title' ? 'meta description' : 'SEO title'} is not changed.</p>}
+          {words.indexing && <p className="m-0 text-[12px] text-text-soft">Only the {words.values} {words.fields.length === 1 ? 'changes' : 'change'}; every other SEO tag and robots directive on the {words.page} is kept as it is.</p>}
+        </div>
+      ) : (
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <ValueBox label="Now" value={before} />
+          <ValueBox label="Proposed" value={after} tone="new" />
+        </div>
+      )}
       {change.reason && <p className="m-0 text-[13px] leading-[1.55] text-foreground"><strong>Why: </strong>{change.reason}</p>}
       {open && (
         <span className="flex flex-wrap gap-2">
@@ -75,13 +98,18 @@ export default function ApprovalCard({ projectId, change }) {
           <Button variant="outline" onClick={doReject} disabled={approve.isPending || reject.isPending}>{reject.isPending ? 'Rejecting…' : 'Reject'}</Button>
         </span>
       )}
-      {!open && outcome && <p role="status" className={`m-0 text-[13px] font-bold ${outcome.tone === 'good' ? 'text-good-ink' : outcome.tone === 'poor' ? 'text-poor-ink' : outcome.tone === 'fair' ? 'text-fair-ink' : 'text-text-soft'}`}>{outcome.text}{['verified', 'executed'].includes(change.status) ? ' You can undo it from Task history.' : ''}</p>}
+      {!open && outcome && <p role="status" className={`m-0 text-[13px] font-bold ${outcome.tone === 'good' ? 'text-good-ink' : outcome.tone === 'poor' ? 'text-poor-ink' : outcome.tone === 'fair' ? 'text-fair-ink' : 'text-text-soft'}`}>{outcome.text}{!wix && ['verified', 'executed'].includes(change.status) ? ' You can undo it from Task history.' : ''}</p>}
       {error && <p role="alert" className="m-0 text-[13px] font-bold text-poor-ink">{error}</p>}
+      {children}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`Apply this ${meta.short.toLowerCase()} to the live page?`}
-        description={`This writes to ${pagePath(change.target?.url)} on your WordPress site through the Odito SEO Bridge. You can undo it later from Task history.`}
+        title={wix ? (words.values === 'title and meta description' ? `Publish this title and description on your Wix ${words.page}?` : words.fields.length > 1 ? `Publish these SEO settings on your Wix ${words.page}?` : `Publish this ${words.values} on your Wix ${words.page}?`) : `Apply this ${meta.short.toLowerCase()} to the live page?`}
+        description={wix
+          ? words.indexing
+            ? `Odito re-reads the ${words.page}'s tags in Wix, changes only the ${words.values} on ${change.target?.url}, and publishes (Set Item SEO Tags with publish on). Every other SEO tag and robots directive is kept as it is. You can undo it here.`
+            : `Odito saves ${words.fields.length === 2 ? 'both values' : `the new ${words.values}`} to this ${words.page} in Wix and publishes ${words.fields.length === 2 ? 'them' : 'it'} (Set Item SEO Tags with publish on). Every other SEO tag on the page is kept as it is. You can undo it here.`
+          : `This writes to ${pagePath(change.target?.url)} on your WordPress site through the Odito SEO Bridge. You can undo it later from Task history.`}
         confirmLabel={approve.isPending ? 'Applying…' : 'Approve and apply'}
         confirmTone="good"
         busy={approve.isPending}
@@ -89,7 +117,20 @@ export default function ApprovalCard({ projectId, change }) {
         returnFocusRef={approveRef}
       >
         <div className="flex flex-col gap-2">
-          <ValueBox label="New value (exactly)" value={after} tone="new" />
+          {wix ? (
+            <>
+              {!words.indexing && (
+                <>
+                  <ValueBox label="New SEO title (exactly)" value={change.after?.title ?? null} tone="new" />
+                  <ValueBox label="New meta description (exactly)" value={change.after?.description ?? null} tone="new" />
+                </>
+              )}
+              {words.indexing && words.fields.map((field) => (
+                <ValueBox key={field} label={`${wixFieldLabel(field)} (exactly)`} value={wixFieldText(field, change.after)} tone="new" />
+              ))}
+              {noindexOn && <p className="m-0 text-[12.5px] font-bold text-poor-ink">{NOINDEX_WARNING}</p>}
+            </>
+          ) : <ValueBox label="New value (exactly)" value={after} tone="new" />}
           {human && <p className="m-0 text-[12.5px] font-bold text-accent-violet">This needs a human review: read every word before approving.</p>}
         </div>
       </ConfirmDialog>

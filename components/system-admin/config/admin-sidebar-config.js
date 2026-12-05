@@ -13,6 +13,7 @@ import {
   ListOrdered,
   RotateCcw,
   HeartPulse,
+  Bot,
 } from "lucide-react"
 
 /**
@@ -94,6 +95,12 @@ export const adminSidebarSections = [
         href: "/system-admin/audit-logs",
         icon: ClipboardList,
       },
+      {
+        id: "admin-ai-usage",
+        label: "AI Usage",
+        href: "/system-admin/ai-usage",
+        icon: Bot,
+      },
     ],
   },
   {
@@ -130,6 +137,30 @@ export const adminSidebarSections = [
     ],
   },
 ]
+
+/**
+ * The shape SidebarNav takes ({ primaryItems, groups }): the Overview
+ * section's links sit at the top level, every other section becomes a
+ * collapsible group holding that one section (its label shown on the group
+ * button, so the inner section label is dropped).
+ */
+const GROUP_ICONS = {
+  management: Users,
+  operations: Cpu,
+  "verification-ops": Layers,
+}
+
+export const adminPrimaryItems =
+  adminSidebarSections.find((s) => s.id === "overview")?.items ?? []
+
+export const adminSidebarGroups = adminSidebarSections
+  .filter((s) => s.id !== "overview")
+  .map((s) => ({
+    id: s.id,
+    label: s.label,
+    icon: GROUP_ICONS[s.id] ?? LayoutDashboard,
+    sections: [{ id: `${s.id}-links`, label: null, ariaLabel: s.label, items: s.items }],
+  }))
 
 export const adminBottomNavItems = [
   {

@@ -97,3 +97,25 @@
 .accent-underline {
   text-decoration: none;
 }
+
+/* ── Light theme (onboarding follows the dashboard theme) ───────
+   Landing pages always keep `dark` on <html>, so these only apply on
+   /onboarding when the user's app theme is light. Dark is unchanged. */
+:root:not(.dark) .hero-badge {
+  background: rgba(118, 71, 209, 0.08);
+  border-color: rgba(118, 71, 209, 0.25);
+}
+
+/* The float animation drives each dot's own opacity, so tone the
+   starfield down on its container instead. */
+:root:not(.dark) .hero-particles {
+  opacity: 0.35;
+}
+
+/* The light --gradient-brand starts at the heading's own navy, so the
+   accent words would blend in; use the light brand blue/purple/cyan. */
+:root:not(.dark) .hero-h1 span {
+  background: linear-gradient(135deg, #4256D6, var(--color-brand-purple, #7647D1) 55%, var(--color-brand-cyan, #0A86A0));
+  -webkit-background-clip: text;
+  background-clip: text;
+}

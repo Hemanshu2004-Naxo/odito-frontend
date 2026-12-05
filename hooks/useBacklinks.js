@@ -156,7 +156,7 @@ export function useBacklinks(projectId) {
     tabCounts,
     summary: {
       status: summaryEnvelope ? "success" : summaryQ.isError ? "error" : "loading",
-      error: summaryQ.isError ? { message: describeSectionError(summaryQ.error) } : null,
+      error: summaryQ.isError ? { message: describeSectionError(summaryQ.error), code: summaryQ.error?.code ?? null } : null,
       refetch: () => summaryQ.refetch(),
       data: summary,
     },

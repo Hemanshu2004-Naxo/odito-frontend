@@ -1,7 +1,7 @@
 /**
  * PURE rules for the Keyword ranking overview (design reference "Rankings & traffic — Keyword ranking"): the key-number boxes, the
  * navy summary band and the position distribution. Everything is read from the tracked-keyword LIST that is already loaded (no request):
- * the current rank, last week's, last month's and — for mobile — the same three from `keyword.mobile`. A rank that is not known is null and
+ * the current position, last week's and last month's (one position per keyword). A rank that is not known is null and
  * is never averaged, counted in a band or compared (null is never rank 0).
  */
 
@@ -32,16 +32,12 @@ export function chipBand(rank) {
 }
 
 /**
- * One keyword's ranks for a device: { now, lastWeek, lastMonth }. Desktop reads the long-standing top-level fields (a legacy document
- * with no `current_rank` at all falls back to best / rank, but an explicit null stays null); mobile reads ONLY `keyword.mobile`
- * and counts only a successful check.
+ * One keyword's single position: { now, lastWeek, lastMonth }. Odito tracks ONE position per keyword (one organic check, Google's default
+ * desktop results) since 2026-12-04; it is stored in the long-standing top-level fields, so older checks are part of the same history.
+ * A legacy document with no `current_rank` at all falls back to best / rank, but an explicit null stays null. Old `keyword.mobile` data
+ * is kept in the database but never read here.
  */
-export function deviceRanks(keyword, device) {
-  if (device === "mobile") {
-    const m = keyword?.mobile
-    const ok = m && m.last_scan_status === "ok"
-    return { now: ok && isNum(m.current_rank) ? m.current_rank : null, lastWeek: isNum(m?.prev_week_rank) ? m.prev_week_rank : null, lastMonth: isNum(m?.prev_month_rank) ? m.prev_month_rank : null }
-  }
+export function positionRanks(keyword) {
   const now = "current_rank" in (keyword ?? {}) ? keyword.current_rank : (keyword?.best_rank ?? keyword?.rank ?? null)
   return { now: isNum(now) ? now : null, lastWeek: isNum(keyword?.prev_week_rank) ? keyword.prev_week_rank : null, lastMonth: isNum(keyword?.prev_month_rank) ? keyword.prev_month_rank : null }
 }
@@ -60,54 +56,35 @@ export function weekDelta(prev, now) {
 }
 
 /**
- * Everything the overview shows for a list of tracked keywords and a device.
- * `trend` = the average position at the three points the list has (last month → last week → now), per device.
+ * Everything the overview shows for a list of tracked keywords, from the single position.
+ * `trend` = the average position at the three points the list has (last month → last week → now).
  */
-export function buildRankingSummary(keywords, device = "desktop") {
+export function buildRankingSummary(keywords) {
   const list = Array.isArray(keywords) ? keywords : []
-  const ranks = { desktop: list.map((k) => deviceRanks(k, "desktop")), mobile: list.map((k) => deviceRanks(k, "mobile")) }
-  const own = ranks[device]
+  const ranks = list.map(positionRanks)
 
-  const avgNow = { desktop: avg(ranks.desktop.map((r) => r.now)), mobile: avg(ranks.mobile.map((r) => r.now)) }
   // Week-over-week only over keywords that have BOTH numbers, so a new keyword never skews the comparison.
-  const weekly = (dev) => {
-    const both = ranks[dev].filter((r) => isNum(r.now) && isNum(r.lastWeek))
-    return { prev: avg(both.map((r) => r.lastWeek)), now: avg(both.map((r) => r.now)), n: both.length }
-  }
-  const wd = weekly("desktop")
-  const wm = weekly("mobile")
+  const both = ranks.filter((r) => isNum(r.now) && isNum(r.lastWeek))
 
   let improved = 0
   let dropped = 0
   let fresh = 0
-  for (const r of own) {
+  for (const r of ranks) {
     if (!isNum(r.now)) continue
     if (!isNum(r.lastWeek)) fresh++
     else if (r.now < r.lastWeek) improved++
     else if (r.now > r.lastWeek) dropped++
   }
 
-  const bands = BANDS.map((b) => ({ ...b, count: own.filter((r) => bandOf(r.now) === b.key).length }))
-  const trend = (dev) => [avg(ranks[dev].map((r) => r.lastMonth)), avg(ranks[dev].map((r) => r.lastWeek)), avg(ranks[dev].map((r) => r.now))]
-  const mobileBetter = list.filter((k) => {
-    const d = deviceRanks(k, "desktop").now
-    const m = deviceRanks(k, "mobile").now
-    return isNum(d) && isNum(m) && m < d
-  }).length
-  const bothKnown = list.filter((k) => isNum(deviceRanks(k, "desktop").now) && isNum(deviceRanks(k, "mobile").now)).length
-
   return {
     total: list.length,
-    avgNow,
-    desktopDelta: weekDelta(wd.prev, wd.now),
-    mobileDelta: weekDelta(wm.prev, wm.now),
+    avgNow: avg(ranks.map((r) => r.now)),
+    weekDelta: weekDelta(avg(both.map((r) => r.lastWeek)), avg(both.map((r) => r.now))),
     improved,
     dropped,
     fresh,
-    bands,
-    trend: { desktop: trend("desktop"), mobile: trend("mobile") },
-    mobileBetter,
-    bothKnown,
+    bands: BANDS.map((b) => ({ ...b, count: ranks.filter((r) => bandOf(r.now) === b.key).length })),
+    trend: [avg(ranks.map((r) => r.lastMonth)), avg(ranks.map((r) => r.lastWeek)), avg(ranks.map((r) => r.now))],
   }
 }
 

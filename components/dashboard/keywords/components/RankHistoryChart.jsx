@@ -1,10 +1,9 @@
 "use client"
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
-import { chartClass, Legend, TooltipRow, TooltipShell } from "../../traffic-history/ChartParts"
+import { chartClass, TooltipRow, TooltipShell } from "../../traffic-history/ChartParts"
 
-const DESKTOP = { key: "desktop", label: "Desktop", color: "currentColor" }
-const MOBILE = { key: "mobile", label: "Mobile", color: "#8b5cf6" }
+const POSITION = { key: "position", label: "Position", color: "currentColor" }
 
 const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" })
 const dayYear = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" })
@@ -22,15 +21,12 @@ function RankTooltip({ active, payload }) {
 }
 
 /**
- * Position over time, one line per device that has history. Lower is better, so the axis is reversed (#1 at the top). A scan that did
- * NOT find the site has no position: it is a gap in the line (and "Not found" in the tooltip), never a point at 0 or at the bottom.
+ * The single position over time: one line. Lower is better, so the axis is reversed (#1 at the top). A scan that did NOT find the site
+ * has no position: it is a gap in the line (and "Not found" in the tooltip), never a point at 0 or at the bottom.
  * The same figures are in a visually hidden table, so the chart is never the only way to read them.
  */
-export default function RankHistoryChart({ desktop, mobile, keyword, depth = 100, windowDays = 180 }) {
-  const series = [
-    { ...DESKTOP, points: desktop },
-    { ...MOBILE, points: mobile },
-  ].filter((s) => s.points.length > 0)
+export default function RankHistoryChart({ points = [], keyword, depth = 100, windowDays = 180 }) {
+  const series = [{ ...POSITION, points }].filter((s) => s.points.length > 0)
   if (!series.length) return <p className="text-sm text-muted-foreground" data-testid="rank-history-empty">No ranking history yet. It builds up with each scan.</p>
 
   const all = series.flatMap((s) => s.points)
@@ -50,7 +46,6 @@ export default function RankHistoryChart({ desktop, mobile, keyword, depth = 100
 
   return (
     <div>
-      <Legend items={series.map((s) => ({ key: s.key, label: s.label, color: s.color, shape: "line" }))} label="Ranking history devices" />
       <div className={chartClass("mt-2 h-[170px]")} data-testid="rank-history-chart" role="img" aria-label={`Ranking history for ${keyword}`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
@@ -75,10 +70,10 @@ export default function RankHistoryChart({ desktop, mobile, keyword, depth = 100
       <div className="sr-only">
       <table>
         <caption>Ranking history for {keyword}</caption>
-        <thead><tr><th scope="col">Date</th><th scope="col">Device</th><th scope="col">Position</th></tr></thead>
+        <thead><tr><th scope="col">Date</th><th scope="col">Position</th></tr></thead>
         <tbody>
           {series.flatMap((s) => s.points.map((p) => (
-            <tr key={`${s.key}-${p.t}`}><td>{dayYear.format(p.at)}</td><td>{s.label}</td><td>{p.position === null ? `Not found in the top ${depth}` : `#${p.position}`}</td></tr>
+            <tr key={`${s.key}-${p.t}`}><td>{dayYear.format(p.at)}</td><td>{p.position === null ? `Not found in the top ${depth}` : `#${p.position}`}</td></tr>
           )))}
         </tbody>
       </table>

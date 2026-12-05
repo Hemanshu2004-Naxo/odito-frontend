@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { StatBox, StatGrid } from '@/components/ui/stat-box'
 import { useAgentChanges, useApproveChange, useRejectChange, useStartAgentRun } from '@/hooks/useAgent'
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
-import { RISK_GROUPS, changeRisk, changeToolMeta, changeOutcome, isBlocked, valueText, pagePath } from '@/lib/agent/agentView'
+import { RISK_GROUPS, changeRisk, changeMeta, changeOutcome, isBlocked, changeValueText, pagePath, isWixChange, writeVia, batchApprovalList, BATCH_RISKS } from '@/lib/agent/agentView'
 import AgentShell from './AgentShell'
 import ReviewDraftsPanel from './ReviewDraftsPanel'
 import { Card, ConfirmDialog, ValueBox, LoadingRows, ErrorNote, EmptyNote, TableHead } from './parts'
@@ -23,7 +23,7 @@ function ProposalRow({ projectId, change, locked, onLocked, onRepropose, repropo
   const [error, setError] = useState(null)
   const [outcome, setOutcome] = useState(null)
   const ref = useRef(null)
-  const meta = changeToolMeta(change.tool)
+  const meta = changeMeta(change)
   const blocked = isBlocked(change)
   const human = change.review?.humanRequired === true
   const pending = approve.isPending || reject.isPending
@@ -51,10 +51,10 @@ function ProposalRow({ projectId, change, locked, onLocked, onRepropose, repropo
       </span>
       <span role="cell" className={`whitespace-pre-wrap break-words ${blocked ? 'font-bold text-poor-ink' : 'text-text-strong'}`}>
         <span className="text-[11px] font-extrabold uppercase text-text-faint md:hidden">Before: </span>
-        {blocked ? 'Edited on the site after this proposal' : (valueText(change.before) || <span className="font-bold text-poor-ink">(empty)</span>)}
+        {blocked ? 'Edited on the site after this proposal' : (changeValueText(change, change.before) || <span className="font-bold text-poor-ink">(empty)</span>)}
       </span>
       <span role="cell" className="whitespace-pre-wrap break-words font-semibold text-good-ink">
-        <span className="text-[11px] font-extrabold uppercase text-text-faint md:hidden">After: </span>{valueText(change.after) || '(empty)'}
+        <span className="text-[11px] font-extrabold uppercase text-text-faint md:hidden">After: </span>{changeValueText(change, change.after) || '(empty)'}
       </span>
       <span role="cell" className="text-[12.5px] font-bold text-blue-ink">Yes</span>
       <span role="cell" className="flex flex-col items-start gap-1.5">
@@ -77,10 +77,10 @@ function ProposalRow({ projectId, change, locked, onLocked, onRepropose, repropo
       <ConfirmDialog
         open={confirm} onOpenChange={setConfirm} returnFocusRef={ref}
         title={`Publish this ${meta.short.toLowerCase()} on ${pagePath(change.target?.url)}?`}
-        description="This writes the value below to your WordPress site through the Odito SEO Bridge, exactly as shown. You can undo it from the change log."
+        description={`This writes the value below to your ${isWixChange(change) ? 'Wix' : 'WordPress'} site ${writeVia(change)}, exactly as shown. You can undo it from the change log.`}
         confirmLabel={approve.isPending ? 'Publishing…' : 'Approve and publish'} confirmTone="good" busy={approve.isPending} onConfirm={doApprove}
       >
-        <ValueBox label="New value (exactly)" value={valueText(change.after)} tone="new" />
+        <ValueBox label="New value (exactly)" value={changeValueText(change, change.after)} tone="new" />
       </ConfirmDialog>
     </div>
   )
@@ -93,8 +93,9 @@ function RiskGroup({ projectId, risk, rows, medOk, onLocked, onRepropose, reprop
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(null)
   const ref = useRef(null)
-  const ready = rows.filter((c) => c.status === 'proposed' && c.review?.humanRequired !== true)
-  const canBatch = risk === 'low' && ready.length >= 1
+  const { ready, duplicates } = batchApprovalList(rows)
+  const canBatch = BATCH_RISKS.includes(risk) && ready.length >= 1
+  const level = R.label.toLowerCase()
   const runBatch = async () => {
     setConfirm(false)
     let ok = 0; const failed = []
@@ -103,7 +104,8 @@ function RiskGroup({ projectId, risk, rows, medOk, onLocked, onRepropose, reprop
       try { await approve.mutateAsync(ready[i].id); ok += 1 } catch (e) { failed.push(agentErrorMessage(e)) }
     }
     setBusy(null)
-    onNote(`Approved and published ${ok} low-risk change${ok === 1 ? '' : 's'}. Only this risk level was included.${failed.length ? ` ${failed.length} failed: ${failed[0]}` : ''}`)
+    const dup = duplicates.length ? ` ${duplicates.length} other proposal${duplicates.length === 1 ? '' : 's'} for the same page and field ${duplicates.length === 1 ? 'is' : 'are'} still waiting: approve or reject ${duplicates.length === 1 ? 'it' : 'them'} yourself.` : ''
+    onNote(`Approved and published ${ok} ${level} change${ok === 1 ? '' : 's'}. Only this risk level was included.${failed.length ? ` ${failed.length} failed: ${failed[0]}` : ''}${dup}`)
   }
   return (
     <Card aria-label={`${R.label} · ${rows.length} changes`} className="flex flex-col">
@@ -112,8 +114,8 @@ function RiskGroup({ projectId, risk, rows, medOk, onLocked, onRepropose, reprop
           <strong className="text-[15px]">{R.label} · {rows.length} change{rows.length === 1 ? '' : 's'}</strong>
           <span className="text-[12.5px] text-text-soft">{R.text}</span>
         </span>
-        {canBatch && <Button ref={ref} variant="accent" disabled={!!busy} onClick={() => setConfirm(true)}>{busy ? `Publishing ${busy.n + 1} of ${busy.total}…` : `Approve ${ready.length} low-risk change${ready.length === 1 ? '' : 's'}`}</Button>}
-        {!canBatch && <span className="text-[12px] font-bold text-text-soft">{risk === 'low' ? 'All decided' : 'Approve one at a time'}</span>}
+        {canBatch && <Button ref={ref} variant="accent" disabled={!!busy} onClick={() => setConfirm(true)}>{busy ? `Publishing ${busy.n + 1} of ${busy.total}…` : (ready.length === 1 ? `Approve 1 ${level} change` : `Approve all ${ready.length} ${level} changes`)}</Button>}
+        {!canBatch && <span className="text-[12px] font-bold text-text-soft">{BATCH_RISKS.includes(risk) ? 'All decided' : 'Approve one at a time'}</span>}
       </div>
       <div role="table" aria-label={`${R.label} changes`}>
         <TableHead cols={['Change', 'Before', 'After', 'Undo', '']} className={COLS} />
@@ -121,12 +123,12 @@ function RiskGroup({ projectId, risk, rows, medOk, onLocked, onRepropose, reprop
       </div>
       <ConfirmDialog
         open={confirm} onOpenChange={setConfirm} returnFocusRef={ref}
-        title={`Publish ${ready.length} low-risk change${ready.length === 1 ? '' : 's'}?`}
-        description="Each value is written to its page through the Odito SEO Bridge exactly as shown. Medium-risk and human-review changes are never included."
+        title={`Publish ${ready.length} ${level} change${ready.length === 1 ? '' : 's'}?`}
+        description={`Each value is written to its page ${writeVia(ready)} exactly as shown${risk === 'medium' ? ', and changes what Google shows for that page: check the wording below' : ''}. Only ${level} changes are included; human-review and high-risk changes never are.${duplicates.length ? ` ${duplicates.length} other proposal${duplicates.length === 1 ? '' : 's'} for the same page and field ${duplicates.length === 1 ? 'is' : 'are'} left for you to choose.` : ''} Every change can be undone from the Change log.`}
         confirmLabel="Approve and publish all" confirmTone="good" onConfirm={runBatch}
       >
         <ul className="m-0 flex max-h-[45vh] list-none flex-col gap-2 overflow-y-auto p-0">
-          {ready.map((c) => <li key={c.id}><ValueBox label={`${changeToolMeta(c.tool).label} · ${pagePath(c.target?.url)}`} value={valueText(c.after)} tone="new" /></li>)}
+          {ready.map((c) => <li key={c.id}><ValueBox label={`${changeMeta(c).label} · ${pagePath(c.target?.url)}`} value={changeValueText(c, c.after)} tone="new" /></li>)}
         </ul>
       </ConfirmDialog>
     </Card>
@@ -139,19 +141,22 @@ function ApprovalsBody({ projectId, tools }) {
   const failedQ = useAgentChanges(projectId, { status: 'failed', page: 1, limit: 50 })
   const start = useStartAgentRun(projectId)
   const [risk, setRisk] = useState('all')
+  // Source filter: Agent (proposedBy.kind 'agent') or Weekly (Weekly Tasks proposals, proposedBy.kind 'system').
+  const [source, setSource] = useState('all')
   const [medOk, setMedOk] = useState(false)
   const [note, setNote] = useState('')
-  const open = openQ.data?.data?.items || []
+  const fromSource = (c) => source === 'all' || (source === 'weekly' ? c.proposedBy?.kind === 'system' : c.proposedBy?.kind !== 'system')
+  const open = (openQ.data?.data?.items || []).filter(fromSource)
   const openTotal = openQ.data?.data?.total || 0
   const since = Date.now() - BLOCKED_DAYS * 24 * 60 * 60 * 1000
-  const blocked = (failedQ.data?.data?.items || []).filter((c) => isBlocked(c) && new Date(c.updatedAt || c.createdAt).getTime() >= since)
+  const blocked = (failedQ.data?.data?.items || []).filter((c) => fromSource(c) && isBlocked(c) && new Date(c.updatedAt || c.createdAt).getTime() >= since)
   const all = [...open, ...blocked]
   const byRisk = (r) => all.filter((c) => changeRisk(c) === r)
   const humanOpen = open.filter((c) => c.review?.humanRequired === true).length
   const pick = (k) => () => setRisk((cur) => (cur === k && k !== 'all' ? 'all' : k))
 
   const repropose = (c) => {
-    const text = `Propose a new ${changeToolMeta(c.tool).label.toLowerCase()} for ${c.target?.url}. The page was edited after your last proposal, so read its current value first.`
+    const text = `Propose a new ${changeMeta(c).label.toLowerCase()} for ${c.target?.url}. The page was edited after your last proposal, so read its current value first.`
     start.mutate({ kind: 'custom', text: text.slice(0, 1000), maxProposals: 1 }, {
       onSuccess: (res) => { const id = res?.data?.runId; if (id) router.push(`/app/agent?run=${encodeURIComponent(id)}`) },
       onError: (e) => setNote(agentErrorMessage(e)),
@@ -164,8 +169,16 @@ function ApprovalsBody({ projectId, tools }) {
   const groups = ['low', 'medium', 'high'].filter((r) => (risk === 'all' || risk === r) && byRisk(r).length)
   return (
     <>
+      <div role="group" aria-label="Source" className="flex flex-wrap gap-1.5">
+        {[['all', 'All'], ['agent', 'AI Agent'], ['weekly', 'Weekly tasks']].map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={source === k} onClick={() => setSource(k)} data-testid={`ap-source-${k}`}
+            className={`rounded-full border px-3 py-1 text-[12.5px] font-bold ${source === k ? 'border-indigo bg-indigo text-white' : 'border-line bg-card text-text-soft'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
       <StatGrid label="Key numbers">
-        <StatBox label="Waiting for you" value={openTotal + blocked.length} sub="Proposed changes" onClick={pick('all')} pressed={risk === 'all'} tag={risk === 'all' ? 'Showing' : undefined} testId="ap-kpi-all" />
+        <StatBox label="Waiting for you" value={(source === 'all' ? openTotal : open.length) + blocked.length} sub="Proposed changes" onClick={pick('all')} pressed={risk === 'all'} tag={risk === 'all' ? 'Showing' : undefined} testId="ap-kpi-all" />
         <StatBox label="Low risk" value={byRisk('low').length} sub="Can be approved together" accent="var(--good)" valueClassName="text-good-ink" onClick={pick('low')} pressed={risk === 'low'} tag={risk === 'low' ? 'Showing' : undefined} testId="ap-kpi-low" />
         <StatBox label="Medium risk" value={byRisk('medium').length} sub="Check the wording" accent="var(--fair)" onClick={pick('medium')} pressed={risk === 'medium'} tag={risk === 'medium' ? 'Showing' : undefined} testId="ap-kpi-medium" />
         <StatBox label="High risk" value={byRisk('high').length} sub="One at a time" accent="var(--poor)" valueClassName="text-poor-ink" onClick={pick('high')} pressed={risk === 'high'} tag={risk === 'high' ? 'Showing' : undefined} testId="ap-kpi-high" />

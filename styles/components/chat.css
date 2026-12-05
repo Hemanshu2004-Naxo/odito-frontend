@@ -532,3 +532,26 @@
     min-width: 0;
   }
 }
+
+/* ── Ink colour for ARIAChat's inline-styled panels ──────────────
+   ARIAChat's progress / extracted-data panels and loading indicator
+   use rgba(var(--ob-ink), a). Dark keeps the original white; light
+   uses the app's primary text colour (#0B1E4B) at the same alphas. */
+:root,
+.dark {
+  --ob-ink: 255, 255, 255;
+}
+:root:not(.dark) {
+  --ob-ink: 11, 30, 75;
+}
+
+/* Logo avatar: the mark itself is the avatar, so drop the gradient disc. */
+.chat-avatar--logo {
+  background: none;
+  padding: 2px;
+  box-sizing: border-box;
+}
+.chat-avatar--logo img {
+  width: 100%;
+  height: 100%;
+}

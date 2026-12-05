@@ -83,7 +83,7 @@ export function useAnchorSettings(projectId, targetDomain) {
     suggestedBrandTerms: suggested,
     limits: data?.limits ?? { brand_terms: 20, target_keywords: 100, term_length: 80 },
     status: q.isError ? "error" : data ? "success" : "loading",
-    error: q.isError ? { message: describeSectionError(q.error) } : null,
+    error: q.isError ? { message: describeSectionError(q.error), code: q.error?.code ?? null } : null,
     save,
     loadKeywordCandidates,
   }

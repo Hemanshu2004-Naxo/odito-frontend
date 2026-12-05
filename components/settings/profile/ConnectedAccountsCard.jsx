@@ -49,6 +49,7 @@ import {
   useWordPressCapabilities,
 } from "@/hooks/useDashboardQueries"
 import apiService from "@/lib/apiService"
+import WixProviderRow from "@/components/settings/profile/WixProviderRow"
 
 // Same error codes the existing /google-visibility page already translates —
 // the OAuth callback (oauth.routes.js) can now land here too (returnTo=
@@ -1138,6 +1139,7 @@ export default function ConnectedAccountsCard() {
               icon: IconBrandWordpress,
             }}
           />
+          <WixProviderRow />
         </ul>
       </CardContent>
 

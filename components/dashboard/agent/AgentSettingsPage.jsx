@@ -7,7 +7,7 @@ import apiService from '@/lib/apiService'
 import { Button } from '@/components/ui/button'
 import { useAgentPolicies, useSetAgentPolicy, useAgentRuns } from '@/hooks/useAgent'
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
-import { agentToolLabel } from '@/lib/agent/agentView'
+import { agentToolLabel, siteConnection } from '@/lib/agent/agentView'
 import AgentShell from './AgentShell'
 import { Card, Pill, LoadingRows, ErrorNote, StateCard, TableHead } from './parts'
 
@@ -21,7 +21,18 @@ export function BridgeState({ tools, compact = false }) {
   if (!tools) return null
   const wp = tools.connections?.wordpress?.connected
   const bridge = tools.bridge || {}
+  const site = siteConnection(tools)
   const wrap = (node) => <div className={compact ? 'w-full max-w-[780px]' : ''}>{node}</div>
+  // A Wix site: WordPress and the Bridge do not apply. Connected Wix needs no card; otherwise offer Connect Wix.
+  if (site.isWix) {
+    if (site.wixConnected) return null
+    return wrap(
+      <StateCard tone="fair" icon={Plug} compact={compact} testId="agent-state-connect-wix" title="Connect Wix to let the agent update your pages" safe="The agent can still read your issues and Google data"
+        actions={<Button asChild size="sm"><Link href="/app/settings/profile">Connect Wix</Link></Button>}>
+        Your website is built on Wix. Connect it and the agent&apos;s SEO titles and meta descriptions (pages, blog posts and products) go to you for approval, then Odito publishes them on Wix.
+      </StateCard>,
+    )
+  }
   if (!wp) {
     return wrap(
       <StateCard tone="fair" icon={Plug} compact={compact} testId="agent-state-connect" title="Connect WordPress to let the agent propose fixes" safe="The agent can still read your issues and Google data"

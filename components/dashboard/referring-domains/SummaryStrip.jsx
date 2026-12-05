@@ -16,7 +16,7 @@ const Num = ({ v }) => <span title={exact(v)}>{compact(v)}</span>
  * request). They describe the whole profile, not the table's tab or filters.
  */
 export default function SummaryStrip({ summary, comparison }) {
-  if (summary.status === "error") return <SectionError message={summary.error?.message} onRetry={summary.refetch} />
+  if (summary.status === "error") return <SectionError message={summary.error?.message} code={summary.error?.code} onRetry={summary.refetch} />
   if (summary.status === "loading" || !summary.data) {
     return (
       <div data-testid="rd-summary-skeleton" aria-hidden>

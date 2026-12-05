@@ -192,26 +192,27 @@ export function deviceShares(devices) {
   return { total, rows }
 }
 
-/** The five tracked keywords to show: ranked first (best desktop rank), then the rest. */
+/**
+ * The five tracked keywords to show: ranked first (best position), then the rest. One position per keyword (2026-12-04):
+ * the keyword's own current_rank; stored mobile data is ignored. `maps` is its Google Maps position, when there is one.
+ */
 export function trackedKeywordRows(keywords, limit = 5) {
   if (!Array.isArray(keywords)) return []
   const rank = (k) => ("current_rank" in (k ?? {}) ? k.current_rank : (k?.best_rank ?? k?.rank ?? null))
   const rows = keywords.map((k) => {
-    const d = rank(k)
-    const dPrev = k?.last_scan_rank ?? k?.prev_scan_rank ?? null
-    const m = k?.mobile?.current_rank ?? null
-    const mPrev = k?.mobile?.prev_scan_rank ?? null
+    const p = rank(k)
+    const prev = k?.last_scan_rank ?? k?.prev_scan_rank ?? null
     return {
       id: k?._id ?? k?.id ?? k?.keyword,
       keyword: k?.keyword ?? "",
-      desktop: isNum(d) ? d : null,
-      desktopChange: isNum(d) && isNum(dPrev) ? dPrev - d : null,
-      mobile: isNum(m) ? m : null,
-      mobileChange: isNum(m) && isNum(mPrev) ? mPrev - m : null,
+      position: isNum(p) ? p : null,
+      change: isNum(p) && isNum(prev) ? prev - p : null,
+      // Google Maps position from the same check (local projects); null = not in the Maps results or not checked.
+      maps: isNum(k?.maps_rank) ? k.maps_rank : null,
     }
   })
   return rows
-    .sort((a, b) => (a.desktop ?? 1e9) - (b.desktop ?? 1e9) || a.keyword.localeCompare(b.keyword))
+    .sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || a.keyword.localeCompare(b.keyword))
     .slice(0, limit)
 }
 

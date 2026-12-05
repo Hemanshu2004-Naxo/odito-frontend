@@ -16,7 +16,7 @@ const data = {
   ],
 }
 
-const LABELS = ["Desktop", "Mobile", "Maps", "Trend", "Last Scan", "Prev Week", "Prev Month", "Best", "Benchmark", "Status"]
+const LABELS = ["Position", "Maps", "Trend", "Last Scan", "Prev Week", "Prev Month", "Best", "Benchmark", "Status"]
 
 describe("UserAddedKeywords — responsive markup (styles/keywords.css re-flows it into cards)", () => {
   it("labels every metric cell so the stacked-card layout can show its column name", () => {

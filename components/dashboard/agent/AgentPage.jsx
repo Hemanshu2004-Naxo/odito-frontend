@@ -6,7 +6,7 @@ import { useProject } from '@/contexts/ProjectContext'
 import { usePageHeader } from '@/components/layout/page-header-context'
 import { Button } from '@/components/ui/button'
 import { useAgentRuns, useAgentRun, useAgentTools, useAgentLive } from '@/hooks/useAgent'
-import { isActiveRun } from '@/lib/agent/agentView'
+import { isActiveRun, siteConnection } from '@/lib/agent/agentView'
 import { RunTurn } from './AgentConversation'
 import AgentComposer from './AgentComposer'
 import AgentHistory from './AgentHistory'
@@ -74,7 +74,8 @@ export default function AgentPage() {
 
   const tools = toolsQ.data?.data
   const conn = tools?.connections
-  const connectedCount = conn ? ['wordpress', 'searchConsole', 'businessProfile'].filter((k) => conn[k]?.connected).length : 0
+  const websiteKey = siteConnection(tools).isWix ? 'wix' : 'wordpress'
+  const connectedCount = conn ? [websiteKey, 'searchConsole', 'businessProfile'].filter((k) => conn[k]?.connected).length : 0
   useAgentHeader({
     connected: connectedCount, total: conn ? 3 : null,
     onHistory: () => setHistoryOpen(true),
@@ -97,7 +98,12 @@ export default function AgentPage() {
           <div className="flex flex-col gap-[18px] px-4 pb-3 pt-[22px] sm:px-[22px]">
             {!selectedRunId && <Intro />}
             {selectedRunId && <RunTurn projectId={projectId} runId={selectedRunId} live={live} />}
-            {tools && !conn?.wordpress?.connected && (
+            {tools && siteConnection(tools).isWix && !siteConnection(tools).wixConnected && (
+              <Notice tone="info" title="Connect Wix to let the agent update your pages">
+                Your website is built on Wix. Connect it in <a className="font-bold text-indigo underline" href="/app/settings/profile">Settings → Connected accounts</a> and the agent&apos;s SEO titles and meta descriptions can be published on Wix after your approval.
+              </Notice>
+            )}
+            {tools && !siteConnection(tools).isWix && !conn?.wordpress?.connected && (
               <Notice tone="info" title="Connect WordPress to let the agent propose fixes">
                 Without WordPress the agent can read your issues but cannot propose changes to your pages. Connect it in <a className="font-bold text-indigo underline" href="/app/settings/profile">Settings → Connected accounts</a>.
               </Notice>

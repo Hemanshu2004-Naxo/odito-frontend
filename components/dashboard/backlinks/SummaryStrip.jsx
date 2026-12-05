@@ -16,7 +16,7 @@ export default function SummaryStrip({ summary, state, update, comparison }) {
   if (summary.status === "loading") {
     return <div data-testid="bl-summary"><StatGrid label="Key numbers">{Array.from({ length: 5 }, (_, i) => <Skel key={i} className="h-[118px] rounded-stat" />)}</StatGrid></div>
   }
-  if (summary.status === "error") return <SectionError message={summary.error?.message} onRetry={summary.refetch} />
+  if (summary.status === "error") return <SectionError message={summary.error?.message} code={summary.error?.code} onRetry={summary.refetch} />
   const s = summary.data
   const t = s.totals
   const d = s.derived

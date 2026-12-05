@@ -15,9 +15,11 @@ export const agentKeys = Object.freeze({
   conversations: (projectId, params) => ['agent', projectId, 'conversations', params],
   conversation: (projectId, id) => ['agent', projectId, 'conversation', id],
   changes: (projectId, params) => ['agent', projectId, 'changes', params],
+  change: (projectId, changeId) => ['agent', projectId, 'change', changeId],
   tools: (projectId) => ['agent', projectId, 'tools'],
   policies: (projectId) => ['agent', projectId, 'policies'],
   drafts: (projectId, status) => ['agent', projectId, 'drafts', status],
+  suggestions: (projectId, runId) => ['agent', projectId, 'suggestions', runId],
 })
 
 const ACTIVE_POLL_MS = 4000
@@ -76,6 +78,16 @@ export function useAgentChanges(projectId, params = { page: 1, limit: 20 }) {
     enabled: !!projectId,
     staleTime: staleTimes.DYNAMIC,
     placeholderData: (prev) => prev,
+  })
+}
+
+/** One change by id (used by the Wix homepage SEO editor's approval card). */
+export function useAgentChange(projectId, changeId) {
+  return useQuery({
+    queryKey: agentKeys.change(projectId, changeId),
+    queryFn: () => agentService.getChange(projectId, changeId),
+    enabled: !!projectId && !!changeId,
+    staleTime: staleTimes.DYNAMIC,
   })
 }
 
@@ -156,6 +168,27 @@ export function useRejectChange(projectId) {
 export function useUndoChange(projectId) {
   const qc = useQueryClient()
   return useMutation({ mutationFn: (changeId) => agentService.undoChange(projectId, changeId), onSettled: () => invalidateAgent(qc, projectId) })
+}
+/** The run's suggestions (like / another one / pick one). Loaded only when the run has suggest_change results. */
+export function useRunSuggestions(projectId, runId, enabled = true) {
+  return useQuery({
+    queryKey: agentKeys.suggestions(projectId, runId),
+    queryFn: () => agentService.listRunSuggestions(projectId, runId),
+    enabled: !!projectId && !!runId && enabled,
+    staleTime: staleTimes.DYNAMIC,
+  })
+}
+export function useDislikeSuggestion(projectId) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (suggestionId) => agentService.dislikeSuggestion(projectId, suggestionId), onSettled: () => invalidateAgent(qc, projectId) })
+}
+export function useChooseSuggestion(projectId) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: ({ suggestionId, index }) => agentService.chooseSuggestion(projectId, suggestionId, index), onSettled: () => invalidateAgent(qc, projectId) })
+}
+export function useReapplyChange(projectId) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (changeId) => agentService.reapplyChange(projectId, changeId), onSettled: () => invalidateAgent(qc, projectId) })
 }
 export function useSetAgentPolicy(projectId) {
   const qc = useQueryClient()

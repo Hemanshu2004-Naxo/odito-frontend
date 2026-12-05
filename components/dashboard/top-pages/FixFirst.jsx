@@ -43,7 +43,7 @@ export default function FixFirst({ fixFirst, onOpenErrors }) {
       </div>
 
       <div className="mt-4">
-        {fixFirst.status === "error" ? <SectionError message={fixFirst.error?.message} onRetry={fixFirst.refetch} /> : null}
+        {fixFirst.status === "error" ? <SectionError message={fixFirst.error?.message} code={fixFirst.error?.code} onRetry={fixFirst.refetch} /> : null}
         {fixFirst.status === "loading" ? <div className="space-y-2" aria-hidden data-testid="tp-fix-skeleton">{Array.from({ length: 3 }, (_, i) => <Skel key={i} className="h-14 w-full bg-white/10" />)}</div> : null}
         {fixFirst.status === "success" ? (
           <ol className="m-0 flex list-none flex-col gap-1.5 p-0" data-testid="tp-fix-list">

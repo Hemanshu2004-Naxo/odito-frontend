@@ -4,10 +4,10 @@ import { useCallback, useRef, useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, Minus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StatBox, StatGrid } from '@/components/ui/stat-box'
-import { useAgentChanges, useAgentChangeCounts, useUndoChange } from '@/hooks/useAgent'
+import { useAgentChanges, useAgentChangeCounts, useUndoChange, useReapplyChange } from '@/hooks/useAgent'
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
 import {
-  LOG_FILTERS, changeToolMeta, changeStatusView, changeOutcome, changeTimeline, canUndo, valueText, shortDate, pagePath, changesCsv,
+  LOG_FILTERS, changeMeta, changeStatusView, changeOutcome, changeTimeline, canUndo, canReapply, changeValueText, shortDate, changesCsv,
 } from '@/lib/agent/agentView'
 import AgentShell from './AgentShell'
 import { Card, Pill, LoadingRows, ErrorNote, EmptyNote, TableHead } from './parts'
@@ -19,15 +19,18 @@ const TL_BG = { good: 'bg-good', poor: 'bg-poor', violet: 'bg-accent-violet', in
 
 function LogRow({ projectId, change, defaultOpen }) {
   const undo = useUndoChange(projectId)
+  const reapply = useReapplyChange(projectId)
   const [open, setOpen] = useState(defaultOpen)
   const [confirming, setConfirming] = useState(false)
+  const [confirmingReapply, setConfirmingReapply] = useState(false)
   const [error, setError] = useState(null)
   const undoRef = useRef(null)
-  const meta = changeToolMeta(change.tool)
+  const reapplyRef = useRef(null)
+  const meta = changeMeta(change)
   const s = changeStatusView(change.status)
   const outcome = changeOutcome(change)
-  const before = valueText(change.before)
-  const after = valueText(change.after)
+  const before = changeValueText(change, change.before)
+  const after = changeValueText(change, change.after)
   const doUndo = () => {
     setError(null)
     undo.mutate(change.id, {
@@ -35,6 +38,19 @@ function LogRow({ projectId, change, defaultOpen }) {
       onError: (e) => { setConfirming(false); setError(agentErrorMessage(e)); setOpen(true) },
     })
   }
+  // Nothing is sent until the person confirms; the server re-reads the live value and stops if the page was edited.
+  const doReapply = () => {
+    setError(null)
+    reapply.mutate(change.id, {
+      onSuccess: () => { setConfirmingReapply(false); setOpen(true) },
+      onError: (e) => { setConfirmingReapply(false); setError(agentErrorMessage(e, 'The change could not be reapplied. Nothing was changed.')); setOpen(true) },
+    })
+  }
+  const reapplyButton = (props) => (
+    <Button size="sm" variant="outline" disabled={reapply.isPending} onClick={() => { setError(null); setConfirmingReapply(true) }} {...props}>
+      {reapply.isPending ? 'Reapplying…' : 'Reapply'}
+    </Button>
+  )
   const detailId = `log-${change.id}`
   return (
     <div className={`border-t border-line-subtle ${open ? 'bg-row-hover' : ''}`} data-testid="log-row">
@@ -45,7 +61,13 @@ function LogRow({ projectId, change, defaultOpen }) {
             <span className="flex flex-col"><strong>{shortDate(change.createdAt)}</strong><span className="text-[11.5px] text-text-soft">{meta.source}</span></span>
           </button>
         </span>
-        <span role="cell" className="flex min-w-0 flex-col"><strong>{meta.label}</strong><span className="truncate text-indigo" title={change.target?.url}>{pagePath(change.target?.url)}</span></span>
+        <span role="cell" className="flex min-w-0 flex-col">
+          <strong>{meta.label}</strong>
+          {/* The full address, wrapped (never cut), opening the live page or image in a new tab. */}
+          {change.target?.url
+            ? <a href={change.target.url} target="_blank" rel="noopener noreferrer" className="break-all text-indigo underline-offset-2 hover:underline" data-testid="log-url">{change.target.url}</a>
+            : <span className="text-text-soft">–</span>}
+        </span>
         <span role="cell" className="flex min-w-0 flex-col gap-0.5">
           <span className="line-clamp-2 break-words text-text-soft line-through decoration-text-faint">{before || '(empty)'}</span>
           <span className="line-clamp-2 break-words font-semibold text-good-ink">{after || '(empty)'}</span>
@@ -55,6 +77,7 @@ function LogRow({ projectId, change, defaultOpen }) {
         <span role="cell">
           {canUndo(change) && !confirming && <Button ref={undoRef} size="sm" variant="outline" disabled={undo.isPending} onClick={() => setConfirming(true)}>{undo.isPending ? 'Undoing…' : 'Undo'}</Button>}
           {change.status === 'rollback_conflict' && <span className="text-[12px] font-bold text-poor-ink">Undo blocked</span>}
+          {canReapply(change) && !confirmingReapply && reapplyButton({ ref: reapplyRef, 'data-testid': 'log-reapply' })}
         </span>
       </div>
       {confirming && (
@@ -64,8 +87,35 @@ function LogRow({ projectId, change, defaultOpen }) {
           <Button size="sm" variant="outline" disabled={undo.isPending} onClick={() => { setConfirming(false); undoRef.current?.focus() }}>Cancel</Button>
         </div>
       )}
+      {confirmingReapply && (
+        <div role="group" aria-label="Confirm reapply" className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-[12px] border border-fair-border bg-fair-surface-soft px-3.5 py-2.5 text-[13px]">
+          <span className="min-w-[200px] flex-1">
+            <strong>This will write again exactly:</strong> <code className="whitespace-pre-wrap break-words rounded bg-card px-1.5 py-0.5 font-mono text-[12px]">{after || '(empty)'}</code>
+            <span className="mt-1 block text-[12px] text-text-soft">The live value is checked first. If someone edited the page after the undo, nothing is overwritten.</span>
+          </span>
+          <Button size="sm" disabled={reapply.isPending} onClick={doReapply}>{reapply.isPending ? 'Reapplying…' : 'Confirm reapply'}</Button>
+          <Button size="sm" variant="outline" disabled={reapply.isPending} onClick={() => { setConfirmingReapply(false); reapplyRef.current?.focus() }}>Cancel</Button>
+        </div>
+      )}
       {open && (
         <div id={detailId} className="flex flex-col gap-2.5 px-4 pb-4 md:pl-[38px]">
+          <div className="flex flex-col gap-2 rounded-[10px] border border-line-subtle bg-card px-3 py-2.5 text-[12.5px]" data-testid="log-what-changed">
+            <strong className="text-text-strong">What changed</strong>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[11.5px] font-bold uppercase tracking-wide text-text-soft">{change.tool === 'image_alt' ? 'Image' : 'Page'}</span>
+              {change.target?.url
+                ? <a href={change.target.url} target="_blank" rel="noopener noreferrer" className="break-all text-indigo underline-offset-2 hover:underline">{change.target.url}</a>
+                : <span>–</span>}
+            </span>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[11.5px] font-bold uppercase tracking-wide text-text-soft">Before</span>
+              <span className="whitespace-pre-wrap break-words text-text-soft">{before || '(empty)'}</span>
+            </span>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[11.5px] font-bold uppercase tracking-wide text-text-soft">After</span>
+              <span className="whitespace-pre-wrap break-words font-semibold text-good-ink">{after || '(empty)'}</span>
+            </span>
+          </div>
           <ol className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0" aria-label="History">
             {changeTimeline(change).map((t, i) => {
               const Icon = TL_ICON[t.tone] || Minus
@@ -78,6 +128,12 @@ function LogRow({ projectId, change, defaultOpen }) {
             })}
           </ol>
           {outcome && <span className={`rounded-[10px] border px-3 py-2 text-[12.5px] ${outcome.tone === 'poor' ? 'border-poor-border bg-poor-surface-soft text-poor-ink' : outcome.tone === 'fair' ? 'border-fair-border bg-fair-surface-soft' : 'border-line-subtle bg-zebra'}`}>{outcome.text}</span>}
+          {canReapply(change) && !confirmingReapply && (
+            <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-text-soft">
+              {reapplyButton({ 'aria-label': 'Reapply the agent’s change', 'data-testid': 'log-reapply-detail' })}
+              Put the agent&apos;s value back on the live page.
+            </span>
+          )}
           {change.reason && <span className="text-[12.5px] text-text-soft"><strong className="text-text-strong">Why the agent proposed it: </strong>{change.reason}</span>}
           {error && <span role="alert" className="text-[12.5px] font-bold text-poor-ink">{error}</span>}
         </div>

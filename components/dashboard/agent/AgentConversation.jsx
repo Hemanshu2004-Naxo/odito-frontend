@@ -6,8 +6,9 @@ import { AlertTriangle, ChevronRight, ListOrdered, Loader2, Square } from 'lucid
 import { Button } from '@/components/ui/button'
 import { useAgentRun, useCancelAgentRun } from '@/hooks/useAgent'
 import { agentErrorMessage, codeMessage } from '@/lib/agent/agentErrors'
-import { runStatusView, isActiveRun, runTitle, runMeta, isOpenProposal, agentPhase, agentStepDone, thoughtLabel } from '@/lib/agent/agentView'
+import { runStatusView, isActiveRun, runTitle, runMeta, isOpenProposal, agentPhase, agentStepDone, thoughtLabel, followUpsFor, NEXT_ONE } from '@/lib/agent/agentView'
 import RunProposals from './RunProposals'
+import RunSuggestions from './SuggestionCards'
 import { AgentAvatar, AgentMarkdown, LoadingRows, ErrorNote, StateCard } from './parts'
 
 /** Merge stored steps with live socket steps; keep tool results, errors and the tool call still running. */
@@ -83,6 +84,8 @@ function RunState({ run, steps, proposals, onCancel, cancelling, onRetry, retryi
   // While it works, the thinking line above says so (and has Stop); no big card.
   if (isActiveRun(run)) return null
   if (run.status === 'completed') return null
+  // Blocked before any AI call: the reply above already says what to connect; no error card.
+  if (run.status === 'blocked') return null
   if (run.status === 'cancelled') {
     return (
       <StateCard tone="fair" icon={Square} compact title="Run stopped" safe={applied ? `${applied} change${applied === 1 ? '' : 's'} already published stay live and can be undone` : 'No changes were made to your site'}
@@ -93,7 +96,7 @@ function RunState({ run, steps, proposals, onCancel, cancelling, onRetry, retryi
   }
   if (run.status === 'limit_reached' || run.status === 'interrupted') {
     return (
-      <StateCard tone="fair" icon={ListOrdered} compact title={run.status === 'interrupted' ? 'Run interrupted' : 'Stopped at a limit'} safe={open ? 'Everything proposed so far is still waiting for you' : 'No changes were made to your site'}
+      <StateCard tone="fair" icon={ListOrdered} compact title={run.status === 'interrupted' ? 'Run interrupted' : v.label} safe={open ? 'Everything proposed so far is still waiting for you' : 'No changes were made to your site'}
         actions={<>{open > 0 && <Button asChild size="sm"><Link href="/app/agent/approvals">Review proposals</Link></Button>}{canRetry && <Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>Continue</Button>}</>}>
         {v.message}
       </StateCard>
@@ -112,7 +115,7 @@ function RunState({ run, steps, proposals, onCancel, cancelling, onRetry, retryi
  * final summary, or the latest model text while it works), the proposals with the permission card, and the run's state
  * card. Live: `live` holds socket status/steps; the run itself is always re-read from the API.
  */
-export function RunTurn({ projectId, runId, live, host, onRetry, retrying, isLatest = true }) {
+export function RunTurn({ projectId, runId, live, host, onRetry, retrying, isLatest = true, onNext, nextBusy }) {
   const q = useAgentRun(projectId, runId)
   const cancel = useCancelAgentRun(projectId)
   const [cancelError, setCancelError] = useState(null)
@@ -144,6 +147,9 @@ export function RunTurn({ projectId, runId, live, host, onRetry, retrying, isLat
           {answer && <AgentMarkdown text={answer} />}
           {run.status === 'completed' && !answer && proposals.length === 0 && <p className="m-0">I finished without proposing any change.</p>}
           <RunProposals projectId={projectId} proposals={proposals} host={host} />
+          {/* "Do the next one" only on the newest answer, and only when it asked about the next item. */}
+          <RunSuggestions projectId={projectId} runId={run.id} steps={steps} nextBusy={nextBusy}
+            onNext={isLatest && !active && onNext && followUpsFor([run])[0] === NEXT_ONE ? onNext : undefined} />
           <RunState run={shown} steps={steps} proposals={proposals} onCancel={doCancel} cancelling={cancel.isPending} onRetry={() => onRetry?.(run.task)} retrying={retrying} canRetry={isLatest} />
           {cancelError && <p role="alert" className="m-0 text-[13px] font-bold text-poor-ink">{cancelError}</p>}
           {run.model?.includes('fake') && <span className="text-[12px] text-text-faint">Development: this run used the scripted fake model, not Claude.</span>}
@@ -158,7 +164,7 @@ export function RunTurn({ projectId, runId, live, host, onRetry, retrying, isLat
  * message of the chat in order, oldest first. Each follow-up the owner sends is a new run in the same chat; the view
  * scrolls to the newest message when the chat opens or grows.
  */
-export default function AgentConversation({ projectId, runs = [], byRun = {}, host, onRetry, retrying, openCount = 0, loading, error, onReload }) {
+export default function AgentConversation({ projectId, runs = [], byRun = {}, host, onRetry, retrying, openCount = 0, loading, error, onReload, onNext, nextBusy }) {
   const lastRef = useRef(null)
   const last = runs[runs.length - 1]
   const lastId = last?.id
@@ -182,7 +188,7 @@ export default function AgentConversation({ projectId, runs = [], byRun = {}, ho
           {error && <p role="status" className="m-0 text-[12px] font-bold text-fair-ink">Could not refresh this chat just now; showing the last known state. It retries automatically.</p>}
           {runs.map((r) => (
             <section key={r.id} ref={r.id === lastId ? lastRef : undefined} aria-label={`Message: ${runTitle(r)}`} className="scroll-mt-4">
-              <RunTurn projectId={projectId} runId={r.id} live={byRun[r.id]} host={host} onRetry={onRetry} retrying={retrying} isLatest={r.id === lastId} />
+              <RunTurn projectId={projectId} runId={r.id} live={byRun[r.id]} host={host} onRetry={onRetry} retrying={retrying} isLatest={r.id === lastId} onNext={onNext} nextBusy={nextBusy} />
             </section>
           ))}
         </div>

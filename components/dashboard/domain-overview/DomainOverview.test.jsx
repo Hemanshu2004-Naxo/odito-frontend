@@ -505,6 +505,32 @@ describe("Domain Overview: automatic data (no manual refresh)", () => {
   })
 })
 
+describe("Domain Overview: a new project's data is being collected", () => {
+  const notScanned = () => Object.assign(new Error("No saved results for this view yet."), { status: 404, code: "NOT_SCANNED" })
+  const scan = (status) => ({ id: "s1", status, triggerType: "auto", datasets: SECTIONS.map((id) => ({ id, status: "pending" })) })
+  const pageStatus = { success: true, data: { page: "domain-overview", hasData: false, datasets: SECTIONS.map((id) => ({ id, state: "missing" })), scan: null } }
+
+  test("while the queued collection runs, 'not collected' cards say it is collecting (no Retry); once it ends they say nothing is saved", async () => {
+    answer(Object.fromEntries(SECTIONS.map((s) => [s, notScanned()])))
+    let current = scan("queued")
+    scanSvc.status = vi.fn(async () => pageStatus)
+    scanSvc.list = vi.fn(async () => ({ success: true, data: { scans: [current] } }))
+    try {
+      const { client } = renderPage()
+      await waitFor(() => expect(screen.getAllByTestId("section-collecting").length).toBeGreaterThan(0))
+      expect(screen.queryAllByRole("button", { name: /Retry/ }).map((b) => b.closest("[role=alert]")?.textContent ?? b.parentElement?.textContent)).toEqual([])
+      expect(calls().every((c) => !c.refresh)).toBe(true)
+      current = { ...scan("completed") }
+      await act(async () => { await client.invalidateQueries({ queryKey: ["seo-scan", "p1"] }) })
+      await waitFor(() => expect(screen.queryAllByTestId("section-collecting")).toHaveLength(0))
+      expect(screen.getAllByRole("button", { name: /Retry/ }).length).toBeGreaterThan(0)
+    } finally {
+      delete scanSvc.status
+      delete scanSvc.list
+    }
+  })
+})
+
 describe("Domain Overview: responsive layout", () => {
   test("KPI boxes fill the row at 150px or more each; paired cards sit side by side only while each can be 420px", async () => {
     renderPage()

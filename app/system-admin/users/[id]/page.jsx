@@ -10,6 +10,7 @@ import { UserCreditsCard } from "@/components/system-admin/cards/UserCreditsCard
 import { UserPagesCard } from "@/components/system-admin/cards/UserPagesCard"
 import { UserStatisticsCard } from "@/components/system-admin/cards/UserStatisticsCard"
 import { UserRecentBillingCard } from "@/components/system-admin/cards/UserRecentBillingCard"
+import { UserUsageCostCard } from "@/components/system-admin/cards/UserUsageCostCard"
 import { SuspendUserDialog } from "@/components/system-admin/dialogs/SuspendUserDialog"
 import { ActivateUserDialog } from "@/components/system-admin/dialogs/ActivateUserDialog"
 import { useSystemAdminUserDetail } from "@/hooks/system-admin/users"
@@ -113,6 +114,8 @@ export default function SystemAdminUserProfilePage() {
             <UserCreditsCard credits={user.credits} />
             <UserPagesCard pages={user.pages} />
           </div>
+
+          <UserUsageCostCard userId={id} />
 
           <UserStatisticsCard statistics={user.statistics} />
 
