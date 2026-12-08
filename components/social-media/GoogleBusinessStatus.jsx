@@ -14,20 +14,20 @@ const GBP_PAGE = '/app/google-visibility/business-profile'
  */
 const STATES = {
   healthy: {
-    card: 'border-emerald-200 bg-emerald-50/50', pill: 'border-emerald-300 bg-emerald-100 text-emerald-800', dot: 'bg-emerald-500 ring-4 ring-emerald-200/70',
-    panel: 'border-emerald-100 bg-white', tile: 'border-emerald-200 bg-white text-slate-600', Icon: CircleCheck,
+    card: 'border-good-border bg-good-surface/50', pill: 'border-good-border bg-good-surface text-good-ink', dot: 'bg-good ring-4 ring-good-border/70',
+    panel: 'border-good-border bg-card', tile: 'border-good-border bg-card text-text-soft', Icon: CircleCheck,
   },
   attention: {
-    card: 'border-amber-200 bg-amber-50/50', pill: 'border-amber-300 bg-amber-100 text-amber-800', dot: 'bg-amber-500 ring-4 ring-amber-200/70',
-    panel: 'border-amber-100 bg-white', tile: 'border-amber-200 bg-white text-slate-600', Icon: AlertTriangle,
+    card: 'border-fair-border bg-fair-surface/50', pill: 'border-fair-border bg-fair-surface text-fair-ink', dot: 'bg-fair ring-4 ring-fair-border/70',
+    panel: 'border-fair-border bg-card', tile: 'border-fair-border bg-card text-text-soft', Icon: AlertTriangle,
   },
   error: {
-    card: 'border-red-200 bg-red-50/50', pill: 'border-red-300 bg-red-100 text-red-800', dot: 'bg-red-500 ring-4 ring-red-200/70',
-    panel: 'border-red-100 bg-white', tile: 'border-red-200 bg-white text-slate-600', Icon: CircleX,
+    card: 'border-poor-border bg-poor-surface/50', pill: 'border-poor-border bg-poor-surface text-poor-ink', dot: 'bg-poor ring-4 ring-poor-border/70',
+    panel: 'border-poor-border bg-card', tile: 'border-poor-border bg-card text-text-soft', Icon: CircleX,
   },
   neutral: {
-    card: 'border-slate-200 bg-white', pill: 'border-slate-200 bg-slate-50 text-slate-600', dot: 'bg-slate-300',
-    panel: 'border-slate-200 bg-slate-50/60', tile: 'border-slate-200 bg-slate-100 text-slate-500', Icon: MapPin,
+    card: 'border-line bg-card', pill: 'border-line bg-surface-subtle text-text-soft', dot: 'bg-line-strong',
+    panel: 'border-line bg-surface-subtle/60', tile: 'border-line bg-track text-text-faint', Icon: MapPin,
   },
 }
 
@@ -74,11 +74,11 @@ export function GoogleBusinessStatus({ googleStatus, meta, locationName = null }
   const showPanel = usable || showAccount
 
   return (
-    <div className={`rounded-2xl border p-5 shadow-sm ${tone.card}`} data-testid="gbp-status" data-state={state}>
+    <div className={`rounded-card border p-5 ${tone.card}`} data-testid="gbp-status" data-state={state}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border ${tone.tile}`}><MapPin className="h-5 w-5" /></span>
-          <h3 className="text-sm font-bold text-slate-900">Google Business Profile</h3>
+          <h3 className="text-sm font-bold text-foreground">Google Business Profile</h3>
         </div>
         <span data-testid="gbp-connection-label" className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold ${tone.pill}`}>
           <span aria-hidden className={`h-2 w-2 rounded-full ${tone.dot}`} />
@@ -87,46 +87,46 @@ export function GoogleBusinessStatus({ googleStatus, meta, locationName = null }
       </div>
 
       {showPanel ? (
-        <div className={`mt-4 rounded-xl border p-3.5 ${tone.panel}`} data-testid="gbp-details">
+        <div className={`mt-4 rounded-tile border p-3.5 ${tone.panel}`} data-testid="gbp-details">
           {usable && locationName && (
-            <p data-testid="gbp-location" className="text-sm text-slate-500">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Location</span>{' '}
-              <span className="block text-base font-semibold text-slate-900">{locationName}</span>
+            <p data-testid="gbp-location" className="text-sm text-text-faint">
+              <span className="text-xs font-semibold uppercase tracking-wide text-text-faint">Location</span>{' '}
+              <span className="block text-base font-semibold text-foreground">{locationName}</span>
             </p>
           )}
-          {showAccount && <p className="mt-0.5 text-sm text-slate-500">Connected as {googleStatus.googleEmail}</p>}
+          {showAccount && <p className="mt-0.5 text-sm text-text-faint">Connected as {googleStatus.googleEmail}</p>}
           {usable && (
-            <p data-testid="gbp-sync" className={`flex flex-wrap items-center gap-x-1.5 text-sm text-slate-500 ${locationName || showAccount ? 'mt-3' : ''}`}>
-              <StatusIcon aria-hidden className={`h-4 w-4 shrink-0 ${state === 'healthy' ? 'text-emerald-600' : state === 'attention' ? 'text-amber-600' : 'text-red-600'}`} />
+            <p data-testid="gbp-sync" className={`flex flex-wrap items-center gap-x-1.5 text-sm text-text-faint ${locationName || showAccount ? 'mt-3' : ''}`}>
+              <StatusIcon aria-hidden className={`h-4 w-4 shrink-0 ${state === 'healthy' ? 'text-good-ink' : state === 'attention' ? 'text-fair-ink' : 'text-poor-ink'}`} />
               <span>
                 {syncedAt ? `Last synced ${syncedAt}` : 'Synced'}
                 {freshnessText ? ' · ' : ''}
-                {freshnessText && <span className={`font-semibold ${state === 'healthy' ? 'text-emerald-700' : 'text-amber-700'}`}>{freshnessText}</span>}
+                {freshnessText && <span className={`font-semibold ${state === 'healthy' ? 'text-good-ink' : 'text-fair-ink'}`}>{freshnessText}</span>}
               </span>
             </p>
           )}
         </div>
       ) : (
-        <p className="mt-4 text-sm text-slate-500">
+        <p className="mt-4 text-sm text-text-faint">
           Connect Google Business Profile to give Odito your verified business details. Until then Odito uses what your project and website say.
         </p>
       )}
 
       <div className="mt-3 space-y-1 text-sm">
         {googleStatus?.dataMatchesSelectedLocation === false && (
-          <p role="status" className="text-amber-700">The synced data belongs to a previously selected location, so it isn&apos;t used until you sync again.</p>
+          <p role="status" className="text-fair-ink">The synced data belongs to a previously selected location, so it isn&apos;t used until you sync again.</p>
         )}
-        {status === 'expired' && usable && <p className="text-amber-700">Showing the last synced data. Reconnect to refresh it.</p>}
-        {status === 'expired' && !usable && <p className="text-amber-700">The Google connection expired. Reconnect to keep your business details up to date.</p>}
-        {status === 'revoked' && <p className="text-red-700">Google access was removed. Connect again to use your Google business details.</p>}
+        {status === 'expired' && usable && <p className="text-fair-ink">Showing the last synced data. Reconnect to refresh it.</p>}
+        {status === 'expired' && !usable && <p className="text-fair-ink">The Google connection expired. Reconnect to keep your business details up to date.</p>}
+        {status === 'revoked' && <p className="text-poor-ink">Google access was removed. Connect again to use your Google business details.</p>}
       </div>
 
       <div className="mt-4 flex justify-end">
         <Link
           href={GBP_PAGE}
           className={actionNeeded
-            ? 'rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700 active:bg-violet-800'
-            : 'rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50'}
+            ? 'rounded-control bg-ink px-4 py-2.5 text-sm font-semibold text-white  transition-colors hover:bg-ink-hover '
+            : 'rounded-control border border-line bg-card px-3.5 py-2 text-sm font-semibold text-text-soft  transition-colors hover:bg-surface-subtle'}
         >
           {cta}
         </Link>

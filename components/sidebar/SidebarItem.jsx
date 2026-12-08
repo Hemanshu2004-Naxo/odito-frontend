@@ -22,10 +22,11 @@ import { matchesHref } from "./active-route"
  * @param {boolean} [props.isCollapsed]
  * @param {boolean} [props.exact]   only the exact path counts as current (default: path prefix too)
  * @param {"default" | "muted"} [props.tone]  muted = the footer's grey Settings link (40px)
+ * @param {boolean} [props.active]  set by a caller that already knows the current link of its group (overrides the path match)
  */
-export function SidebarItem({ item, isCollapsed = false, exact = false, tone = "default" }) {
+export function SidebarItem({ item, isCollapsed = false, exact = false, tone = "default", active }) {
   const pathname = usePathname()
-  const isActive = exact ? pathname === item.href : matchesHref(pathname, item.href)
+  const isActive = active ?? (exact ? pathname === item.href : matchesHref(pathname, item.href))
   const Icon = item.icon
 
   const content = (

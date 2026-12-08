@@ -34,3 +34,17 @@ export function currentHref(pathname, hrefs) {
   const prefixes = hrefs.filter((h) => matchesHref(pathname, h))
   return prefixes.sort((a, b) => b.length - a.length)[0] ?? null
 }
+
+/**
+ * Like currentHref, for links that may list `also` paths: older pages that belong to that link
+ * (Social Media: Creative Studio lights up Calendar). An `also` match wins over a prefix match.
+ *
+ * @param {string} pathname
+ * @param {{ href: string, also?: string[] }[]} links
+ * @returns {string | null}
+ */
+export function currentLinkHref(pathname, links) {
+  const owner = links.find((l) => (l.also ?? []).some((p) => matchesHref(pathname, p)))
+  if (owner) return owner.href
+  return currentHref(pathname, links.map((l) => l.href))
+}

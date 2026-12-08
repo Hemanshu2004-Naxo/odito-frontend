@@ -13,7 +13,7 @@ function formatDateGroup(iso) {
 export function ScheduledDateGroup({ date, posts, selectedPostId, busyPostId, accountIssues, ...cardHandlers }) {
   return (
     <div>
-      <h3 className="mb-3 text-base font-bold text-slate-900">{formatDateGroup(date)}</h3>
+      <h3 className="mb-3 text-base font-bold text-foreground">{formatDateGroup(date)}</h3>
       <div className="flex flex-col gap-3">
         {posts.map((post) => (
           <ScheduledPostCard

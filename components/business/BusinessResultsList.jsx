@@ -5,189 +5,74 @@ import BusinessCard from './BusinessCard.jsx';
 
 /**
  * BusinessResultsList Component
- * 
- * Displays a list of business search results
- * Handles user selection and provides options for more results or manual entry
+ *
+ * The business search results under ARIAChat's "I found N businesses" bubble
+ * (the bubble already states the count, so there is no header here).
+ * Shows the top 3, lets the user reveal the rest, and always offers
+ * "None of these" once, below the list. Styles: .biz-* in chat.css.
  */
 
-const BusinessResultsList = ({ 
-  results, 
-  onSelect, 
-  onShowMore, 
+const VISIBLE_DEFAULT = 3;
+
+const BusinessResultsList = ({
+  results,
+  onSelect,
+  onShowMore,
   onNone,
   searchQuery,
-  isLoading = false 
+  isLoading = false
 }) => {
   const [showAllResults, setShowAllResults] = useState(false);
-  
-  // Determine which results to show
-  const visibleResults = showAllResults ? results : results.slice(0, 3);
-  const hasMoreResults = results.length > 3;
-
-  const handleSelect = (business) => {
-    if (onSelect) {
-      onSelect(business);
-    }
-  };
-
-  const handleShowMore = () => {
-    if (hasMoreResults && !showAllResults) {
-      setShowAllResults(true);
-    } else if (onShowMore) {
-      onShowMore();
-    }
-  };
-
-  const handleNone = () => {
-    if (onNone) {
-      onNone();
-    }
-  };
 
   if (isLoading) {
     return (
-      <div style={{
-        background: 'rgba(255, 255, 255, 0.05)',
-        border: '1px solid rgba(255, 255, 255, 0.1)',
-        borderRadius: '12px',
-        padding: '24px',
-        textAlign: 'center',
-        color: 'rgba(255, 255, 255, 0.7)'
-      }}>
-        <div style={{
-          fontSize: '16px',
-          marginBottom: '8px'
-        }}>
-          🔍 Searching for businesses...
-        </div>
-        <div style={{
-          fontSize: '13px',
-          color: 'rgba(255, 255, 255, 0.5)'
-        }}>
-          Finding the best matches for "{searchQuery}"
-        </div>
+      <div className="biz-results biz-results--status" role="status">
+        <div className="biz-results-status-title">Searching for businesses…</div>
+        {searchQuery && <div className="biz-results-status-sub">Finding the best matches for "{searchQuery}"</div>}
       </div>
     );
   }
 
   if (!results || results.length === 0) {
     return (
-      <div style={{
-        background: 'rgba(255, 255, 255, 0.05)',
-        border: '1px solid rgba(255, 255, 255, 0.1)',
-        borderRadius: '12px',
-        padding: '24px',
-        textAlign: 'center'
-      }}>
-        <div style={{
-          fontSize: '16px',
-          color: 'rgba(255, 255, 255, 0.7)',
-          marginBottom: '16px'
-        }}>
-          😕 No businesses found
-        </div>
-        <div style={{
-          fontSize: '14px',
-          color: 'rgba(255, 255, 255, 0.5)',
-          marginBottom: '20px'
-        }}>
-          We couldn't find any businesses matching "{searchQuery}"
-        </div>
-        <button
-          onClick={handleNone}
-          style={{
-            background: 'rgba(255, 255, 255, 0.1)',
-            color: 'white',
-            border: '1px solid rgba(255, 255, 255, 0.2)',
-            borderRadius: '6px',
-            padding: '10px 20px',
-            fontSize: '14px',
-            cursor: 'pointer'
-          }}
-        >
+      <div className="biz-results biz-results--status">
+        <div className="biz-results-status-title">No businesses found</div>
+        {searchQuery && <div className="biz-results-status-sub">We couldn't find any businesses matching "{searchQuery}"</div>}
+        <button type="button" className="chat-button chat-button--secondary" onClick={() => onNone?.()}>
           Try different search terms
         </button>
       </div>
     );
   }
 
+  const hasMoreResults = results.length > VISIBLE_DEFAULT;
+  const visibleResults = showAllResults ? results : results.slice(0, VISIBLE_DEFAULT);
+  const hiddenCount = results.length - VISIBLE_DEFAULT;
+
+  const handleShowMore = () => {
+    if (hasMoreResults && !showAllResults) setShowAllResults(true);
+    else onShowMore?.();
+  };
+
   return (
-    <div>
-      {/* Header */}
-      <div style={{
-        marginBottom: '16px',
-        textAlign: 'center'
-      }}>
-        <div style={{
-          fontSize: '16px',
-          color: 'white',
-          fontWeight: '500',
-          marginBottom: '4px'
-        }}>
-          Found {results.length} business{results.length !== 1 ? 'es' : ''}
-        </div>
-        <div style={{
-          fontSize: '13px',
-          color: 'rgba(255, 255, 255, 0.6)'
-        }}>
-          Search: "{searchQuery}"
-        </div>
-      </div>
+    <div className="biz-results">
+      {visibleResults.map((business, index) => (
+        <BusinessCard
+          key={business.placeId || index}
+          business={business}
+          onSelect={(b) => onSelect?.(b)}
+          isBestMatch={index === 0}
+        />
+      ))}
 
-      {/* Business Cards */}
-      <div style={{ marginBottom: '16px' }}>
-        {visibleResults.map((business, index) => (
-          <BusinessCard
-            key={business.placeId || index}
-            business={business}
-            onSelect={handleSelect}
-            onShowMore={index === 2 && hasMoreResults && !showAllResults ? handleShowMore : null}
-            onNone={index === visibleResults.length - 1 ? handleNone : null}
-            isBestMatch={index === 0}
-          />
-        ))}
-      </div>
-
-      {/* Show More Results Button */}
-      {hasMoreResults && !showAllResults && (
-        <div style={{ textAlign: 'center', marginTop: '8px' }}>
-          <button
-            onClick={handleShowMore}
-            style={{
-              background: 'rgba(255, 255, 255, 0.1)',
-              color: 'white',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              borderRadius: '6px',
-              padding: '8px 20px',
-              fontSize: '13px',
-              cursor: 'pointer'
-            }}
-          >
-            Show {results.length - 3} more result{results.length - 3 !== 1 ? 's' : ''}
+      <div className="biz-results-footer">
+        {hasMoreResults && !showAllResults && (
+          <button type="button" className="biz-results-link" onClick={handleShowMore}>
+            Show {hiddenCount} more result{hiddenCount !== 1 ? 's' : ''}
           </button>
-        </div>
-      )}
-
-      {/* Footer Actions */}
-      <div style={{
-        textAlign: 'center',
-        marginTop: '16px',
-        paddingTop: '16px',
-        borderTop: '1px solid rgba(255, 255, 255, 0.1)'
-      }}>
-        <button
-          onClick={handleNone}
-          style={{
-            background: 'transparent',
-            color: 'rgba(255, 255, 255, 0.6)',
-            border: '1px solid rgba(255, 255, 255, 0.2)',
-            borderRadius: '6px',
-            padding: '8px 16px',
-            fontSize: '13px',
-            cursor: 'pointer'
-          }}
-        >
-          None of these businesses
+        )}
+        <button type="button" className="biz-results-link biz-results-link--muted" onClick={() => onNone?.()}>
+          {results.length === 1 ? "No, that's not my business" : 'None of these are my business'}
         </button>
       </div>
     </div>

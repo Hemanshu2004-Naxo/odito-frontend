@@ -27,7 +27,7 @@ export function SocialMediaImage({ imageId, src = null, alt = '', className = ''
   const showFallback = !asset || errored
 
   return (
-    <div className={`relative overflow-hidden bg-slate-100 ${className}`}>
+    <div className={`relative overflow-hidden bg-track ${className}`}>
       {!showFallback && (
         <img
           src={asset.src}
@@ -38,7 +38,7 @@ export function SocialMediaImage({ imageId, src = null, alt = '', className = ''
         />
       )}
       {showFallback && (
-        <div className="absolute inset-0 flex items-center justify-center bg-slate-100 text-slate-300">
+        <div className="absolute inset-0 flex items-center justify-center bg-track text-text-faint">
           <ImageIcon className="h-1/4 w-1/4 min-h-4 min-w-4" strokeWidth={1.5} />
         </div>
       )}

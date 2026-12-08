@@ -18,12 +18,12 @@ export function formatVerified(iso) {
 export function AccountStatusBadge({ vm }) {
   const label = accountStatusLabel(vm)
   const tone = vm.state === ACCOUNT_STATE.CONNECTED && !vm.needsPermission
-    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+    ? 'border-good-border bg-good-surface text-good-ink'
     : vm.state === ACCOUNT_STATE.EXPIRED || (vm.state === ACCOUNT_STATE.CONNECTED && vm.needsPermission)
-      ? 'border-amber-200 bg-amber-50 text-amber-700'
+      ? 'border-fair-border bg-fair-surface text-fair-ink'
       : vm.state === ACCOUNT_STATE.ERROR
-        ? 'border-red-200 bg-red-50 text-red-600'
-        : 'border-slate-200 bg-white text-slate-500'
+        ? 'border-poor-border bg-poor-surface text-poor-ink'
+        : 'border-line bg-card text-text-faint'
   return (
     <span data-testid={`${vm.platform}-status-badge`} className={`flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${tone}`}>
       {vm.state === ACCOUNT_STATE.CONNECTED && !vm.needsPermission && <CircleCheck className="h-3.5 w-3.5" />}
@@ -48,11 +48,11 @@ export function AccountAvatar({ vm, fallbackClass }) {
 /** Placeholder body shown while the status request is in flight (same height as a connected body). */
 export function AccountBodySkeleton() {
   return (
-    <div className="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5" aria-busy="true" aria-label="Loading account">
-      <Skeleton className="h-11 w-11 shrink-0 rounded-full bg-slate-200" />
+    <div className="mt-4 flex items-center gap-3 rounded-tile border border-line bg-card p-3.5" aria-busy="true" aria-label="Loading account">
+      <Skeleton className="h-11 w-11 shrink-0 rounded-full bg-track" />
       <div className="min-w-0 flex-1 space-y-2">
-        <Skeleton className="h-3.5 w-2/5 bg-slate-200" />
-        <Skeleton className="h-3 w-3/5 bg-slate-100" />
+        <Skeleton className="h-3.5 w-2/5 bg-track" />
+        <Skeleton className="h-3 w-3/5 bg-track" />
       </div>
     </div>
   )
@@ -61,14 +61,14 @@ export function AccountBodySkeleton() {
 /** Inline error body with a retry action, used when the status request itself failed. */
 export function AccountErrorBody({ onRetry, retrying }) {
   return (
-    <div role="alert" className="mt-4 flex flex-col items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5">
-      <p className="text-sm font-semibold text-red-700">Couldn&apos;t load this connection</p>
-      <p className="text-xs text-red-600/90">The connection status could not be loaded from Odito. Nothing was changed.</p>
+    <div role="alert" className="mt-4 flex flex-col items-start gap-2 rounded-tile border border-poor-border bg-poor-surface p-3.5">
+      <p className="text-sm font-semibold text-poor-ink">Couldn&apos;t load this connection</p>
+      <p className="text-xs text-poor-ink">The connection status could not be loaded from Odito. Nothing was changed.</p>
       <button
         type="button"
         onClick={onRetry}
         disabled={retrying}
-        className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-70"
+        className="rounded-control border border-poor-border bg-card px-3 py-1.5 text-xs font-semibold text-poor-ink transition-colors hover:bg-poor-surface disabled:cursor-not-allowed disabled:opacity-70"
       >
         {retrying ? 'Retrying…' : 'Try again'}
       </button>
@@ -79,12 +79,12 @@ export function AccountErrorBody({ onRetry, retrying }) {
 /** Amber "reconnect required" panel shown for an EXPIRED connection. */
 export function ReconnectPanel({ platformLabel, onReconnect, reconnecting, children }) {
   return (
-    <div className="mt-3 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5" data-testid="reconnect-panel">
+    <div className="mt-3 flex flex-col gap-3 rounded-tile border border-fair-border bg-fair-surface p-3.5" data-testid="reconnect-panel">
       <div className="flex items-start gap-2.5">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-fair-ink" />
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-amber-900">Reconnect {platformLabel}</p>
-          <p className="mt-0.5 text-xs text-amber-800/90">
+          <p className="text-sm font-semibold text-fair-ink">Reconnect {platformLabel}</p>
+          <p className="mt-0.5 text-xs text-fair-ink/90">
             {children || 'This connection has expired or was revoked in Meta. Posts cannot be published until you reconnect.'}
           </p>
         </div>
@@ -93,7 +93,7 @@ export function ReconnectPanel({ platformLabel, onReconnect, reconnecting, child
         type="button"
         onClick={onReconnect}
         disabled={reconnecting}
-        className="inline-flex w-fit items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-70"
+        className="inline-flex w-fit items-center gap-2 rounded-control bg-fair px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-not-allowed disabled:opacity-70"
       >
         {reconnecting && <Loader2 className="h-4 w-4 animate-spin" />}
         {reconnecting ? 'Redirecting…' : `Reconnect ${platformLabel}`}

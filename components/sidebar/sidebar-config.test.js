@@ -17,10 +17,10 @@ describe('sidebar config: top level (design reference)', () => {
     expect(getPrimaryNavItems().map((i) => i.label)).toEqual(['Dashboard', 'AI Agent', 'This week'])
   })
 
-  it('groups in order: SEO, then Report and History; Leads and Social Media stay hidden', () => {
-    expect(getSidebarGroups().map((g) => g.label)).toEqual(['SEO', 'Report', 'History'])
+  it('groups in order: SEO, Social Media, Report, History; Leads stays hidden', () => {
+    expect(getSidebarGroups().map((g) => g.label)).toEqual(['SEO', 'Social Media', 'Report', 'History'])
     expect(section('leads')?.hidden).toBe(true)
-    expect(section('social-media')?.hidden).toBe(true)
+    expect(section('social-media')?.hidden).toBeFalsy()
   })
 
   it('SEO holds the five groups in reference order', () => {

@@ -35,11 +35,11 @@ export function ProductCatalog({ projectId }) {
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="product-catalog" aria-labelledby="products-title">
+    <section className="rounded-card border border-line bg-card p-5 " data-testid="product-catalog" aria-labelledby="products-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id="products-title" className="text-base font-bold text-slate-900">Products</h3>
-          <p className="mt-1 text-sm text-slate-500">The products you sell. Social AI will only talk about the active products you add here.</p>
+          <h3 id="products-title" className="text-base font-bold text-foreground">Products</h3>
+          <p className="mt-1 text-sm text-text-faint">The products you sell. Social AI will only talk about the active products you add here.</p>
         </div>
         <button type="button" onClick={() => setEditing('new')} disabled={atLimit || query.isLoading} className={PRIMARY_BUTTON}>
           <Plus className="h-4 w-4" /> Add product
@@ -55,7 +55,7 @@ export function ProductCatalog({ projectId }) {
               role="tab"
               aria-selected={filter === f.value}
               onClick={() => setFilter(f.value)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${filter === f.value ? 'border-violet-300 bg-violet-50 text-violet-700' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'}`}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${filter === f.value ? 'border-info-border bg-indigo-surface text-indigo' : 'border-line bg-card text-text-faint hover:bg-surface-subtle'}`}
             >
               {f.label}
             </button>
@@ -65,27 +65,27 @@ export function ProductCatalog({ projectId }) {
 
       {query.isLoading ? (
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="products-loading" aria-busy="true">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-2xl bg-slate-200" />)}
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-card bg-track" />)}
         </div>
       ) : query.isError && !query.data ? (
-        <div role="alert" className="mt-4 flex flex-col items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-8 text-center" data-testid="products-error">
-          <p className="text-sm font-semibold text-red-700">Couldn&apos;t load your products</p>
-          <p className="max-w-md text-sm text-red-600/90">{describeApiError(query.error, 'The request to Odito failed. Nothing was changed.').message}</p>
-          <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} className="mt-1 rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100 disabled:opacity-70">
+        <div role="alert" className="mt-4 flex flex-col items-center gap-2 rounded-tile border border-poor-border bg-poor-surface px-4 py-8 text-center" data-testid="products-error">
+          <p className="text-sm font-semibold text-poor-ink">Couldn&apos;t load your products</p>
+          <p className="max-w-md text-sm text-poor-ink">{describeApiError(query.error, 'The request to Odito failed. Nothing was changed.').message}</p>
+          <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} className="mt-1 rounded-control border border-poor-border bg-card px-4 py-2 text-sm font-semibold text-poor-ink hover:bg-poor-surface disabled:opacity-70">
             {query.isFetching ? 'Retrying…' : 'Try again'}
           </button>
         </div>
       ) : products.length === 0 ? (
-        <div className="mt-4 flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-200 px-4 py-12 text-center" data-testid="products-empty">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Package className="h-5 w-5" /></span>
+        <div className="mt-4 flex flex-col items-center gap-3 rounded-tile border border-dashed border-line px-4 py-12 text-center" data-testid="products-empty">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-track text-text-faint"><Package className="h-5 w-5" /></span>
           <div>
-            <p className="text-sm font-semibold text-slate-700">No products added yet.</p>
-            <p className="mt-0.5 max-w-sm text-sm text-slate-400">Add your products with their details and photos so your strategy and posts are about what you really sell.</p>
+            <p className="text-sm font-semibold text-text-soft">No products added yet.</p>
+            <p className="mt-0.5 max-w-sm text-sm text-text-faint">Add your products with their details and photos so your strategy and posts are about what you really sell.</p>
           </div>
           <button type="button" onClick={() => setEditing('new')} className={PRIMARY_BUTTON}><Plus className="h-4 w-4" /> Add product</button>
         </div>
       ) : shown.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-400" data-testid="products-filter-empty">No {filter} products.</p>
+        <p className="mt-4 rounded-tile border border-dashed border-line px-4 py-8 text-center text-sm text-text-faint" data-testid="products-filter-empty">No {filter} products.</p>
       ) : (
         <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="products-grid">
           {shown.map((p) => (
@@ -103,13 +103,13 @@ export function ProductCatalog({ projectId }) {
                 productUrl={p.productUrl}
                 actions={(
                   <>
-                    <button type="button" onClick={() => setEditing(p)} className="inline-flex items-center gap-1 font-medium text-violet-600 hover:text-violet-700" aria-label={`Edit ${p.name}`}>
+                    <button type="button" onClick={() => setEditing(p)} className="inline-flex items-center gap-1 font-medium text-indigo hover:text-indigo" aria-label={`Edit ${p.name}`}>
                       <Pencil className="h-3.5 w-3.5" /> Edit
                     </button>
-                    <button type="button" onClick={() => setEditing(p)} className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900" aria-label={`Manage images for ${p.name}`}>
+                    <button type="button" onClick={() => setEditing(p)} className="inline-flex items-center gap-1 font-medium text-text-soft hover:text-foreground" aria-label={`Manage images for ${p.name}`}>
                       <ImageIcon className="h-3.5 w-3.5" /> Images ({p.images.length})
                     </button>
-                    <button type="button" onClick={() => { del.reset(); setDeleting(p) }} className="ml-auto inline-flex items-center gap-1 font-medium text-red-600 hover:text-red-700" aria-label={`Delete ${p.name}`}>
+                    <button type="button" onClick={() => { del.reset(); setDeleting(p) }} className="ml-auto inline-flex items-center gap-1 font-medium text-poor-ink hover:text-poor-ink" aria-label={`Delete ${p.name}`}>
                       <Trash2 className="h-3.5 w-3.5" /> Delete
                     </button>
                   </>
@@ -119,7 +119,7 @@ export function ProductCatalog({ projectId }) {
           ))}
         </ul>
       )}
-      {atLimit && <p className="mt-3 text-xs text-slate-400">You have reached the limit of {PRODUCT_MAX.products} products.</p>}
+      {atLimit && <p className="mt-3 text-xs text-text-faint">You have reached the limit of {PRODUCT_MAX.products} products.</p>}
 
       {editing && (
         <ProductFormDialog

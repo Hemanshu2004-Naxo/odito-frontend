@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest'
 import { screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { DateTime } from 'luxon'
 import { renderWithClient, publication, managedPublication, installPublicationsApi, apiError } from '@/test-utils/socialMediaAI'
+import { withPageHeader } from '@/test-utils/pageHeader'
 
 const api = vi.hoisted(() => ({ getSocialPublications: vi.fn(), getSocialContentCalendar: vi.fn(), getSocialContentCalendarStatus: vi.fn(), generateSocialContentCalendar: vi.fn(), getSocialAIContentStatus: vi.fn() }))
 vi.mock('@/lib/apiService', () => ({ default: api }))
@@ -39,8 +40,8 @@ const post = (id) => screen.getByTestId(`calendar-post-${id}`)
 
 describe('Content Calendar — one calendar, no second view', () => {
   it('has one heading and no tab row: planned, scheduled and published posts share the calendar', async () => {
-    renderWithClient(<ContentCalendarPage />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Content Calendar' })).toBeInTheDocument()
+    renderWithClient(withPageHeader(<ContentCalendarPage />))
+    expect(screen.getByRole('heading', { level: 1, name: 'Content Calendar' })).toBeInTheDocument() // in the dashboard header
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Scheduled & published' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Add content' })).not.toBeInTheDocument()

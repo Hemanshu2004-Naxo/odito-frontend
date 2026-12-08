@@ -16,7 +16,7 @@ import { IMAGE_ACCEPT, imageFileProblem } from '@/lib/socialMedia/catalog'
  * images (JPEG / PNG / WEBP, 8 MB, re-encoded); removing it falls back to the automatic logo. The badge always says
  * where the logo in use came from.
  */
-export function BrandLogoCard({ projectId, logo }) {
+export function BrandLogoCard({ projectId, logo, embedded = false }) {
   const upload = useUploadSocialBrandLogo(projectId)
   const remove = useDeleteSocialBrandLogo(projectId)
   const inputRef = useRef(null)
@@ -41,12 +41,12 @@ export function BrandLogoCard({ projectId, logo }) {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="brand-logo">
+    <div className={embedded ? '' : 'rounded-card border border-line bg-card p-5'} data-testid="brand-logo">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-base font-bold text-slate-900">Logo</h3>
+        {embedded ? <p className="text-sm font-semibold text-text-soft">Logo</p> : <h3 className="text-base font-bold text-foreground">Logo</h3>}
         <SourceBadge source={logo.source} detail={logo.detail} />
       </div>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="mt-1 text-sm text-text-faint">
         {own
           ? 'You uploaded this logo. Social AI and your designs use it.'
           : present
@@ -56,9 +56,9 @@ export function BrandLogoCard({ projectId, logo }) {
 
       <div className="mt-3 flex flex-wrap items-center gap-4">
         {present ? (
-          <SocialMediaImage src={logo.value} alt="Business logo" className="h-20 w-20 shrink-0 rounded-xl border border-slate-200" />
+          <SocialMediaImage src={logo.value} alt="Business logo" className="h-20 w-20 shrink-0 rounded-tile border border-line" />
         ) : (
-          <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-400" aria-hidden>No logo</span>
+          <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-tile border border-dashed border-line bg-surface-subtle text-xs text-text-faint" aria-hidden>No logo</span>
         )}
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className={SECONDARY_BUTTON}>
@@ -66,14 +66,14 @@ export function BrandLogoCard({ projectId, logo }) {
             {upload.isPending ? (progress >= 100 ? 'Processing…' : `Uploading ${progress}%`) : own ? 'Replace logo' : 'Upload logo'}
           </button>
           {own && (
-            <button type="button" onClick={() => { setLocalError(null); upload.reset(); remove.mutate() }} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60">
+            <button type="button" onClick={() => { setLocalError(null); upload.reset(); remove.mutate() }} disabled={busy} className="inline-flex items-center gap-1.5 rounded-control px-3 py-2 text-sm font-medium text-poor-ink hover:bg-poor-surface disabled:opacity-60">
               {remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Remove uploaded logo
             </button>
           )}
           <input ref={inputRef} type="file" accept={IMAGE_ACCEPT} onChange={onPick} className="hidden" aria-label="Choose a logo image" data-testid="brand-logo-input" />
         </div>
       </div>
-      <p className="mt-2 text-xs text-slate-400">JPEG, PNG or WEBP, up to 8 MB. SVG files are not supported.</p>
+      <p className="mt-2 text-xs text-text-faint">JPEG, PNG or WEBP, up to 8 MB. SVG files are not supported. Uploading or removing a logo saves straight away.</p>
       <ErrorNote className="mt-3">{localError || serverError}</ErrorNote>
     </div>
   )

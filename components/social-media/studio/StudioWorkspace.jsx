@@ -113,7 +113,7 @@ export function StudioWorkspace({ projectId, publicationId }) {
     const notFound = query.error?.status === 404 || code === 'NOT_FOUND'
     return notFound
       ? <StudioNoContent message="That post was not found." detail="It may have been deleted, or it belongs to another project.">
-        <Link href="/app/social-media/creative-studio" className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700">Choose another post</Link>
+        <Link href="/app/social-media/creative-studio" className="rounded-control bg-ink px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-hover">Choose another post</Link>
       </StudioNoContent>
       : <StudioError title="Couldn't load Creative Studio" message={message} onRetry={() => query.refetch()} retrying={query.isFetching} testId="studio-load-error" />
   }
@@ -127,10 +127,10 @@ export function StudioWorkspace({ projectId, publicationId }) {
 
   return (
     <div className="space-y-5" data-testid="studio-workspace" data-state={state}>
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 @min-[900px]/main:flex-row @min-[900px]/main:items-start @min-[900px]/main:justify-between">
+      <div className="flex flex-col gap-4 border-b border-line pb-5 @min-[900px]/main:flex-row @min-[900px]/main:items-start @min-[900px]/main:justify-between">
         <StudioProgress state={state} />
         {showOpenApproval && (
-          <Link href="/app/social-media/content-approvals" data-testid="open-approval" className="inline-flex shrink-0 items-center justify-center rounded-lg border border-violet-200 bg-violet-50 px-4 py-2.5 text-sm font-semibold text-violet-700 shadow-sm hover:bg-violet-100">Open approval</Link>
+          <Link href="/app/social-media/content-approvals" data-testid="open-approval" className="inline-flex shrink-0 items-center justify-center rounded-control border border-info-border bg-indigo-surface px-4 py-2.5 text-sm font-semibold text-indigo hover:bg-indigo-surface">Open approval</Link>
         )}
       </div>
 
@@ -142,18 +142,18 @@ export function StudioWorkspace({ projectId, publicationId }) {
         <div className="flex flex-col gap-5 @min-[1100px]/main:flex-row @min-[1100px]/main:items-start">
           <div className="min-w-0 flex-1 space-y-5">
             {state === STUDIO_STATES.DESIGN_APPROVED && (
-              <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" data-testid="design-approved-note">
+              <p role="status" className="rounded-tile border border-good-border bg-good-surface px-4 py-3 text-sm text-good-ink" data-testid="design-approved-note">
                 This design is approved. Choosing a different one or changing it starts a new design version and sends the post back to design review.
               </p>
             )}
             {(state === STUDIO_STATES.DESIGN_REVIEW) && (
-              <p role="status" className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-800" data-testid="design-review-note">
+              <p role="status" className="rounded-tile border border-info-border bg-indigo-surface px-4 py-3 text-sm text-indigo" data-testid="design-review-note">
                 The selected design is waiting for approval. Open approval to approve it, or keep refining it here.
               </p>
             )}
 
             <div>
-              <h2 className="text-lg font-bold text-slate-900">{hasDesigns || generating ? 'Choose from 3 AI designs' : 'Create the design'}</h2>
+              <h2 className="text-lg font-bold text-foreground">{hasDesigns || generating ? 'Choose from 3 AI designs' : 'Create the design'}</h2>
               <div className="mt-4">
                 <StudioDesignGrid
                   generation={generation}

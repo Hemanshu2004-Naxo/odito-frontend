@@ -10,10 +10,10 @@ function formatDay(iso) {
 
 const FORMAT_ICON = { Text: Type, Photo: ImageIcon, Video: Film }
 const TONE = {
-  sky: 'border-sky-200 bg-sky-50 text-sky-800',
-  amber: 'border-amber-200 bg-amber-50 text-amber-800',
-  green: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  slate: 'border-slate-200 bg-slate-50 text-slate-700',
+  sky: 'border-blue-border bg-blue-surface text-blue-ink',
+  amber: 'border-fair-border bg-fair-surface text-fair-ink',
+  green: 'border-good-border bg-good-surface text-good-ink',
+  slate: 'border-line bg-surface-subtle text-text-soft',
 }
 
 /** The post's place in the workflow, in a few words, from the backend's approval verdict. */
@@ -43,26 +43,26 @@ export function ApprovalPostItem({ post, selected, onSelect }) {
       aria-pressed={selected}
       aria-label={`${post.title}. ${platform?.label || post.platform}, ${post.format}. ${status.label}.`}
       data-testid={`approval-post-${post.id}`}
-      className={`flex w-full items-start gap-3 border-l-[3px] px-3 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500 ${
-        selected ? 'border-violet-600 bg-violet-50' : 'border-transparent hover:bg-slate-50'
+      className={`flex w-full items-start gap-3 border-l-[3px] px-3 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo/40 ${
+ selected ? 'border-indigo bg-indigo-surface' : 'border-transparent hover:bg-surface-subtle'
       }`}
     >
       {post.imageSrc ? (
-        <SocialMediaImage src={post.imageSrc} className="h-11 w-11 shrink-0 rounded-lg" />
+        <SocialMediaImage src={post.imageSrc} className="h-11 w-11 shrink-0 rounded-control" />
       ) : (
         // no image: what the post IS (its platform and format), not an empty placeholder
-        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50" data-testid="post-format-icon" aria-hidden="true">
-          <FormatIcon className="h-5 w-5 text-slate-600" />
+        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line bg-surface-subtle" data-testid="post-format-icon" aria-hidden="true">
+          <FormatIcon className="h-5 w-5 text-text-soft" />
           {platform && (
-            <span className={`absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full ring-2 ring-white ${platform.badgeClass}`}>
+            <span className={`absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full ring-2 ring-card ${platform.badgeClass}`}>
               <PlatformIcon className="h-2.5 w-2.5" />
             </span>
           )}
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className={`line-clamp-2 text-sm font-semibold ${selected ? 'text-violet-900' : 'text-slate-900'}`} title={post.title}>{post.title}</p>
-        <p className="mt-0.5 text-xs text-slate-600">{when}</p>
+        <p className={`line-clamp-2 text-sm font-semibold ${selected ? 'text-indigo' : 'text-foreground'}`} title={post.title}>{post.title}</p>
+        <p className="mt-0.5 text-xs text-text-soft">{when}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <span data-testid="post-status" className={`rounded-full border px-1.5 py-0.5 text-[11px] font-semibold ${TONE[status.tone]}`}>{status.label}</span>
           {post.imageSrc && platform && (
@@ -71,7 +71,7 @@ export function ApprovalPostItem({ post, selected, onSelect }) {
             </span>
           )}
           {post.generation && (
-            <span data-testid="ai-badge" className="rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-800">AI-generated</span>
+            <span data-testid="ai-badge" className="rounded-full border border-info-border bg-indigo-surface px-1.5 py-0.5 text-[11px] font-medium text-indigo">AI-generated</span>
           )}
         </div>
       </div>

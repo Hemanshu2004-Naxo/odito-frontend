@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { ThemeProvider } from "next-themes";
 
 /**
@@ -30,9 +31,14 @@ function DarkRestorer() {
  * @param {{ children: React.ReactNode, defaultTheme?: "light" | "dark" | "system" }} props
  */
 export function DashboardThemeProvider({ children, defaultTheme = "dark" }) {
+  const pathname = usePathname();
+  // Social Media AI is light-only for now (user decision 2026-12-07): its colours are not theme tokens yet.
+  // The stored preference is kept; it applies again on every other page.
+  const forcedTheme = pathname?.startsWith("/app/social-media") ? "light" : undefined;
   return (
     <ThemeProvider
       attribute="class"
+      forcedTheme={forcedTheme}
       defaultTheme={defaultTheme}
       enableSystem
       storageKey="dashboard-theme"

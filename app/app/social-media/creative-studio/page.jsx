@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { useProject } from '@/contexts/ProjectContext'
 import { StudioEntry } from '@/components/social-media/studio/StudioEntry'
 import { StudioLoading } from '@/components/social-media/studio/StudioNotices'
+import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
 
 /**
  * Social Media AI - Creative Studio. The real thing: it opens ONE real publication (?publicationId=, or ?itemId=&platform= from the
@@ -21,15 +22,12 @@ function CreativeStudioContent() {
 
   return (
     <div className="flex-1 space-y-6 pb-16">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Creative Studio</h1>
-        <p className="mt-1 text-sm text-slate-500">Choose the visual that fits your brand</p>
-      </div>
+      <SocialPageHeader title="Creative Studio" subtitle="Choose the visual that fits your brand" />
 
       {!activeProjectId ? (
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center shadow-sm" data-testid="no-project">
-          <p className="text-sm font-semibold text-slate-700">No project selected</p>
-          <p className="mt-1 text-sm text-slate-400">Select or create a project to use Creative Studio.</p>
+        <div className="rounded-card border border-line bg-card px-6 py-10 text-center " data-testid="no-project">
+          <p className="text-sm font-semibold text-text-soft">No project selected</p>
+          <p className="mt-1 text-sm text-text-faint">Select or create a project to use Creative Studio.</p>
         </div>
       ) : (
         <StudioEntry projectId={activeProjectId} publicationId={publicationId} itemId={itemId} platform={platform} />

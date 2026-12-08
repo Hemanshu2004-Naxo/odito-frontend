@@ -26,16 +26,16 @@ export function RequestChangesDialog({ open, stage, pending = false, error = nul
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!pending) onOpenChange(next) }}>
-      <DialogContent className="border-slate-200 bg-white text-slate-800 sm:max-w-md">
+      <DialogContent className="border-line bg-card text-foreground sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-slate-900">Request {noun} changes</DialogTitle>
-          <DialogDescription className="text-slate-500">
+          <DialogTitle className="text-foreground">Request {noun} changes</DialogTitle>
+          <DialogDescription className="text-text-faint">
             Tell the author what to change. The post stays in {noun} review until a new version is submitted and approved.
           </DialogDescription>
         </DialogHeader>
 
         <div>
-          <label htmlFor="request-changes-reason" className="mb-1.5 block text-sm font-medium text-slate-700">Reason</label>
+          <label htmlFor="request-changes-reason" className="mb-1.5 block text-sm font-medium text-text-soft">Reason</label>
           <textarea
             id="request-changes-reason"
             value={reason}
@@ -45,11 +45,11 @@ export function RequestChangesDialog({ open, stage, pending = false, error = nul
             placeholder={stage === 'design' ? 'e.g. The logo is cropped on the left.' : 'e.g. The tone is too casual for our brand.'}
             className={`${CONTENT_FIELD_CLASS} resize-none`}
           />
-          <p className={`mt-1 text-xs ${tooLong ? 'text-red-600' : 'text-slate-400'}`}>{reason.length}/{MAX_REASON_LENGTH}</p>
+          <p className={`mt-1 text-xs ${tooLong ? 'text-poor-ink' : 'text-text-faint'}`}>{reason.length}/{MAX_REASON_LENGTH}</p>
         </div>
 
         {error && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+          <p role="alert" className="rounded-control border border-poor-border bg-poor-surface px-3 py-2 text-sm text-poor-ink">{error}</p>
         )}
 
         <DialogFooter className="gap-2 sm:gap-2">
@@ -57,7 +57,7 @@ export function RequestChangesDialog({ open, stage, pending = false, error = nul
             type="button"
             onClick={() => onOpenChange(false)}
             disabled={pending}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-70"
+            className="rounded-control border border-line bg-card px-4 py-2.5 text-sm font-semibold text-text-soft transition-colors hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-70"
           >
             Cancel
           </button>
@@ -65,7 +65,7 @@ export function RequestChangesDialog({ open, stage, pending = false, error = nul
             type="button"
             onClick={() => onSubmit(trimmed)}
             disabled={pending || !trimmed || tooLong}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-control bg-ink px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending && <Loader2 className="h-4 w-4 animate-spin" />}
             Request changes

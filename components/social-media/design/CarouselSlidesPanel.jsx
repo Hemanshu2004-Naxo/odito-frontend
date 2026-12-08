@@ -70,33 +70,33 @@ export function CarouselSlidesPanel({ projectId, publicationId, media, versions,
       {regenerating && <DesignProgress generation={generation} title={`Regenerating slide ${(inPost.findIndex((s) => s.key === generation.slideKey) + 1) || ''}`} />}
 
       {current && known && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid="slide-controls" data-slide={current.key}>
+        <div className="rounded-tile border border-line bg-surface-subtle p-3" data-testid="slide-controls" data-slide={current.key}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-slate-800">
+            <p className="text-sm font-semibold text-foreground">
               Slide {index + 1} · {current.meta?.kind === 'point' ? `Point ${SLIDE_LABEL(current.meta)}` : SLIDE_LABEL(current.meta)}
-              {current.meta?.qc?.score != null && <span className="ml-2 font-normal text-slate-500">QC {current.meta.qc.score}/10</span>}
+              {current.meta?.qc?.score != null && <span className="ml-2 font-normal text-text-faint">QC {current.meta.qc.score}/10</span>}
             </p>
             {canEdit && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={doRegenerate} disabled={busy} data-testid="slide-regenerate" className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" onClick={doRegenerate} disabled={busy} data-testid="slide-regenerate" className="inline-flex items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60">
                   {regenerate.isPending || regenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}Regenerate this slide
                 </button>
-                <button type="button" onClick={() => doMove(-1)} disabled={busy || index === 0} aria-label="Move slide left" data-testid="slide-move-left" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40"><ArrowLeft className="h-4 w-4" aria-hidden /></button>
-                <button type="button" onClick={() => doMove(1)} disabled={busy || index === slides.length - 1} aria-label="Move slide right" data-testid="slide-move-right" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40"><ArrowRight className="h-4 w-4" aria-hidden /></button>
-                <button type="button" onClick={doDelete} disabled={busy || slides.length <= MIN_SLIDES} title={slides.length <= MIN_SLIDES ? `A carousel keeps at least ${MIN_SLIDES} slides` : undefined} aria-label="Delete slide" data-testid="slide-delete" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 disabled:opacity-40"><Trash2 className="h-4 w-4" aria-hidden /></button>
+                <button type="button" onClick={() => doMove(-1)} disabled={busy || index === 0} aria-label="Move slide left" data-testid="slide-move-left" className="inline-flex h-8 w-8 items-center justify-center rounded-control border border-line bg-card text-text-soft hover:bg-surface-subtle disabled:opacity-40"><ArrowLeft className="h-4 w-4" aria-hidden /></button>
+                <button type="button" onClick={() => doMove(1)} disabled={busy || index === slides.length - 1} aria-label="Move slide right" data-testid="slide-move-right" className="inline-flex h-8 w-8 items-center justify-center rounded-control border border-line bg-card text-text-soft hover:bg-surface-subtle disabled:opacity-40"><ArrowRight className="h-4 w-4" aria-hidden /></button>
+                <button type="button" onClick={doDelete} disabled={busy || slides.length <= MIN_SLIDES} title={slides.length <= MIN_SLIDES ? `A carousel keeps at least ${MIN_SLIDES} slides` : undefined} aria-label="Delete slide" data-testid="slide-delete" className="inline-flex h-8 w-8 items-center justify-center rounded-control border border-poor-border bg-card text-poor-ink hover:bg-poor-surface disabled:opacity-40"><Trash2 className="h-4 w-4" aria-hidden /></button>
               </div>
             )}
           </div>
           {attention && (
-            <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="slide-needs-attention">
+            <div className="mt-2 rounded-control border border-fair-border bg-fair-surface px-3 py-2 text-sm text-fair-ink" data-testid="slide-needs-attention">
               <p className="flex items-center gap-1.5 font-semibold"><AlertTriangle className="h-4 w-4" aria-hidden />Needs attention · QC {attention.score ?? '—'}/10</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">{attention.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
             </div>
           )}
-          {approved && canEdit && <p className="mt-2 text-xs text-slate-500">This carousel is approved. Changing any slide sends it back to design review.</p>}
+          {approved && canEdit && <p className="mt-2 text-xs text-text-faint">This carousel is approved. Changing any slide sends it back to design review.</p>}
         </div>
       )}
-      {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="rounded-control border border-poor-border bg-poor-surface px-3 py-2 text-sm text-poor-ink">{error}</p>}
       {children}
       </div>
 

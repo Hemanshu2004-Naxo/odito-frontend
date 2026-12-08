@@ -11,6 +11,7 @@ import { ConfirmActionDialog } from './ConfirmActionDialog'
 import { CalendarPlanForm } from './CalendarPlanForm'
 import { CalendarPlanTable, CalendarPlanGrid, CalendarNav } from './CalendarPlanItems'
 import { CalendarItemModal } from './CalendarItemModal'
+import { CalendarBulkBar } from './CalendarBulkActions'
 import { CalendarPlanSummary, CalendarStaleBanner, CalendarConformanceBanner, PlanEndedBanner } from './CalendarPlanSummary'
 import { GeneratingBanner, PartialCalendarCard } from './CalendarGenerationStatus'
 import { CalendarHistoryPanel, versionFacts } from './CalendarHistoryPanel'
@@ -20,17 +21,18 @@ import {
   useSocialCalendarOptions, useSocialAIStrategy, useCalendarPosts,
 } from '@/hooks/useSocialMediaAI'
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
+import { loadScheduleResume } from '@/lib/socialMedia/scheduleResume'
 import {
-  STATUS_GROUPS, statusGroupOf, pillarColorMap, planHasEnded, nextPlanStart, todayDate, monthOf, shiftMonth, formatPlanDate,
+  STATUS_GROUPS, statusGroupOf, stageOf, pillarColorMap, planHasEnded, nextPlanStart, todayDate, monthOf, shiftMonth, formatPlanDate,
 } from '@/lib/socialMedia/contentCalendar'
 import { pluralize } from '@/lib/pluralize'
 
 const VIEWS = [{ id: 'calendar', label: 'Calendar', icon: CalendarDays }, { id: 'list', label: 'List', icon: List }]
-const FOCUS_RING = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2'
-const SECONDARY = `inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`
-const MENU = 'border-slate-200 bg-white text-slate-800 shadow-lg'
-const MENU_ITEM = 'cursor-pointer text-slate-800 focus:bg-violet-50 focus:text-violet-800 data-[disabled]:opacity-50'
-const PRIMARY = `inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700 active:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`
+const FOCUS_RING = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo/40 focus-visible:ring-offset-2'
+const SECONDARY = `inline-flex h-[42px] items-center justify-center gap-2 rounded-control border border-line bg-card px-3 text-sm font-semibold text-text-soft  transition-colors hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`
+const MENU = 'border-line bg-card text-foreground shadow-lg'
+const MENU_ITEM = 'cursor-pointer text-foreground focus:bg-indigo-surface focus:text-indigo data-[disabled]:opacity-50'
+const PRIMARY = `inline-flex h-[42px] items-center justify-center gap-2 rounded-control bg-ink px-4 text-sm font-semibold text-white  transition-colors hover:bg-ink-hover  disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`
 
 const PUBLICATION_TAB = { scheduled: 'scheduled', publishing: 'scheduled', published: 'published', failed: 'failed' }
 
@@ -70,10 +72,22 @@ export function ContentPlanSection({ projectId }) {
   const [planNext, setPlanNext] = useState(() => planParam === 'next')
   const [pendingChoices, setPendingChoices] = useState(null) // choices waiting for the "replace current calendar" confirmation
   const [view, setView] = useState('calendar')
-  const [status, setStatus] = useState('all')
+  // ?status=<group> (the Overview's next step) opens the calendar filtered
+  const [status, setStatus] = useState(() => {
+    const wanted = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('status') : null
+    return STATUS_GROUPS.some((g) => g.id === wanted) ? wanted : 'all'
+  })
   const [month, setMonth] = useState(null) // null = follow the plan (its current month, or its first month)
-  const [selectedId, setSelectedId] = useState(null)
+  // ?post=<itemId> opens that post (the way back after connecting an account from its Schedule step)
+  const [selectedId, setSelectedId] = useState(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('post') : null))
+  // ...and &schedule=1 reopens its Schedule step with the date, time and timezone chosen before connecting
+  const [resumeDraft, setResumeDraft] = useState(() => {
+    if (typeof window === 'undefined' || new URLSearchParams(window.location.search).get('schedule') !== '1') return null
+    const saved = loadScheduleResume()
+    return saved && saved.itemId === new URLSearchParams(window.location.search).get('post') ? saved : null
+  })
   const [adding, setAdding] = useState(false) // the "plan a post" window (a manual item)
+  const [checked, setChecked] = useState(() => new Set()) // posts selected for a bulk action (list view)
   const [generatorOpen, setGeneratorOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   useCalendarContentGenerationSync(projectId)
@@ -102,7 +116,8 @@ export function ContentPlanSection({ projectId }) {
   const colors = useMemo(() => pillarColorMap(calendar?.plan?.pillarDistribution), [calendar])
   const filtered = useMemo(() => {
     const all = [...items, ...others].sort((a, b) => a.date.localeCompare(b.date))
-    return status === 'all' ? all : all.filter((i) => statusGroupOf(i).id === status)
+    // removed posts are only listed under their own filter (each can be brought back from there)
+    return status === 'all' ? all.filter((i) => stageOf(i) !== 'removed') : all.filter((i) => statusGroupOf(i).id === status)
   }, [items, others, status])
   const counts = useMemo(() => {
     const map = new Map(STATUS_GROUPS.map((g) => [g.id, 0]))
@@ -121,18 +136,18 @@ export function ContentPlanSection({ projectId }) {
   if (query.isLoading) {
     return (
       <div className="space-y-4" data-testid="plan-loading" aria-busy="true">
-        <Skeleton className="h-40 rounded-2xl bg-slate-200" aria-label="Loading content plan" />
-        <Skeleton className="h-64 rounded-2xl bg-slate-200" />
+        <Skeleton className="h-40 rounded-card bg-track" aria-label="Loading content plan" />
+        <Skeleton className="h-64 rounded-card bg-track" />
       </div>
     )
   }
 
   if (query.isError && !state) {
     return (
-      <div role="alert" data-testid="plan-error" className="flex flex-col items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-10 text-center">
-        <p className="text-sm font-semibold text-red-700">Couldn&apos;t load your content plan</p>
-        <p className="max-w-md text-sm text-red-700">{describeApiError(query.error, 'The request to Odito failed. Nothing was changed.').message}</p>
-        <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} className={`mt-1 rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-70 ${FOCUS_RING}`}>
+      <div role="alert" data-testid="plan-error" className="flex flex-col items-center gap-2 rounded-card border border-poor-border bg-poor-surface px-4 py-10 text-center">
+        <p className="text-sm font-semibold text-poor-ink">Couldn&apos;t load your content plan</p>
+        <p className="max-w-md text-sm text-poor-ink">{describeApiError(query.error, 'The request to Odito failed. Nothing was changed.').message}</p>
+        <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} className={`mt-1 rounded-control border border-poor-border bg-card px-4 py-2 text-sm font-semibold text-poor-ink hover:bg-poor-surface disabled:opacity-70 ${FOCUS_RING}`}>
           {query.isFetching ? 'Retrying…' : 'Try again'}
         </button>
       </div>
@@ -164,10 +179,10 @@ export function ContentPlanSection({ projectId }) {
 
   if (!strategy?.available) {
     return (
-      <div data-testid="plan-no-strategy" className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-14 text-center">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-50 text-violet-600"><Sparkles className="h-6 w-6" aria-hidden="true" /></span>
-        <p className="text-base font-semibold text-slate-900">Create your AI strategy first</p>
-        <p className="max-w-md text-sm text-slate-700">The content calendar is planned from your strategy: what to talk about, who to talk to and which formats work.</p>
+      <div data-testid="plan-no-strategy" className="flex flex-col items-center gap-2 rounded-card border border-line bg-card px-4 py-14 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-surface text-indigo"><Sparkles className="h-6 w-6" aria-hidden="true" /></span>
+        <p className="text-base font-semibold text-foreground">Create your AI strategy first</p>
+        <p className="max-w-md text-sm text-text-soft">The content calendar is planned from your strategy: what to talk about, who to talk to and which formats work.</p>
         <Link href="/app/social-media/ai-strategy" className={`mt-2 ${PRIMARY}`}>Go to AI Strategy</Link>
       </div>
     )
@@ -185,7 +200,7 @@ export function ContentPlanSection({ projectId }) {
       initialStartDate={planNext && calendar ? nextPlanStart(calendar.config, today) : undefined}
       initialMonths={planNext ? 1 : undefined}
       title={planNext ? 'Plan your next month' : undefined}
-      submitLabel={calendar ? (planNext ? 'Plan next month' : 'Regenerate calendar') : 'Generate calendar'}
+      submitLabel={calendar ? (planNext ? 'Plan next month' : 'Regenerate calendar') : 'Create content calendar'}
       onSubmit={submit}
       onCancel={calendar ? () => { setFormOpen(false); setPlanNext(false) } : null}
       error={startError}
@@ -212,12 +227,12 @@ export function ContentPlanSection({ projectId }) {
       )}
 
       {failed && (
-        <div role="alert" data-testid="plan-failed" className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5">
-          <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
+        <div role="alert" data-testid="plan-failed" className="flex items-start gap-3 rounded-card border border-poor-border bg-poor-surface p-5">
+          <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-poor-ink" aria-hidden="true" />
           <div>
-            <p className="text-sm font-semibold text-red-800">The last attempt to plan a calendar failed.</p>
-            <p className="mt-0.5 text-sm text-red-800" data-testid="plan-failed-message">{failed.failure?.message}</p>
-            {calendar && <p className="mt-0.5 text-sm text-red-800">Your previous calendar (version {calendar.version}) is shown below and is unchanged.</p>}
+            <p className="text-sm font-semibold text-poor-ink">The last attempt to plan a calendar failed.</p>
+            <p className="mt-0.5 text-sm text-poor-ink" data-testid="plan-failed-message">{failed.failure?.message}</p>
+            {calendar && <p className="mt-0.5 text-sm text-poor-ink">Your previous calendar (version {calendar.version}) is shown below and is unchanged.</p>}
           </div>
         </div>
       )}
@@ -227,8 +242,8 @@ export function ContentPlanSection({ projectId }) {
       {calendar && !serverGenerating && <CalendarConformanceBanner conformance={state.conformance} onRegenerate={openRegenerate} busy={busy} ended={ended} />}
 
       {!anyConnected && !calendar && (
-        <p role="status" data-testid="plan-no-platforms" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Connect Facebook or Instagram to plan content for it. <Link href="/app/social-media/connect-accounts" className="font-semibold underline">Connect accounts</Link>
+        <p role="status" data-testid="plan-no-platforms" className="rounded-card border border-line bg-surface-subtle p-4 text-sm text-text-soft">
+          No account connected yet. You can plan, approve and design posts now; connect Instagram or Facebook when you are ready to schedule. <Link href="/app/social-media/connect-accounts" className="font-semibold text-indigo underline">Connect accounts</Link>
         </p>
       )}
 
@@ -242,17 +257,17 @@ export function ContentPlanSection({ projectId }) {
           {/* toolbar: view, status filter, and the actions (one primary, the rest in a menu) */}
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between" data-testid="plan-toolbar">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="Plan view">
+              <div className="inline-flex rounded-control border border-line bg-card p-1" role="group" aria-label="Plan view">
                 {VIEWS.map((v) => (
-                  <button key={v.id} type="button" onClick={() => setView(v.id)} aria-pressed={view === v.id} data-testid={`view-${v.id}`} className={`inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors ${FOCUS_RING} ${view === v.id ? 'bg-violet-600 text-white' : 'text-slate-700 hover:bg-slate-50'}`}>
+                  <button key={v.id} type="button" onClick={() => setView(v.id)} aria-pressed={view === v.id} data-testid={`view-${v.id}`} className={`inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors ${FOCUS_RING} ${view === v.id ? 'bg-ink text-white' : 'text-text-soft hover:bg-surface-subtle'}`}>
                     <v.icon className="h-4 w-4" aria-hidden="true" />{v.label}
                   </button>
                 ))}
               </div>
               <label className="sr-only" htmlFor="plan-status-filter">Show posts by status</label>
-              <select id="plan-status-filter" value={status} onChange={(e) => setStatus(e.target.value)} data-testid="status-filter" className={`h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 shadow-sm ${FOCUS_RING}`}>
-                <option value="all">All posts ({items.length + others.length})</option>
-                {STATUS_GROUPS.filter((g) => counts.get(g.id) > 0 || g.id !== 'failed').map((g) => <option key={g.id} value={g.id}>{g.label} ({counts.get(g.id)})</option>)}
+              <select id="plan-status-filter" value={status} onChange={(e) => setStatus(e.target.value)} data-testid="status-filter" className={`h-[42px] rounded-control border border-line bg-card px-3 text-sm font-semibold text-foreground ${FOCUS_RING}`}>
+                <option value="all">All posts ({items.length + others.length - counts.get('removed')})</option>
+                {STATUS_GROUPS.filter((g) => counts.get(g.id) > 0 || !['failed', 'removed'].includes(g.id)).map((g) => <option key={g.id} value={g.id}>{g.label} ({counts.get(g.id)})</option>)}
               </select>
             </div>
             <div className="flex items-center gap-2">
@@ -262,16 +277,16 @@ export function ContentPlanSection({ projectId }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className={`w-64 ${MENU}`}>
                   <DropdownMenuItem onSelect={() => setAdding(true)} data-testid="add-plan-item" className={`flex items-start gap-2 py-2 ${MENU_ITEM}`}>
-                    <PenLine className="mt-0.5 h-4 w-4 text-slate-600" aria-hidden="true" />
-                    <span><span className="block text-sm font-semibold text-slate-900">Plan a post</span><span className="block text-xs text-slate-600">Add your own post to this plan</span></span>
+                    <PenLine className="mt-0.5 h-4 w-4 text-text-soft" aria-hidden="true" />
+                    <span><span className="block text-sm font-semibold text-foreground">Plan a post</span><span className="block text-xs text-text-soft">Add your own post to this plan</span></span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setGeneratorOpen(true)} data-testid="add-ai-post" className={`flex items-start gap-2 py-2 ${MENU_ITEM}`}>
-                    <Wand2 className="mt-0.5 h-4 w-4 text-violet-600" aria-hidden="true" />
-                    <span><span className="block text-sm font-semibold text-slate-900">Generate a post with AI</span><span className="block text-xs text-slate-600">One post from your strategy, sent for review</span></span>
+                    <Wand2 className="mt-0.5 h-4 w-4 text-indigo" aria-hidden="true" />
+                    <span><span className="block text-sm font-semibold text-foreground">Generate a post with AI</span><span className="block text-xs text-text-soft">One post from your strategy, sent for review</span></span>
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-slate-200" />
+                  <DropdownMenuSeparator className="bg-track" />
                   <DropdownMenuItem asChild>
-                    <Link href="/app/social-media/creative-studio" className={`flex items-center gap-2 py-2 text-sm font-semibold ${MENU_ITEM}`}><Sparkles className="h-4 w-4 text-slate-600" aria-hidden="true" />Open Creative Studio</Link>
+                    <Link href="/app/social-media/creative-studio" className={`flex items-center gap-2 py-2 text-sm font-semibold ${MENU_ITEM}`}><Sparkles className="h-4 w-4 text-text-soft" aria-hidden="true" />Open Creative Studio</Link>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -293,32 +308,41 @@ export function ContentPlanSection({ projectId }) {
           {view === 'calendar' && (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <CalendarNav month={shownMonth} onMonth={(n) => setMonth(shiftMonth(shownMonth, n))} onToday={() => setMonth(monthOf(today))} />
-              <p className="text-sm text-slate-700" data-testid="plan-range">Plan: {rangeLabel}{ended ? ' (ended)' : ''}</p>
+              <p className="text-sm text-text-soft" data-testid="plan-range">Plan: {rangeLabel}{ended ? ' (ended)' : ''}</p>
             </div>
           )}
 
+          {filtered.length > 0 && (
+            <CalendarBulkBar
+              projectId={projectId}
+              items={filtered.filter((i) => !i.href)}
+              selected={new Set([...checked].filter((id) => filtered.some((i) => i.id === id)))}
+              onClearSelection={() => setChecked(new Set())}
+            />
+          )}
+
           {filtered.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-700" data-testid="plan-empty">
+            <p className="rounded-card border border-dashed border-line px-4 py-10 text-center text-sm text-text-soft" data-testid="plan-empty">
               {items.length === 0 ? 'This calendar has no posts.' : `No ${STATUS_GROUPS.find((g) => g.id === status)?.label.toLowerCase() || ''} posts.`}
             </p>
           ) : view === 'list' ? (
-            <CalendarPlanTable items={filtered} selectedId={selectedId} onSelect={onSelect} colors={colors} today={today} />
+            <CalendarPlanTable items={filtered} selectedId={selectedId} onSelect={onSelect} colors={colors} today={today} checked={checked} onCheck={(id) => setChecked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })} />
           ) : (
             <CalendarPlanGrid items={filtered} selectedId={selectedId} onSelect={onSelect} colors={colors} month={shownMonth} range={calendar.config} today={today} />
           )}
-          {others.length > 0 && <p className="text-xs text-slate-600">Also shown: {pluralize(others.length, 'scheduled or published post')} made outside this plan (grey edge). Open one to manage it in Scheduled Posts.</p>}
+          {others.length > 0 && <p className="text-xs text-text-soft">Also shown: {pluralize(others.length, 'scheduled or published post')} made outside this plan (grey edge). Open one to manage it in Scheduled Posts.</p>}
         </>
       )}
 
       {/* one planned post: a centered modal workspace (never a drawer). Keyed by id so another post starts from a clean form. */}
-      {selected && <CalendarItemModal key={selected.id} projectId={projectId} item={selected} onClose={() => setSelectedId(null)} />}
+      {selected && <CalendarItemModal key={selected.id} projectId={projectId} item={selected} resumeSchedule={resumeDraft && resumeDraft.itemId === selected.id ? resumeDraft : null} onClose={() => { setSelectedId(null); setResumeDraft(null) }} />}
       {adding && calendar && <CalendarItemModal key="new-item" projectId={projectId} item={null} onClose={() => setAdding(false)} />}
 
       <Dialog open={generatorOpen} onOpenChange={setGeneratorOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto border-slate-200 bg-white p-3 text-slate-900 sm:max-w-2xl" data-testid="ai-post-dialog">
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-line bg-card p-3 text-foreground sm:max-w-2xl" data-testid="ai-post-dialog">
           <DialogTitle className="sr-only">Generate a post with AI</DialogTitle>
           <DialogDescription className="sr-only">Generate one post from your AI strategy. It is saved as a draft and goes to Content Approvals.</DialogDescription>
-          {strategyState.data ? <SingleAIPostGenerator projectId={projectId} strategyState={strategyState.data} /> : <Skeleton className="h-48 rounded-2xl bg-slate-200" />}
+          {strategyState.data ? <SingleAIPostGenerator projectId={projectId} strategyState={strategyState.data} /> : <Skeleton className="h-48 rounded-card bg-track" />}
         </DialogContent>
       </Dialog>
 

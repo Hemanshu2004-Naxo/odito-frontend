@@ -28,8 +28,8 @@ export function AnalyticsToolbar({ dateRange, onDateRangeChange, platform, onPla
         type="button"
         onClick={handleExport}
         disabled={exportState !== 'idle'}
-        className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors disabled:cursor-not-allowed ${
-          exportState === 'ready' ? 'bg-emerald-600' : 'bg-violet-600 hover:bg-violet-700 active:bg-violet-800 disabled:opacity-80'
+        className={`inline-flex items-center gap-2 rounded-control px-4 py-2.5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed ${
+          exportState === 'ready' ? 'bg-good' : 'bg-ink hover:bg-ink-hover  disabled:opacity-80'
         }`}
       >
         {exportState === 'exporting' && <Loader2 className="h-4 w-4 animate-spin" />}

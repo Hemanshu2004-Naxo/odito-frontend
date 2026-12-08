@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { FacebookAccountCard } from '@/components/social-media/FacebookAccountCard'
 import { InstagramAccountCard } from '@/components/social-media/InstagramAccountCard'
@@ -18,11 +18,28 @@ import {
 } from '@/hooks/useSocialMediaAI'
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
 import { oauthErrorMessage, instagramDiscoveryMessage } from '@/lib/socialMedia/oauthMessages'
+import { loadScheduleResume, resumeHref } from '@/lib/socialMedia/scheduleResume'
+import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
+
+/** "Schedule post" sent the customer here to connect: once the account is connected, the way back to the same post. */
+function ResumeScheduleBanner({ accounts }) {
+  const [resume, setResume] = useState(null)
+  useEffect(() => { setResume(loadScheduleResume()) }, [])
+  if (!resume) return null
+  const ready = !!accounts[resume.platform]?.connected
+  const label = PLATFORM_LABEL[resume.platform] || 'your account'
+  return (
+    <div role="status" data-testid="resume-schedule" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-info-border bg-indigo-surface px-4 py-3 text-sm text-indigo">
+      <span>{ready ? `${label} is connected. Continue scheduling` : `Connect ${label}, then continue scheduling`} &ldquo;{resume.topic || 'your post'}&rdquo;. Your date, time and timezone are kept.</span>
+      {ready && <Link href={resumeHref(resume)} data-testid="resume-schedule-link" className="rounded-control bg-ink px-4 py-2 font-semibold text-white hover:bg-ink-hover">Back to your post</Link>}
+    </div>
+  )
+}
 
 // Scopes the shared Page selector's local theme variables to this module's
 // always-light surface (otherwise it follows the dashboard's dark theme).
 const LIGHT_DIALOG_VARS =
-  '[--background:#ffffff] [--foreground:#0f172a] [--card:#ffffff] [--popover:#ffffff] [--popover-foreground:#0f172a] [--muted:#f1f5f9] [--muted-foreground:#64748b] [--border:#e2e8f0] [--accent:#f5f3ff] [--accent-foreground:#6d28d9] bg-white text-slate-800'
+  '[--background:#ffffff] [--foreground:#0f172a] [--card:#ffffff] [--popover:#ffffff] [--popover-foreground:#0f172a] [--muted:#f1f5f9] [--muted-foreground:#64748b] [--border:#e2e8f0] [--accent:#f5f3ff] [--accent-foreground:#6d28d9] bg-card text-foreground'
 
 const PLATFORM_LABEL = { facebook: 'Facebook', instagram: 'Instagram' }
 
@@ -39,10 +56,10 @@ function GoogleConnectionSection({ projectId }) {
   return (
     <section className="space-y-3" aria-labelledby="gbp-section-title" data-testid="gbp-section">
       <div>
-        <h2 id="gbp-section-title" className="text-lg font-bold tracking-tight text-slate-900">Business data source</h2>
-        <p className="mt-0.5 text-sm text-slate-500">
+        <h2 id="gbp-section-title" className="text-lg font-bold tracking-tight text-foreground">Business data source</h2>
+        <p className="mt-0.5 text-sm text-text-faint">
           Connect Google Business Profile so Odito can read your verified business details. What Odito knows about your business is managed in{' '}
-          <Link href="/app/social-media/business-profile" className="font-medium text-violet-600 hover:text-violet-700">Business Profile</Link>.
+          <Link href="/app/social-media/business-profile" className="font-medium text-indigo hover:text-indigo">Business Profile</Link>.
         </p>
       </div>
       <SocialBusinessProfileBoundary projectId={projectId} query={query}>
@@ -137,10 +154,10 @@ function ConnectAccountsPageContent() {
   if (!activeProjectId) {
     return (
       <div className="flex-1 space-y-6 pb-16">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Connect your accounts</h1>
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center shadow-sm" data-testid="no-project">
-          <p className="text-sm font-semibold text-slate-700">No project selected</p>
-          <p className="mt-1 text-sm text-slate-400">Select or create a project to connect its Facebook and Instagram accounts.</p>
+        <SocialPageHeader title="Connect your accounts" subtitle="Connect and manage the external accounts Odito uses." />
+        <div className="rounded-card border border-line bg-card px-6 py-10 text-center " data-testid="no-project">
+          <p className="text-sm font-semibold text-text-soft">No project selected</p>
+          <p className="mt-1 text-sm text-text-faint">Select or create a project to connect its Facebook and Instagram accounts.</p>
         </div>
       </div>
     )
@@ -148,10 +165,9 @@ function ConnectAccountsPageContent() {
 
   return (
     <div className="flex-1 space-y-6 pb-16">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Connect your accounts</h1>
-        <p className="mt-1 text-sm text-slate-500">Connect and manage the external accounts Odito uses.</p>
-      </div>
+      <SocialPageHeader title="Connect your accounts" subtitle="Connect and manage the external accounts Odito uses." />
+
+      <ResumeScheduleBanner accounts={accounts} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <FacebookAccountCard

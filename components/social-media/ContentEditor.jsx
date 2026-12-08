@@ -5,10 +5,10 @@ import { Check, Loader2, MessageSquareWarning } from 'lucide-react'
 import { pluralize } from '@/lib/pluralize'
 import { ContentField, CONTENT_FIELD_CLASS } from './ContentField'
 
-const GREEN = 'bg-emerald-50 text-emerald-700 border-emerald-200'
-const AMBER = 'bg-amber-50 text-amber-700 border-amber-200'
-const SLATE = 'bg-slate-100 text-slate-600 border-slate-200'
-const SKY = 'bg-sky-50 text-sky-700 border-sky-200'
+const GREEN = 'bg-good-surface text-good-ink border-good-border'
+const AMBER = 'bg-fair-surface text-fair-ink border-fair-border'
+const SLATE = 'bg-track text-text-soft border-line'
+const SKY = 'bg-blue-surface text-blue-ink border-blue-border'
 
 /** Header badge from the backend's approval verdict — never a hardcoded "approved". */
 function badgeFor(post) {
@@ -49,12 +49,12 @@ function ChangesRequestedNotice({ approval }) {
   const c = approval.changesRequested
   if (!c || !approval.needsChanges) return null
   return (
-    <div role="status" data-testid="changes-requested" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm">
-      <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+    <div role="status" data-testid="changes-requested" className="flex items-start gap-3 rounded-tile border border-fair-border bg-fair-surface p-3.5 text-sm">
+      <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0 text-fair-ink" />
       <div className="min-w-0">
-        <p className="font-semibold text-amber-900">{c.stage === 'design' ? 'Design' : 'Content'} changes requested</p>
-        <p className="mt-0.5 whitespace-pre-wrap break-words text-amber-900">{c.reason}</p>
-        <p className="mt-1 text-xs text-amber-700">
+        <p className="font-semibold text-fair-ink">{c.stage === 'design' ? 'Design' : 'Content'} changes requested</p>
+        <p className="mt-0.5 whitespace-pre-wrap break-words text-fair-ink">{c.reason}</p>
+        <p className="mt-1 text-xs text-fair-ink">
           {c.byName ? `${c.byName} · ` : ''}{formatWhen(c.at)}
         </p>
       </div>
@@ -79,9 +79,9 @@ export function ContentEditor({ post, caption, onCaptionChange, dirty, saving, o
   const approvedWarning = post.approval.managed && (post.approval.state === 'design_approved' || post.approval.state === 'content_approved') && editable
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="rounded-card border border-line bg-card p-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-slate-900">Edit content</h2>
+        <h2 className="text-[17px] font-extrabold leading-tight text-foreground">Edit content</h2>
         <span data-testid="approval-badge" className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${badge.className}`}>
           <Check className="h-3.5 w-3.5" />
           {badge.label}
@@ -101,17 +101,17 @@ export function ContentEditor({ post, caption, onCaptionChange, dirty, saving, o
             rows={8}
             disabled={!editable || saving}
             data-testid="caption-input"
-            className={`${CONTENT_FIELD_CLASS} min-h-[12rem] resize-none leading-relaxed disabled:cursor-not-allowed disabled:bg-slate-50`}
+            className={`${CONTENT_FIELD_CLASS} min-h-[12rem] resize-none leading-relaxed disabled:cursor-not-allowed disabled:bg-surface-subtle`}
           />
-          <div id="caption-count" className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-slate-600">
+          <div id="caption-count" className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-text-soft">
             <span data-testid="caption-count">{pluralize(length, 'character')}</span>
             {post.platform === 'facebook' && <span>Facebook shows the first {FACEBOOK_FEED_CHARS} characters in the feed</span>}
           </div>
           {feed && !wide && (
-            <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700" data-testid="feed-preview">
-              <span className="font-semibold text-slate-900">Shown in feed: </span>
+            <p className="mt-2 rounded-control border border-line bg-surface-subtle px-3 py-2 text-xs text-text-soft" data-testid="feed-preview">
+              <span className="font-semibold text-foreground">Shown in feed: </span>
               <span className="whitespace-pre-wrap">{feed}</span>
-              <span className="font-semibold text-slate-500"> … See more</span>
+              <span className="font-semibold text-text-faint"> … See more</span>
             </p>
           )}
         </ContentField>
@@ -119,23 +119,23 @@ export function ContentEditor({ post, caption, onCaptionChange, dirty, saving, o
         <div className={wide ? 'flex min-w-0 flex-col gap-4' : 'contents'}>
         {wide && <ChangesRequestedNotice approval={post.approval} />}
         {feed && wide && (
-          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700" data-testid="feed-preview">
-            <span className="font-semibold text-slate-900">Shown in feed: </span>
+          <p className="rounded-control border border-line bg-surface-subtle px-3 py-2 text-xs text-text-soft" data-testid="feed-preview">
+            <span className="font-semibold text-foreground">Shown in feed: </span>
             <span className="whitespace-pre-wrap">{feed}</span>
-            <span className="font-semibold text-slate-500"> … See more</span>
+            <span className="font-semibold text-text-faint"> … See more</span>
           </p>
         )}
 
-        {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-control border border-poor-border bg-poor-surface px-3 py-2 text-sm text-poor-ink">{error}</p>}
 
         {editable && (
           <div className={`flex items-center gap-2 ${wide ? 'justify-start' : 'justify-end'}`}>
-            {dirty && <span className="text-xs text-slate-600">Unsaved changes</span>}
+            {dirty && <span className="text-xs text-text-soft">Unsaved changes</span>}
             <button
               type="button"
               onClick={onSave}
               disabled={!dirty || saving}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-control border border-line bg-card px-4 py-2 text-sm font-semibold text-text-soft transition-colors hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               {saving ? 'Saving…' : 'Save changes'}

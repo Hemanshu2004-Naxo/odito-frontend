@@ -9,12 +9,12 @@ import { SocialMediaImage } from './SocialMediaImage'
 export function SchedulePreview({ post, accountName }) {
   const slides = Array.isArray(post.media) ? post.media.length : 0
   return (
-    <div className="flex gap-3 rounded-xl border border-slate-200 bg-white p-2.5" data-testid="schedule-preview">
+    <div className="flex gap-3 rounded-tile border border-line bg-card p-2.5" data-testid="schedule-preview">
       {post.imageSrc && (
-        <div className="relative w-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+        <div className="relative w-20 shrink-0 overflow-hidden rounded-control bg-track">
           <SocialMediaImage src={post.imageSrc} alt="" className="aspect-[4/5] w-full" imgClassName="object-contain" />
           {slides > 1 && (
-            <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded-full bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-white" data-testid="schedule-preview-slides">
+            <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded-full bg-ink/80 px-1.5 py-0.5 text-[10px] font-bold text-white" data-testid="schedule-preview-slides">
               <GalleryHorizontalEnd className="h-2.5 w-2.5" aria-hidden />{slides}
             </span>
           )}
@@ -26,11 +26,11 @@ export function SchedulePreview({ post, accountName }) {
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0b2a52] text-[10px] font-bold text-white">
               {accountName.trim().charAt(0).toUpperCase()}
             </span>
-            <span className="truncate text-xs font-semibold text-slate-800">{accountName}</span>
+            <span className="truncate text-xs font-semibold text-foreground">{accountName}</span>
           </div>
         )}
-        <p className="line-clamp-3 break-words text-xs leading-relaxed text-slate-600">{post.title}</p>
-        {slides > 1 && <p className="text-[11px] font-medium text-slate-500">Carousel · {slides} slides</p>}
+        <p className="line-clamp-3 break-words text-xs leading-relaxed text-text-soft">{post.title}</p>
+        {slides > 1 && <p className="text-[11px] font-medium text-text-faint">Carousel · {slides} slides</p>}
       </div>
     </div>
   )

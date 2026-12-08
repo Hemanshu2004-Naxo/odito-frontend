@@ -11,7 +11,7 @@ import {
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
 import { IMAGE_ACCEPT, PRODUCT_MAX, imageFileProblem } from '@/lib/socialMedia/catalog'
 
-const ICON_BUTTON = 'inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40'
+const ICON_BUTTON = 'inline-flex h-8 w-8 items-center justify-center rounded-control border border-line bg-card text-text-soft  transition-colors hover:bg-surface-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40'
 
 /**
  * A product's images: upload (several at once, one after another, each with its own progress), choose the primary
@@ -109,8 +109,8 @@ export function ProductImageManager({ projectId, productId }) {
     <div data-testid="product-images">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-slate-700">Product images</p>
-          <p className="text-xs text-slate-400" data-testid="product-images-count">{images.length} of {PRODUCT_MAX.images} · JPEG, PNG or WEBP, up to 8 MB each</p>
+          <p className="text-sm font-medium text-text-soft">Product images</p>
+          <p className="text-xs text-text-faint" data-testid="product-images-count">{images.length} of {PRODUCT_MAX.images} · JPEG, PNG or WEBP, up to 8 MB each</p>
         </div>
         <button type="button" onClick={() => pickRef.current?.click()} disabled={busy || full} className={SECONDARY_BUTTON}>
           <ImagePlus className="h-4 w-4" /> Upload images
@@ -122,20 +122,20 @@ export function ProductImageManager({ projectId, productId }) {
       {uploads.length > 0 && (
         <ul className="mt-3 space-y-2" data-testid="product-uploads" aria-live="polite">
           {uploads.map((u) => (
-            <li key={u.key} className={`rounded-lg border px-3 py-2 text-sm ${u.error ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-slate-50'}`}>
+            <li key={u.key} className={`rounded-control border px-3 py-2 text-sm ${u.error ? 'border-poor-border bg-poor-surface' : 'border-line bg-surface-subtle'}`}>
               <div className="flex items-center justify-between gap-3">
-                <span className="min-w-0 truncate text-slate-700">{u.name}</span>
+                <span className="min-w-0 truncate text-text-soft">{u.name}</span>
                 {u.error ? (
-                  <button type="button" onClick={() => setUploads((list) => list.filter((x) => x.key !== u.key))} className="shrink-0 text-xs font-medium text-red-600 hover:text-red-700" aria-label={`Dismiss ${u.name}`}>Dismiss</button>
+                  <button type="button" onClick={() => setUploads((list) => list.filter((x) => x.key !== u.key))} className="shrink-0 text-xs font-medium text-poor-ink hover:text-poor-ink" aria-label={`Dismiss ${u.name}`}>Dismiss</button>
                 ) : (
-                  <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-slate-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {u.progress >= 100 ? 'Processing…' : `${u.progress}%`}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-text-faint"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {u.progress >= 100 ? 'Processing…' : `${u.progress}%`}</span>
                 )}
               </div>
               {u.error ? (
-                <p role="alert" className="mt-1 text-xs text-red-700">{u.error}</p>
+                <p role="alert" className="mt-1 text-xs text-poor-ink">{u.error}</p>
               ) : (
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label={`Uploading ${u.name}`} aria-valuenow={u.progress} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="h-full rounded-full bg-violet-500 transition-all" style={{ width: `${u.progress}%` }} />
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track" role="progressbar" aria-label={`Uploading ${u.name}`} aria-valuenow={u.progress} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full rounded-full bg-indigo transition-all" style={{ width: `${u.progress}%` }} />
                 </div>
               )}
             </li>
@@ -146,19 +146,19 @@ export function ProductImageManager({ projectId, productId }) {
       <ErrorNote className="mt-3">{actionError}</ErrorNote>
 
       {query.isError && !product ? (
-        <p role="alert" className="mt-3 text-sm text-red-600">Couldn&apos;t load the images. {describeApiError(query.error, '').message}</p>
+        <p role="alert" className="mt-3 text-sm text-poor-ink">Couldn&apos;t load the images. {describeApiError(query.error, '').message}</p>
       ) : images.length === 0 ? (
-        <div className="mt-3 rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center" data-testid="product-images-empty">
-          <p className="text-sm font-semibold text-slate-700">No images yet.</p>
-          <p className="mt-0.5 text-sm text-slate-400">Add a main product photo, then packaging or lifestyle shots.</p>
+        <div className="mt-3 rounded-tile border border-dashed border-line px-4 py-8 text-center" data-testid="product-images-empty">
+          <p className="text-sm font-semibold text-text-soft">No images yet.</p>
+          <p className="mt-0.5 text-sm text-text-faint">Add a main product photo, then packaging or lifestyle shots.</p>
         </div>
       ) : (
         <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="product-images-grid">
           {images.map((img, index) => (
             <li key={img.mediaId} className="flex flex-col gap-2" data-testid={`product-image-${img.mediaId}`}>
-              <SocialMediaImage src={img.url} alt={img.altText || product.name} className="aspect-square rounded-xl border border-slate-200">
+              <SocialMediaImage src={img.url} alt={img.altText || product.name} className="aspect-square rounded-tile border border-line">
                 {img.isPrimary && (
-                  <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-violet-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow" data-testid="primary-badge">
+                  <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold text-white shadow" data-testid="primary-badge">
                     <Star className="h-3 w-3 fill-current" /> Primary
                   </span>
                 )}
@@ -172,7 +172,7 @@ export function ProductImageManager({ projectId, productId }) {
                 aria-label={`Description for image ${index + 1}`}
                 onBlur={(e) => saveAlt(img, e.target.value)}
                 disabled={busy}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100 disabled:opacity-60"
+                className="w-full rounded-control border border-line bg-card px-2 py-1.5 text-xs text-text-soft placeholder:text-text-faint focus:border-indigo focus:outline-none focus:ring-2 focus:ring-indigo/20 disabled:opacity-60"
               />
               <div className="flex items-center gap-1.5">
                 <button type="button" onClick={() => move(index, -1)} disabled={busy || index === 0} className={ICON_BUTTON} aria-label={`Move image ${index + 1} earlier`}><ArrowLeft className="h-4 w-4" /></button>
@@ -181,13 +181,13 @@ export function ProductImageManager({ projectId, productId }) {
                   <button type="button" onClick={() => makePrimary(img)} disabled={busy} className={ICON_BUTTON} aria-label={`Make image ${index + 1} the primary image`} title="Make primary"><Star className="h-4 w-4" /></button>
                 )}
                 <button type="button" onClick={() => { setReplaceTarget(img); replaceRef.current?.click() }} disabled={busy} className={ICON_BUTTON} aria-label={`Replace image ${index + 1}`} title="Replace"><RefreshCw className="h-4 w-4" /></button>
-                <button type="button" onClick={() => { remove.reset(); setRemoving(img) }} disabled={busy} className={`${ICON_BUTTON} ml-auto text-red-600 hover:text-red-700`} aria-label={`Remove image ${index + 1}`} title="Remove"><Trash2 className="h-4 w-4" /></button>
+                <button type="button" onClick={() => { remove.reset(); setRemoving(img) }} disabled={busy} className={`${ICON_BUTTON} ml-auto text-poor-ink hover:text-poor-ink`} aria-label={`Remove image ${index + 1}`} title="Remove"><Trash2 className="h-4 w-4" /></button>
               </div>
             </li>
           ))}
         </ul>
       )}
-      {busy && !uploading && <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400" role="status"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving…</p>}
+      {busy && !uploading && <p className="mt-2 flex items-center gap-1.5 text-xs text-text-faint" role="status"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving…</p>}
 
       <ConfirmActionDialog
         open={!!removing}

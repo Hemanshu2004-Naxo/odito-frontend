@@ -2,6 +2,7 @@
 
 import { ContentPlanSection } from '@/components/social-media/ContentPlanSection'
 import { useProject } from '@/contexts/ProjectContext'
+import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
 
 /**
  * Social Media AI - Content Calendar: ONE calendar of every post on its date. The plan Odito writes from the AI strategy and the real
@@ -14,15 +15,12 @@ export default function ContentCalendarPage() {
 
   return (
     <div className="flex-1 space-y-6 pb-16">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Content Calendar</h1>
-        <p className="mt-1 text-sm text-slate-700">Every planned, scheduled and published post, on its date.</p>
-      </div>
+      <SocialPageHeader title="Content Calendar" subtitle="Every planned, scheduled and published post, on its date." />
 
       {!activeProjectId ? (
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center shadow-sm" data-testid="no-project">
-          <p className="text-sm font-semibold text-slate-900">No project selected</p>
-          <p className="mt-1 text-sm text-slate-700">Select or create a project to see its calendar.</p>
+        <div className="rounded-card border border-line bg-card px-6 py-10 text-center " data-testid="no-project">
+          <p className="text-sm font-semibold text-foreground">No project selected</p>
+          <p className="mt-1 text-sm text-text-soft">Select or create a project to see its calendar.</p>
         </div>
       ) : (
         <ContentPlanSection projectId={activeProjectId} />

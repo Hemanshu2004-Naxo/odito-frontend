@@ -119,7 +119,7 @@ describe('AI Strategy v2 — a compact strategic document', () => {
     view()
     const card = screen.getByTestId('section-competitors')
     expect(within(card).getByTestId('competitors-none')).toHaveTextContent('No competitor data provided.')
-    expect(within(card).getByRole('link', { name: 'Add competitors in Settings › Brand kit' })).toHaveAttribute('href', '/app/social-media/settings?tab=brand-kit')
+    expect(within(card).getByRole('link', { name: /Add competitors above/ })).toHaveAttribute('href', '#strategy-inputs') // the inputs card on the same page
     expect(card).not.toHaveTextContent('What to do differently')
   })
 
@@ -174,7 +174,7 @@ describe('AI Strategy v2 — a compact strategic document', () => {
   it('missing audience / goals are stated plainly, never filled in; the audience note links to where to add them', () => {
     view(strategyBodyV2({ audience: { primaryAudience: '', secondaryAudiences: [], painPoints: [], needs: [], motivations: [], buyingTriggers: [], objections: [], interests: [] }, goals: [] }))
     expect(screen.getByTestId('audience-missing')).toHaveTextContent('No audience has been defined, so none is assumed')
-    expect(within(screen.getByTestId('audience-missing')).getByRole('link', { name: 'Brand kit' })).toHaveAttribute('href', '/app/social-media/settings?tab=brand-kit')
+    expect(within(screen.getByTestId('audience-missing')).getByRole('link', { name: 'Business Profile' })).toHaveAttribute('href', '/app/social-media/business-profile#bp-audience')
     expect(screen.getByTestId('goals-missing')).toBeInTheDocument()
     expect(within(screen.getByTestId('section-audience')).queryByRole('button', { name: 'Show details' })).not.toBeInTheDocument()
     expect(screen.getByTestId('overview-primary-audience')).toHaveTextContent('Not defined yet')
@@ -230,7 +230,7 @@ describe('AI Strategy page — calendar hand-off', () => {
     await load(strategyBodyV2())
     const cta = await screen.findByTestId('create-calendar-cta')
     expect(cta).toHaveAttribute('href', '/app/social-media/content-calendar')
-    expect(cta).toHaveTextContent('Generate Content Calendar')
+    expect(cta).toHaveTextContent('Create content calendar')
     expect(screen.getByTestId('regenerate-strategy')).toHaveTextContent('Regenerate strategy')
   })
 

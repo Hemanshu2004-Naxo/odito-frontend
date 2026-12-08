@@ -11,7 +11,7 @@ export function SettingsTabs({ tabs, activeTab, onChange }) {
             onClick={() => onChange(tab.id)}
             aria-pressed={active}
             className={`shrink-0 whitespace-nowrap border-b-2 pb-3 pt-1 text-sm font-semibold transition-colors ${
-              active ? 'border-violet-600 text-violet-700' : 'border-transparent text-slate-500 hover:text-slate-700'
+ active ? 'border-indigo text-indigo' : 'border-transparent text-text-faint hover:text-text-soft'
             }`}
           >
             {tab.label}

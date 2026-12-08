@@ -10,19 +10,19 @@ function BriefRow({ icon, label, value, wrap = false, testId, wide = false }) {
   if (wide) {
     // one fact as a column of a horizontal row: label above, value below
     return (
-      <div className="min-w-0 border-slate-100 py-1 @min-[900px]/main:border-l @min-[900px]/main:pl-4 @min-[900px]/main:first:border-l-0 @min-[900px]/main:first:pl-0" data-testid={testId}>
-        <span className="flex items-center gap-1.5 text-xs text-slate-500">{icon}{label}</span>
-        <span className="mt-0.5 block break-words text-sm font-semibold text-slate-900">{value}</span>
+      <div className="min-w-0 border-line-row py-1 @min-[900px]/main:border-l @min-[900px]/main:pl-4 @min-[900px]/main:first:border-l-0 @min-[900px]/main:first:pl-0" data-testid={testId}>
+        <span className="flex items-center gap-1.5 text-xs text-text-faint">{icon}{label}</span>
+        <span className="mt-0.5 block break-words text-sm font-semibold text-foreground">{value}</span>
       </div>
     )
   }
   return (
-    <div className={`flex justify-between gap-3 border-b border-slate-100 py-2.5 last:border-0 ${wrap ? 'flex-col items-start sm:flex-row' : 'items-center'}`} data-testid={testId}>
-      <span className="flex shrink-0 items-center gap-2 text-sm text-slate-600">
+    <div className={`flex justify-between gap-3 border-b border-line-row py-2.5 last:border-0 ${wrap ? 'flex-col items-start sm:flex-row' : 'items-center'}`} data-testid={testId}>
+      <span className="flex shrink-0 items-center gap-2 text-sm text-text-soft">
         {icon}
         {label}
       </span>
-      <span className={`text-sm font-semibold text-slate-900 ${wrap ? 'break-words sm:text-right' : 'truncate'}`}>{value}</span>
+      <span className={`text-sm font-semibold text-foreground ${wrap ? 'break-words sm:text-right' : 'truncate'}`}>{value}</span>
     </div>
   )
 }
@@ -50,8 +50,8 @@ export function PostBrief({ post, plannedDate = null, wide = false }) {
   const pillar = origin?.contentPillar || null
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5" data-testid="post-brief">
-      <h2 className="text-base font-bold text-slate-900">Post brief</h2>
+    <div className="rounded-card border border-line bg-card p-5" data-testid="post-brief">
+      <h2 className="text-[17px] font-extrabold leading-tight text-foreground">Post brief</h2>
       <div className={wide ? 'mt-3 grid grid-cols-2 gap-3 @min-[900px]/main:grid-cols-5' : 'mt-3 flex flex-col'}>
         {platform && (
           <BriefRow
@@ -61,8 +61,8 @@ export function PostBrief({ post, plannedDate = null, wide = false }) {
             value={platform.label}
           />
         )}
-        <BriefRow wide={wide} icon={<FormatIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />} label="Format" value={post.format} />
-        <BriefRow wide={wide} icon={<DateIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />} label="Planned date" value={plannedLabel(post, plannedDate)} testId="brief-planned-date" wrap />
+        <BriefRow wide={wide} icon={<FormatIcon className="h-4 w-4 text-text-faint" aria-hidden="true" />} label="Format" value={post.format} />
+        <BriefRow wide={wide} icon={<DateIcon className="h-4 w-4 text-text-faint" aria-hidden="true" />} label="Planned date" value={plannedLabel(post, plannedDate)} testId="brief-planned-date" wrap />
         {pillar && <BriefRow wide={wide} label="Content pillar" value={pillar} wrap />}
         {a.managed && a.submittedByName && <BriefRow wide={wide} label="Submitted by" value={a.submittedByName} />}
       </div>
@@ -73,7 +73,7 @@ export function PostBrief({ post, plannedDate = null, wide = false }) {
         aria-expanded={open}
         aria-controls={region}
         data-testid="brief-details-toggle"
-        className="mt-2 inline-flex items-center gap-1 rounded text-sm font-semibold text-violet-700 hover:text-violet-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+        className="mt-2 inline-flex items-center gap-1 rounded text-sm font-semibold text-indigo hover:text-indigo focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo/40"
       >
         <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
         Details

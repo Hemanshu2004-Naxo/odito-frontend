@@ -1,216 +1,81 @@
 "use client";
 
 import React from 'react';
+import { MapPin, Globe, Phone, Star } from 'lucide-react';
 
 /**
  * BusinessCard Component
- * 
- * Displays a single business result with selection options
- * Used in the business verification flow of ARIAChat
+ *
+ * One Google Places result in ARIAChat's business verification step.
+ * Styled with theme tokens (styles/components/chat.css, .biz-card*) so it
+ * reads on both the light and dark onboarding themes. Every detail row is
+ * rendered only when that field has a real value: no bare icons, no blank
+ * lines for a missing phone/address/rating.
  */
 
-const BusinessCard = ({ 
-  business, 
-  onSelect, 
-  onShowMore, 
-  onNone,
-  isBestMatch = false 
-}) => {
-  const {
-    name,
-    address,
-    rating,
-    reviewCount,
-    website,
-    phone,
-    rankingScore
-  } = business;
+const clean = (v) => (typeof v === 'string' ? v.trim() : '');
 
-  const renderStars = (rating) => {
-    const fullStars = Math.floor(rating);
-    const hasHalfStar = rating % 1 >= 0.5;
-    const stars = [];
+export const displayAddress = (business) => {
+  const address = clean(business?.address);
+  if (address) return address;
+  return [business?.city, business?.state, business?.country].map(clean).filter(Boolean).join(', ');
+};
 
-    for (let i = 0; i < fullStars; i++) {
-      stars.push(<span key={i} className="text-yellow-400">★</span>);
-    }
+export const displayWebsite = (website) =>
+  clean(website).replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
 
-    if (hasHalfStar && fullStars < 5) {
-      stars.push(<span key="half" className="text-yellow-400">☆</span>);
-    }
-
-    const emptyStars = 5 - Math.ceil(rating);
-    for (let i = 0; i < emptyStars; i++) {
-      stars.push(<span key={`empty-${i}`} className="text-gray-300">★</span>);
-    }
-
-    return stars;
-  };
+const BusinessCard = ({ business, onSelect, isBestMatch = false }) => {
+  const name = clean(business?.name);
+  const address = displayAddress(business);
+  const website = clean(business?.website);
+  const phone = clean(business?.phone);
+  const rating = Number(business?.rating);
+  const hasRating = Number.isFinite(rating) && rating > 0;
+  const reviewCount = Number(business?.reviewCount);
 
   return (
-    <div className={`business-card ${isBestMatch ? 'best-match' : ''}`} style={{
-      background: 'rgba(255, 255, 255, 0.05)',
-      border: isBestMatch ? '2px solid var(--grad1)' : '1px solid rgba(255, 255, 255, 0.1)',
-      borderRadius: '12px',
-      padding: '16px',
-      marginBottom: '12px',
-      position: 'relative'
-    }}>
-      {isBestMatch && (
-        <div style={{
-          position: 'absolute',
-          top: '-8px',
-          left: '16px',
-          background: 'var(--grad1)',
-          color: 'white',
-          padding: '4px 12px',
-          borderRadius: '12px',
-          fontSize: '12px',
-          fontWeight: '600'
-        }}>
-          Best Match
-        </div>
+    <div className={`biz-card${isBestMatch ? ' biz-card--best' : ''}`} data-testid="business-card">
+      {isBestMatch && <span className="biz-card-badge">Best match</span>}
+
+      <h3 className="biz-card-name">{name || displayWebsite(website) || 'Unnamed business'}</h3>
+
+      {(address || website || phone || hasRating) && (
+        <ul className="biz-card-details">
+          {address && (
+            <li>
+              <MapPin size={14} aria-hidden="true" />
+              <span>{address}</span>
+            </li>
+          )}
+          {hasRating && (
+            <li>
+              <Star size={14} aria-hidden="true" className="biz-card-star" />
+              <span>
+                {rating.toFixed(1)}
+                {Number.isFinite(reviewCount) && reviewCount > 0 && ` (${reviewCount.toLocaleString()} reviews)`}
+              </span>
+            </li>
+          )}
+          {website && (
+            <li>
+              <Globe size={14} aria-hidden="true" />
+              <a href={website} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                {displayWebsite(website)}
+              </a>
+            </li>
+          )}
+          {phone && (
+            <li>
+              <Phone size={14} aria-hidden="true" />
+              <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a>
+            </li>
+          )}
+        </ul>
       )}
 
-      <div style={{ marginBottom: '12px' }}>
-        <h3 style={{
-          color: 'white',
-          fontSize: '16px',
-          fontWeight: '600',
-          margin: '0 0 4px 0',
-          lineHeight: '1.3'
-        }}>
-          {name}
-        </h3>
-        
-        <p style={{
-          color: 'rgba(255, 255, 255, 0.7)',
-          fontSize: '14px',
-          margin: '0 0 8px 0',
-          lineHeight: '1.4'
-        }}>
-          {address}
-        </p>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            {renderStars(rating)}
-          </div>
-          <span style={{
-            color: 'rgba(255, 255, 255, 0.7)',
-            fontSize: '12px'
-          }}>
-            {rating?.toFixed(1)} {reviewCount > 0 && `(${reviewCount} reviews)`}
-          </span>
-        </div>
-
-        {website && (
-          <div style={{ marginBottom: '4px' }}>
-            <a 
-              href={website} 
-              target="_blank" 
-              rel="noopener noreferrer"
-              style={{
-                color: 'var(--grad1)',
-                fontSize: '13px',
-                textDecoration: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px'
-              }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              🌐 {website.replace(/^https?:\/\//, '')}
-            </a>
-          </div>
-        )}
-
-        {phone && (
-          <div style={{
-            color: 'rgba(255, 255, 255, 0.6)',
-            fontSize: '13px',
-            marginBottom: '4px'
-          }}>
-            📞 {phone}
-          </div>
-        )}
-
-        {rankingScore && (
-          <div style={{
-            position: 'absolute',
-            top: '16px',
-            right: '16px',
-            background: 'rgba(255, 255, 255, 0.1)',
-            padding: '2px 8px',
-            borderRadius: '8px',
-            fontSize: '11px',
-            color: 'rgba(255, 255, 255, 0.6)'
-          }}>
-            Match: {Math.round(rankingScore * 100)}%
-          </div>
-        )}
-      </div>
-
-      <div style={{ 
-        display: 'flex', 
-        gap: '8px', 
-        flexWrap: 'wrap',
-        marginTop: '12px'
-      }}>
-        <button
-          onClick={() => onSelect(business)}
-          style={{
-            background: 'var(--grad1)',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-            padding: '8px 16px',
-            fontSize: '13px',
-            fontWeight: '500',
-            cursor: 'pointer',
-            flex: '1',
-            minWidth: '120px'
-          }}
-        >
-          Yes, this is my business
-        </button>
-
-        {onShowMore && (
-          <button
-            onClick={onShowMore}
-            style={{
-              background: 'rgba(255, 255, 255, 0.1)',
-              color: 'white',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              borderRadius: '6px',
-              padding: '8px 16px',
-              fontSize: '13px',
-              cursor: 'pointer',
-              flex: '0 0 auto'
-            }}
-          >
-            Show more
-          </button>
-        )}
-
-        {onNone && (
-          <button
-            onClick={onNone}
-            style={{
-              background: 'transparent',
-              color: 'rgba(255, 255, 255, 0.6)',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              borderRadius: '6px',
-              padding: '8px 16px',
-              fontSize: '13px',
-              cursor: 'pointer',
-              flex: '0 0 auto'
-            }}
-          >
-            None of these
-          </button>
-        )}
-      </div>
+      <button type="button" className="chat-button chat-button--primary biz-card-select" onClick={() => onSelect?.(business)}>
+        Yes, this is my business
+      </button>
     </div>
   );
 };

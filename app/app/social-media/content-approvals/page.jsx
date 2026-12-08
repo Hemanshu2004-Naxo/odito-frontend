@@ -27,6 +27,7 @@ import {
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
 import { mapPublicationToApprovalPost, captionKey } from '@/lib/socialMedia/postMapper'
 import { APPROVAL_TABS } from '@/lib/socialMediaAIDummyData'
+import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
 
 const VALID_TAB_IDS = new Set(APPROVAL_TABS.map((tab) => tab.id))
 
@@ -285,10 +286,10 @@ function ContentApprovalsContent() {
   if (!activeProjectId) {
     return (
       <div className="flex-1 space-y-6 pb-16">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Content Approvals</h1>
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center shadow-sm" data-testid="no-project">
-          <p className="text-sm font-semibold text-slate-700">No project selected</p>
-          <p className="mt-1 text-sm text-slate-400">Select or create a project to review its posts.</p>
+        <SocialPageHeader title="Content Approvals" subtitle="Approve the words, then the design, before anything is scheduled" />
+        <div className="rounded-card border border-line bg-card px-6 py-10 text-center " data-testid="no-project">
+          <p className="text-sm font-semibold text-text-soft">No project selected</p>
+          <p className="mt-1 text-sm text-text-faint">Select or create a project to review its posts.</p>
         </div>
       </div>
     )
@@ -298,10 +299,7 @@ function ContentApprovalsContent() {
 
   return (
     <div className="flex-1 space-y-6 pb-16">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Content Approvals</h1>
-        <p className="mt-1 text-sm text-slate-500">Approve the words, then the design, before anything is scheduled</p>
-      </div>
+      <SocialPageHeader title="Content Approvals" subtitle="Approve the words, then the design, before anything is scheduled" />
 
       <ApprovalTabs tabs={APPROVAL_TABS} activeTab={activeTab} onChange={handleTabChange} counts={tabCounts} />
 
@@ -377,13 +375,13 @@ function ContentApprovalsContent() {
           />
         </>
       ) : (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-16 text-center" data-testid="approvals-empty">
-          <p className="text-base font-semibold text-slate-800">{empty.title}</p>
-          <p className="text-sm text-slate-500">{empty.message}</p>
+        <div className="flex flex-col items-center gap-2 rounded-card border border-line bg-card px-4 py-16 text-center" data-testid="approvals-empty">
+          <p className="text-base font-semibold text-foreground">{empty.title}</p>
+          <p className="text-sm text-text-faint">{empty.message}</p>
         </div>
       )}
 
-      {list.truncated && <p className="text-xs text-slate-400">Showing the first 500 posts.</p>}
+      {list.truncated && <p className="text-xs text-text-faint">Showing the first 500 posts.</p>}
 
       <RequestChangesDialog
         open={changesStage !== null}

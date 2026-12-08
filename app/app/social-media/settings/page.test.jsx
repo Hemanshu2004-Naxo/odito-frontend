@@ -86,17 +86,18 @@ describe('Settings — application configuration plus the Brand kit (business in
     expect(screen.getByRole('button', { name: 'Publishing' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('the Brand kit tab shows the full Brand Kit (logo, identity, strategy, messaging, colours, fonts, preview) — and no business information', async () => {
+  it('the Brand kit tab shows Look, Sound, Advanced and the preview with ONE Save — and no business information', async () => {
     api.getSocialApprovalSettings.mockResolvedValue(settings())
     renderWithClient(<SocialMediaSettingsPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Brand kit' }))
     const kit = await screen.findByTestId('brand-kit')
-    for (const id of ['brand-logo', 'editor-identity', 'editor-strategy', 'editor-messaging', 'editor-brand', 'brand-preview']) {
-      expect(within(kit).getAllByTestId(id), id).toHaveLength(1)
-    }
+    for (const id of ['brand-logo', 'brandkit-look', 'brandkit-sound', 'brandkit-advanced']) expect(within(kit).getAllByTestId(id), id).toHaveLength(1)
+    expect(within(kit).getAllByTestId('brand-preview').length).toBeGreaterThanOrEqual(1) // beside the form on desktop, under Look on mobile
+    expect(within(kit).getAllByRole('button', { name: 'Save changes' })).toHaveLength(1)
     expect(within(kit).getByLabelText('Heading font')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Business name')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('editor-overrides')).not.toBeInTheDocument()
+    for (const gone of ['Business name', 'Brand name', 'Brand description', 'Other audiences', 'Goals', 'Content pillars', 'Key messages', 'Brand personality']) {
+      expect(screen.queryByLabelText(gone), gone).not.toBeInTheDocument()
+    }
     expect(api.getSocialBusinessProfile).toHaveBeenCalledWith('proj-1')
   })
 
@@ -140,11 +141,13 @@ describe('Settings — application configuration plus the Brand kit (business in
     expect(api.updateSocialBusinessProfile).not.toHaveBeenCalled()
   })
 
-  it('the approval rules appear once (they used to be repeated under the Brand kit tab) and a link says where the business details went', async () => {
+  it('the approval rules appear once (they used to be repeated under the Brand kit tab) and ONE link says where the business details went', async () => {
     api.getSocialApprovalSettings.mockResolvedValue(settings())
     renderWithClient(<SocialMediaSettingsPage />)
     await waitFor(() => expect(sw('Content approval required')).not.toBeDisabled())
     expect(screen.getAllByRole('switch', { name: 'Content approval required' })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Business Profile' })).toHaveAttribute('href', '/app/social-media/business-profile')
+    const links = screen.getAllByRole('link').filter((a) => a.getAttribute('href') === '/app/social-media/business-profile')
+    expect(links).toHaveLength(1) // the Business profile card (the duplicate "Looking for your business details" line is gone)
+    expect(screen.queryByTestId('settings-profile-hint')).not.toBeInTheDocument()
   })
 })

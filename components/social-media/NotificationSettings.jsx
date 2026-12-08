@@ -13,21 +13,21 @@ export function NotificationSettings() {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="text-base font-bold text-slate-900">Notifications</h2>
-      <p className="mt-1 text-sm text-slate-500">Choose what Social Media AI should notify you about.</p>
+    <div className="rounded-card border border-line bg-card p-5 ">
+      <h2 className="text-base font-bold text-foreground">Notifications</h2>
+      <p className="mt-1 text-sm text-text-faint">Choose what Social Media AI should notify you about.</p>
 
-      <div className="mt-4 flex flex-col divide-y divide-slate-100">
+      <div className="mt-4 flex flex-col divide-y divide-line-row">
         {items.map((item) => (
           <div key={item.id} className="flex items-start justify-between gap-4 py-3.5">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-800">{item.label}</p>
-              <p className="text-sm text-slate-500">{item.description}</p>
+              <p className="text-sm font-semibold text-foreground">{item.label}</p>
+              <p className="text-sm text-text-faint">{item.description}</p>
             </div>
             <Switch
               checked={item.enabled}
               onCheckedChange={() => toggle(item.id)}
-              className="mt-0.5 shrink-0 data-[state=checked]:bg-emerald-500 data-[state=unchecked]:bg-slate-200 [&>span]:bg-white"
+              className="mt-0.5 shrink-0 data-[state=checked]:bg-good data-[state=unchecked]:bg-track [&>span]:bg-card"
             />
           </div>
         ))}

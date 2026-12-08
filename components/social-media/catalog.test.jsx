@@ -53,7 +53,7 @@ describe('Business type', () => {
     load()
     renderSettings()
     const section = await screen.findByTestId('business-model')
-    expect(within(section).getByText('What type of business do you run?')).toBeInTheDocument()
+    expect(within(section).getByText('Business type')).toBeInTheDocument() // a required Essentials field on Business Profile
     expect(within(section).getByText('Service-based')).toBeInTheDocument()
     expect(within(section).getByText('Your business primarily provides services to customers.')).toBeInTheDocument()
     expect(within(section).getByText('Product-based')).toBeInTheDocument()
@@ -84,6 +84,7 @@ describe('Business type', () => {
     expect(screen.queryByTestId('product-catalog')).not.toBeInTheDocument()
     expect(screen.queryByTestId('catalog-choose-model')).not.toBeInTheDocument()
     await waitFor(() => expect(within(screen.getByTestId('business-model')).getByRole('radio', { name: /Service-based/ })).toBeChecked())
+    fireEvent.click(screen.getByRole('button', { name: 'How Social AI sees your business' }))
     expect(screen.getByTestId('fact-model-value')).toHaveTextContent('Service-based')
     expect(within(screen.getByTestId('fact-model')).getByTestId('source-badge')).toHaveAttribute('data-source', 'social_override')
   })
@@ -613,7 +614,7 @@ describe('Product images', () => {
 describe('Brand kit — logo upload', () => {
   const ownLogo = (over = {}) => ({ logo: fact('https://media.example/storage/social_media/proj-1/logo.png', 'social_override', '2026-10-09T10:00:00.000Z', 'user_upload'), ...over })
 
-  it('uploads the chosen file for the project, shows progress, and the logo becomes "User provided"', async () => {
+  it('uploads the chosen file for the project, shows progress, and the logo becomes "Edited by you"', async () => {
     load({ google: true, media: { logo: fact('https://g.example/logo.jpg', 'google_business_profile') } })
     let report
     let finish
@@ -632,7 +633,7 @@ describe('Brand kit — logo upload', () => {
     await act(async () => { finish(after) })
     await waitFor(() => expect(within(screen.getByTestId('brand-logo')).getByTestId('source-badge')).toHaveAttribute('data-source', 'social_override'))
     const updated = screen.getByTestId('brand-logo')
-    expect(within(updated).getByText('User provided')).toBeInTheDocument()
+    expect(within(updated).getByText('Edited by you')).toBeInTheDocument()
     expect(within(updated).getByText(/You uploaded this logo/)).toBeInTheDocument()
     expect(within(updated).getByRole('button', { name: 'Replace logo' })).toBeEnabled()
     expect(within(updated).getByRole('button', { name: /Remove uploaded logo/ })).toBeEnabled()
@@ -676,77 +677,6 @@ describe('Brand kit — logo upload', () => {
   })
 })
 
-describe('Brand kit — identity and messaging', () => {
-  const saved = (editable) => businessProfileData({ google: true, editable: { exists: true, updatedAt: '2026-10-09T10:00:00.000Z', ...editable } })
-
-  it('identity loads the saved values and saves ONLY brand identity + tone (blank -> null, lists from lines)', async () => {
-    api.getSocialBusinessProfile.mockResolvedValue(saved({
-      toneOfVoice: { primary: 'Warm', secondary: [] },
-      brand: { ...businessProfileData().data.editableProfile.brand, name: 'Acme Smiles', voice: 'Friendly', tagline: 'Smile more', personality: ['warm'] },
-    }))
-    api.updateSocialBusinessProfile.mockResolvedValue(saved({}))
-    renderBrand()
-    const identity = await screen.findByTestId('editor-identity')
-    expect(within(identity).getByLabelText('Brand name')).toHaveValue('Acme Smiles')
-    expect(within(identity).getByLabelText('Tone of voice')).toHaveValue('Warm')
-    expect(within(identity).getByLabelText('Brand personality')).toHaveValue('warm')
-    const save = within(identity).getByRole('button', { name: 'Save' })
-    expect(save).toBeDisabled()
-    fireEvent.change(within(identity).getByLabelText('Brand voice'), { target: { value: '  ' } })
-    fireEvent.change(within(identity).getByLabelText('Brand personality'), { target: { value: 'warm\n\nbold' } })
-    expect(save).toBeEnabled()
-    fireEvent.click(save)
-    await waitFor(() => expect(api.updateSocialBusinessProfile).toHaveBeenCalledTimes(1))
-    expect(api.updateSocialBusinessProfile.mock.calls[0]).toEqual(['proj-1', {
-      brand: { name: 'Acme Smiles', description: null, voice: null, personality: ['warm', 'bold'], tagline: 'Smile more' },
-      toneOfVoice: { primary: 'Warm', secondary: [] },
-    }])
-  })
-
-  it('messaging saves ONLY key messages, USPs, preferred words, phrases to avoid and brand instructions', async () => {
-    load({ google: true })
-    api.updateSocialBusinessProfile.mockResolvedValue(saved({}))
-    renderBrand()
-    const messaging = await screen.findByTestId('editor-messaging')
-    fireEvent.change(within(messaging).getByLabelText('Key messages'), { target: { value: 'Gentle care' } })
-    fireEvent.change(within(messaging).getByLabelText('Unique selling points'), { target: { value: 'Open late' } })
-    fireEvent.change(within(messaging).getByLabelText('Phrases to avoid'), { target: { value: 'cheapest' } })
-    fireEvent.change(within(messaging).getByLabelText('Additional brand instructions'), { target: { value: 'No emojis' } })
-    fireEvent.click(within(messaging).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(api.updateSocialBusinessProfile).toHaveBeenCalledTimes(1))
-    expect(api.updateSocialBusinessProfile.mock.calls[0][1]).toEqual({
-      brand: { keyMessages: ['Gentle care'], preferredWords: [], additionalInstructions: 'No emojis' },
-      uniqueSellingPoints: ['Open late'], prohibitedPhrases: ['cheapest'],
-    })
-  })
-
-  it('every user-entered field lives in exactly ONE form, so no two forms can overwrite each other', async () => {
-    load({ google: true })
-    const fieldsOf = (el) => new Set(Array.from(el.querySelectorAll('input,textarea')).map((i) => i.getAttribute('aria-label') || i.id).filter(Boolean))
-    const business = renderSettings()
-    await screen.findByTestId('editor-strategy')
-    const businessForms = ['overrides', 'strategy'].map((s) => fieldsOf(screen.getByTestId(`editor-${s}`)))
-    business.unmount()
-    renderBrand()
-    await screen.findByTestId('editor-identity')
-    const brandForms = ['identity', 'messaging', 'brand'].map((s) => fieldsOf(screen.getByTestId(`editor-${s}`)))
-    const all = [...businessForms, ...brandForms]
-    const seen = new Map()
-    all.forEach((set, idx) => set.forEach((id) => { if (seen.has(id)) throw new Error(`"${id}" is in forms ${seen.get(id)} and ${idx}`); seen.set(id, idx) }))
-    expect(seen.size).toBeGreaterThan(30)
-  })
-
-  it('the preview uses the brand name, tagline and colours the user saved, falling back to the business name', async () => {
-    api.getSocialBusinessProfile.mockResolvedValue(businessProfileData({
-      google: true, brand: { primaryColor: '#112233', secondaryColor: null, accentColor: null, fontHeading: null, fontBody: null, name: 'Acme Smiles', description: 'Brighter, kinder dentistry.', voice: null, personality: [], tagline: 'Smile more', keyMessages: [], preferredWords: [], additionalInstructions: null },
-    }))
-    renderBrand()
-    expect(await screen.findByTestId('brand-preview-name')).toHaveTextContent('Acme Smiles')
-    expect(screen.getByTestId('brand-preview-tagline')).toHaveTextContent('Smile more')
-    expect(within(screen.getByTestId('brand-preview')).getByText('Brighter, kinder dentistry.')).toBeInTheDocument()
-  })
-})
-
 // ── source transparency ──────────────────────────────────────────────────────
 
 describe('Source indicators — overrides are never silent', () => {
@@ -759,31 +689,31 @@ describe('Source indicators — overrides are never silent', () => {
   it('the facts card says the user value is used and shows the Google value it replaces', async () => {
     api.getSocialBusinessProfile.mockResolvedValue(overridden())
     renderSettings()
-    const row = await screen.findByTestId('fact-name')
+    fireEvent.click(await screen.findByRole('button', { name: 'How Social AI sees your business' }))
+    const row = screen.getByTestId('fact-name')
     expect(within(row).getByTestId('fact-name-value')).toHaveTextContent('Acme Dental')
     expect(within(row).getByTestId('source-badge')).toHaveAttribute('data-source', 'social_override')
-    expect(within(row).getByText('User provided')).toBeInTheDocument()
-    expect(within(row).getByTestId('fact-name-underlying')).toHaveTextContent('Your value is being used instead of Acme Dental Clinic (Google Business Profile).')
+    expect(within(row).getByText('Edited by you')).toBeInTheDocument()
+    expect(within(row).getByTestId('fact-name-underlying')).toHaveTextContent('Your value is being used instead of Acme Dental Clinic (Google).')
   })
 
-  it('the Business information form shows, under the field, what is used and what the override replaced', async () => {
+  it('an overridden field is tagged "Edited by you", says what Reset would bring back, and offers Reset to original', async () => {
     api.getSocialBusinessProfile.mockResolvedValue(overridden())
     renderSettings()
-    const hint = await screen.findByTestId('hint-name')
-    expect(hint).toHaveTextContent('Using your value: Acme Dental')
-    expect(within(hint).getByTestId('source-badge')).toHaveAttribute('data-source', 'social_override')
-    expect(screen.getByTestId('hint-name-underlying')).toHaveTextContent('Without your value, Social AI would use Acme Dental Clinic (Google Business Profile).')
-    expect(within(screen.getByTestId('editor-overrides')).getByLabelText('Business name')).toHaveValue('Acme Dental')
+    const input = await screen.findByLabelText(/Business name/)
+    expect(input).toHaveValue('Acme Dental')
+    expect(within(document.querySelector('label[for="bp-businessName"]').parentElement).getByTestId('source-badge')).toHaveAttribute('data-source', 'social_override')
+    expect(screen.getByTestId('bp-businessName-original')).toHaveTextContent('Original (Google): Acme Dental Clinic')
+    expect(screen.getByTestId('bp-businessName-reset')).toBeInTheDocument()
   })
 
-  it('a field without an override says where its value comes from, with no "replaced" line', async () => {
+  it('a field without an override shows its source, with no Reset and no "original" line', async () => {
     load({ google: true })
     renderSettings()
-    const hint = await screen.findByTestId('hint-name')
-    expect(hint).toHaveTextContent('Currently using: Acme Dental')
-    expect(within(hint).getByTestId('source-badge')).toHaveAttribute('data-source', 'google_business_profile')
-    expect(screen.queryByTestId('hint-name-underlying')).not.toBeInTheDocument()
-    expect(screen.getByTestId('hint-postal')).toHaveTextContent('Nothing from Google or your project yet.')
+    await screen.findByLabelText(/Business name/)
+    expect(within(document.querySelector('label[for="bp-businessName"]').parentElement).getByTestId('source-badge')).toHaveAttribute('data-source', 'google_business_profile')
+    expect(screen.queryByTestId('bp-businessName-reset')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('bp-businessName-original')).not.toBeInTheDocument()
   })
 })
 

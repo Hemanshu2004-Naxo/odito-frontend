@@ -60,10 +60,10 @@ export function ProductFormDialog({ projectId, product = null, onClose }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose() }}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto border-slate-200 bg-white text-slate-800 sm:max-w-5xl" data-testid="product-dialog">
+      <DialogContent className="max-h-[92vh] overflow-y-auto border-line bg-card text-foreground sm:max-w-5xl" data-testid="product-dialog">
         <DialogHeader>
-          <DialogTitle className="text-slate-900">{savedId ? 'Edit product' : 'Add a product'}</DialogTitle>
-          <DialogDescription className="text-slate-500">
+          <DialogTitle className="text-foreground">{savedId ? 'Edit product' : 'Add a product'}</DialogTitle>
+          <DialogDescription className="text-text-faint">
             Products you add here are the only products Social AI will talk about. Nothing is taken from Google or your website.
           </DialogDescription>
         </DialogHeader>
@@ -110,11 +110,11 @@ export function ProductFormDialog({ projectId, product = null, onClose }) {
               </div>
 
               <ErrorNote>{error}</ErrorNote>
-              {justCreated && !dirty && <p role="status" className="text-sm font-medium text-emerald-600" data-testid="product-created">Product saved. You can add images below.</p>}
+              {justCreated && !dirty && <p role="status" className="text-sm font-medium text-good-ink" data-testid="product-created">Product saved. You can add images below.</p>}
 
               <div className="flex items-center justify-end gap-3">
-                {!justCreated && savedId && !dirty && !pending && update.isSuccess && <span role="status" className="text-sm font-medium text-emerald-600">Saved</span>}
-                {dirty && !pending && savedId && <span className="text-xs text-slate-400">Unsaved changes</span>}
+                {!justCreated && savedId && !dirty && !pending && update.isSuccess && <span role="status" className="text-sm font-medium text-good-ink">Saved</span>}
+                {dirty && !pending && savedId && <span className="text-xs text-text-faint">Unsaved changes</span>}
                 <button type="button" onClick={onClose} disabled={pending} className={SECONDARY_BUTTON}>{savedId ? 'Close' : 'Cancel'}</button>
                 <button type="submit" disabled={pending || (!!savedId && !dirty)} className={PRIMARY_BUTTON}>
                   {pending && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -123,20 +123,20 @@ export function ProductFormDialog({ projectId, product = null, onClose }) {
               </div>
             </form>
 
-            <div ref={imagesRef} className="border-t border-slate-100 pt-5">
+            <div ref={imagesRef} className="border-t border-line-row pt-5">
               {savedId ? (
                 <ProductImageManager projectId={projectId} productId={savedId} />
               ) : (
                 <div data-testid="product-images-locked">
-                  <p className="text-sm font-medium text-slate-700">Product images</p>
-                  <p className="mt-1 text-sm text-slate-400">Create the product first, then upload its images here.</p>
+                  <p className="text-sm font-medium text-text-soft">Product images</p>
+                  <p className="mt-1 text-sm text-text-faint">Create the product first, then upload its images here.</p>
                 </div>
               )}
             </div>
           </div>
 
           <aside className="hidden lg:block" aria-label="Product preview">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Preview</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-faint">Preview</p>
             <ProductPreviewCard
               testId="product-preview"
               name={draft.name}

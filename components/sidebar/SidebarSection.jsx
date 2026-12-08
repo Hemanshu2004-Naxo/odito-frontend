@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { currentHref } from "./active-route"
+import { currentLinkHref } from "./active-route"
 
 /**
  * One labelled group inside a top-level sidebar group (design reference:
@@ -23,7 +23,7 @@ export function SidebarSection({ section }) {
     { ...item, depth: 0 },
     ...(item.children ?? []).map((c) => ({ ...c, depth: 1 })),
   ])
-  const current = currentHref(pathname, links.map((l) => l.href))
+  const current = currentLinkHref(pathname, links)
 
   return (
     <div className="flex flex-col gap-px">

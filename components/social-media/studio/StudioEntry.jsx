@@ -16,7 +16,7 @@ import { StudioNoContent, StudioError } from './StudioNotices'
 const PLATFORM_LABEL = { facebook: 'Facebook', instagram: 'Instagram' }
 const CALENDAR_HREF = '/app/social-media/content-calendar'
 const studioHref = (publicationId) => `/app/social-media/creative-studio?publicationId=${encodeURIComponent(publicationId)}`
-const buttonClass = 'inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60'
+const buttonClass = 'inline-flex items-center justify-center gap-2 rounded-control bg-ink px-4 py-2.5 text-sm font-semibold text-white  hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60'
 
 /**
  * Opened from the Content Calendar (?itemId=&platform=): find the REAL publication(s) written from that plan item. One post opens its
@@ -32,7 +32,7 @@ function CalendarItemEntry({ projectId, itemId, platform }) {
   const item = useMemo(() => (calendar.data?.items || []).find((i) => i.id === itemId) || null, [calendar.data, itemId])
   const publications = useMemo(() => (item?.publications || []).filter((p) => p.status !== 'cancelled' && (!platform || p.platform === platform)), [item, platform])
 
-  if (calendar.isLoading) return <Skeleton className="h-40 rounded-2xl bg-slate-200" aria-label="Finding the post" data-testid="studio-resolving" />
+  if (calendar.isLoading) return <Skeleton className="h-40 rounded-card bg-track" aria-label="Finding the post" data-testid="studio-resolving" />
   if (calendar.isError && !calendar.data) return <StudioError title="Couldn't load your content plan" message={describeApiError(calendar.error, 'The request to Odito failed.').message} onRetry={() => calendar.refetch()} retrying={calendar.isFetching} />
   if (!item) return <StudioNoContent message="That calendar item was not found." detail="It may have been removed from the plan."><Link href={CALENDAR_HREF} className={buttonClass}>Open Content Calendar</Link></StudioNoContent>
 
@@ -40,9 +40,9 @@ function CalendarItemEntry({ projectId, itemId, platform }) {
 
   if (publications.length > 1) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" data-testid="studio-choose-platform">
-        <p className="text-base font-semibold text-slate-800">This item has a post for each platform</p>
-        <p className="mt-1 text-sm text-slate-500">Choose which one to design.</p>
+      <div className="rounded-card border border-line bg-card p-6 " data-testid="studio-choose-platform">
+        <p className="text-base font-semibold text-foreground">This item has a post for each platform</p>
+        <p className="mt-1 text-sm text-text-faint">Choose which one to design.</p>
         <ul className="mt-4 flex flex-wrap gap-3">
           {publications.map((p) => <li key={p.id}><Link href={studioHref(p.id)} className={buttonClass}>{PLATFORM_LABEL[p.platform] || p.platform}</Link></li>)}
         </ul>
@@ -70,7 +70,7 @@ function CalendarItemEntry({ projectId, itemId, platform }) {
       {planApproved
         ? <button type="button" onClick={start} disabled={writing || generate.isPending} data-testid="generate-content-button" className={buttonClass}>{(writing || generate.isPending) && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{writing ? 'Writing the post…' : (hasPlanCaption ? 'Create post from plan' : 'Generate Content')}</button>
         : <Link href={CALENDAR_HREF} className={buttonClass}>Open Content Calendar</Link>}
-      {(error || failed) && <p role="alert" className="w-full text-sm text-red-600" data-testid="generate-content-error">{error || failed.message}</p>}
+      {(error || failed) && <p role="alert" className="w-full text-sm text-poor-ink" data-testid="generate-content-error">{error || failed.message}</p>}
     </StudioNoContent>
   )
 }
@@ -80,25 +80,25 @@ function PostPicker({ projectId }) {
   const list = useSocialPublicationList(projectId, { approval: 'managed' })
   const posts = useMemo(() => (list.data?.publications || []).filter((p) => p.status === 'draft').map(mapPublicationToPost).filter(Boolean), [list.data])
 
-  if (list.isLoading) return <Skeleton className="h-40 rounded-2xl bg-slate-200" aria-label="Loading your posts" data-testid="studio-picker-loading" />
+  if (list.isLoading) return <Skeleton className="h-40 rounded-card bg-track" aria-label="Loading your posts" data-testid="studio-picker-loading" />
   if (list.isError && !list.data) return <StudioError title="Couldn't load your posts" message={describeApiError(list.error, 'The request to Odito failed.').message} onRetry={() => list.refetch()} retrying={list.isFetching} />
   if (!posts.length) return <StudioNoContent><Link href={CALENDAR_HREF} className={buttonClass} data-testid="generate-content-link">Generate Content</Link></StudioNoContent>
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm" data-testid="studio-picker">
-      <div className="border-b border-slate-100 px-5 py-4">
-        <p className="text-base font-semibold text-slate-800">Choose a post to design</p>
-        <p className="mt-0.5 text-sm text-slate-500">Designs are made for posts whose content is approved.</p>
+    <div className="rounded-card border border-line bg-card " data-testid="studio-picker">
+      <div className="border-b border-line-row px-5 py-4">
+        <p className="text-base font-semibold text-foreground">Choose a post to design</p>
+        <p className="mt-0.5 text-sm text-text-faint">Designs are made for posts whose content is approved.</p>
       </div>
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-line-row">
         {posts.map((p) => (
           <li key={p.id}>
-            <Link href={studioHref(p.id)} data-testid={`studio-pick-${p.id}`} className="flex flex-col gap-1 px-5 py-4 hover:bg-slate-50 @min-[641px]/main:flex-row @min-[641px]/main:items-center @min-[641px]/main:justify-between">
+            <Link href={studioHref(p.id)} data-testid={`studio-pick-${p.id}`} className="flex flex-col gap-1 px-5 py-4 hover:bg-surface-subtle @min-[641px]/main:flex-row @min-[641px]/main:items-center @min-[641px]/main:justify-between">
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-slate-800">{p.title}</span>
-                <span className="block text-xs text-slate-500">{PLATFORM_LABEL[p.platform] || p.platform}</span>
+                <span className="block truncate text-sm font-semibold text-foreground">{p.title}</span>
+                <span className="block text-xs text-text-faint">{PLATFORM_LABEL[p.platform] || p.platform}</span>
               </span>
-              <span className="shrink-0 text-xs font-semibold text-violet-700">{p.approval.label || 'Open'}</span>
+              <span className="shrink-0 text-xs font-semibold text-indigo">{p.approval.label || 'Open'}</span>
             </Link>
           </li>
         ))}

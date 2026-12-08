@@ -1,12 +1,12 @@
 import { sourceLabel } from '@/lib/socialMedia/businessProfile'
 
 const STYLE = {
-  social_override: 'border-violet-200 bg-violet-50 text-violet-700',
-  google_business_profile: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  verified_business: 'border-sky-200 bg-sky-50 text-sky-700',
-  seo_project: 'border-slate-200 bg-slate-50 text-slate-600',
-  website_extraction: 'border-amber-200 bg-amber-50 text-amber-700',
-  unavailable: 'border-slate-200 bg-white text-slate-400',
+  social_override: 'border-info-border bg-indigo-surface text-indigo',
+  google_business_profile: 'border-good-border bg-good-surface text-good-ink',
+  verified_business: 'border-blue-border bg-blue-surface text-blue-ink',
+  seo_project: 'border-line bg-surface-subtle text-text-soft',
+  website_extraction: 'border-fair-border bg-fair-surface text-fair-ink',
+  unavailable: 'border-line bg-card text-text-faint',
 }
 
 /** Where a business fact came from (the backend's `source` label). */

@@ -8,14 +8,16 @@ import { PublishingSettings } from '@/components/social-media/PublishingSettings
 import { TeamApprovalSettings } from '@/components/social-media/TeamApprovalSettings'
 import { NotificationSettings } from '@/components/social-media/NotificationSettings'
 import { BrandKitSettings } from '@/components/social-media/BrandKitSettings'
+import { confirmDiscardUnsaved } from '@/hooks/useUnsavedChangesWarning'
 import SocialMediaToastStack from '@/components/social-media/SocialMediaToastStack'
 import { useToastQueue } from '@/hooks/useToastQueue'
 import { useProject } from '@/contexts/ProjectContext'
 import { useApprovalSettings, useUpdateApprovalSettings } from '@/hooks/useSocialMediaAI'
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
 import { SETTINGS_TABS, PUBLISHING_RULES_DEFAULTS } from '@/lib/socialMediaAIDummyData'
+import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
 
-const APPROVAL_RULE_KEYS = ['contentApprovalRequired', 'designApprovalRequired']
+const APPROVAL_RULE_KEYS = ['contentApprovalRequired', 'separateWordingReview', 'designApprovalRequired']
 const PERSISTED_RULE_KEYS = APPROVAL_RULE_KEYS
 
 /**
@@ -44,7 +46,7 @@ function SettingsContent() {
   // else in `publishingRules` stays a local preview.
   const settingsReady = !!approvalSettings.data
   const effectiveRules = settingsReady
-    ? { ...publishingRules, contentApprovalRequired: approvalSettings.data.contentApprovalRequired, designApprovalRequired: approvalSettings.data.designApprovalRequired }
+    ? { ...publishingRules, contentApprovalRequired: approvalSettings.data.contentApprovalRequired, separateWordingReview: !!approvalSettings.data.separateWordingReview, designApprovalRequired: approvalSettings.data.designApprovalRequired }
     : publishingRules
   const approvalDisabledKeys = settingsReady && !updateApprovalSettings.isPending ? [] : APPROVAL_RULE_KEYS
 
@@ -71,15 +73,23 @@ function SettingsContent() {
   return (
     <div className="flex-1 space-y-6 pb-16">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Settings</h1>
-        <p className="mt-1 text-sm text-slate-500">Configure how Odito publishes, who approves, and what you get notified about.</p>
-        <p className="mt-1 text-sm text-slate-400" data-testid="settings-profile-hint">
-          Looking for your business details, services or products? They are in{' '}
-          <Link href="/app/social-media/business-profile" className="font-medium text-violet-600 hover:text-violet-700">Business Profile</Link>.
-        </p>
+        <SocialPageHeader title="Settings" subtitle="Configure how Odito publishes, who approves, and what you get notified about." />
       </div>
 
-      <SettingsTabs tabs={SETTINGS_TABS} activeTab={activeTab} onChange={setActiveTab} />
+      {/* Accounts and the business profile live under Settings (their own pages keep their routes). */}
+      <div className="grid gap-3 sm:grid-cols-2" data-testid="settings-sections">
+        <Link href="/app/social-media/connect-accounts" className="rounded-tile border border-line bg-card p-4 transition-colors hover:border-info-border hover:bg-info-surface">
+          <p className="text-sm font-semibold text-foreground">Connected accounts</p>
+          <p className="mt-0.5 text-sm text-text-faint">Connect Instagram and Facebook to schedule and publish.</p>
+        </Link>
+        <Link href="/app/social-media/business-profile" className="rounded-tile border border-line bg-card p-4 transition-colors hover:border-info-border hover:bg-info-surface">
+          <p className="text-sm font-semibold text-foreground">Business profile</p>
+          <p className="mt-0.5 text-sm text-text-faint">Business details, services and products the AI writes from.</p>
+        </Link>
+      </div>
+
+      {/* switching away from a tab with unsaved changes (the Brand kit) asks first */}
+      <SettingsTabs tabs={SETTINGS_TABS} activeTab={activeTab} onChange={(tab) => { if (tab === activeTab || confirmDiscardUnsaved()) setActiveTab(tab) }} />
 
       {activeTab === 'publishing' && (
         <PublishingSettings rules={effectiveRules} onToggleRule={toggleRule} onTimezoneChange={handleTimezoneChange} persistedKeys={PERSISTED_RULE_KEYS} disabledKeys={approvalDisabledKeys} />

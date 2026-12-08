@@ -27,7 +27,7 @@ const ITEMS = [
   calendarItem({ id: 'i1', date: '2026-10-06', platforms: ['facebook'], format: 'static_post', topic: 'Meet Dr Lee', hook: 'The face behind your smile', contentPillar: 'Meet the team', contentType: 'educational', primaryCta: 'Book a check-up' }),
   calendarItem({ id: 'i2', date: '2026-10-07', platforms: ['instagram'], topic: '5 brushing mistakes', serviceId: 'svc-1', serviceName: 'Family check-up' }),
   calendarItem({ id: 'i3', date: '2026-10-09', platforms: ['facebook', 'instagram'], format: 'reel', topic: 'Whitening kit demo', productId: 'prod-1', productName: 'Whitening kit', objective: 'conversion', primaryKpi: 'clicks', requiresReview: true, approvalNotes: 'Avoid result guarantees.', footerDisclaimer: 'Results vary.' }),
-  calendarItem({ id: 'i4', date: '2026-10-14', platforms: ['instagram'], topic: 'Cancelled idea', status: 'cancelled' }),
+  calendarItem({ id: 'i4', date: '2026-10-14', platforms: ['instagram'], topic: 'Cancelled idea', status: 'cancelled', stage: 'failed' }),
 ]
 const ready = (over = {}) => calendarResponse({ status: 'ready', items: ITEMS, ...over })
 const none = (over = {}) => calendarResponse({ status: 'none', ...over })
@@ -82,13 +82,13 @@ describe('Content plan — states before a calendar exists', () => {
     expect(screen.queryByTestId('calendar-plan-form')).not.toBeInTheDocument()
   })
 
-  it('with no connected platform it says so and links to Connect accounts; Generate stays disabled', async () => {
+  it('with no connected platform it says an account is only needed to schedule; the strategy platforms can still be planned', async () => {
     load(none({ connectedPlatforms: { facebook: false, instagram: false } }))
     mount()
-    expect(await screen.findByTestId('plan-no-platforms')).toHaveTextContent('Connect Facebook or Instagram')
+    expect(await screen.findByTestId('plan-no-platforms')).toHaveTextContent('No account connected yet. You can plan, approve and design posts now')
     expect(within(screen.getByTestId('plan-no-platforms')).getByRole('link', { name: 'Connect accounts' })).toHaveAttribute('href', '/app/social-media/connect-accounts')
-    expect(screen.getByTestId('generate-calendar-button')).toBeDisabled()
-    expect(screen.getByTestId('plan-problems')).toHaveTextContent('Choose at least one platform.')
+    expect(screen.getByTestId('generate-calendar-button')).toBeEnabled()
+    expect(screen.queryByTestId('plan-problems')).not.toBeInTheDocument()
   })
 })
 
@@ -104,15 +104,16 @@ describe('Content plan — the planning form', () => {
     expect(f).toHaveTextContent('Your strategy recommends 3-5 posts/week')
   })
 
-  it('lists only CONNECTED platforms as choosable; a disconnected one is disabled with a Connect link', async () => {
+  it('every STRATEGY platform is choosable, connected or not; a disconnected one says an account comes later, with a Connect link', async () => {
     const f = await form(none({ connectedPlatforms: { facebook: true, instagram: false } }))
     const platforms = within(f).getByTestId('platforms')
     const [fb, ig] = within(platforms).getAllByRole('checkbox')
     expect(fb).toBeChecked()
-    expect(fb).toBeEnabled()
-    expect(ig).toBeDisabled()
-    expect(ig).not.toBeChecked()
+    expect(ig).toBeEnabled()
+    expect(ig).toBeChecked()
+    expect(platforms).toHaveTextContent('Not connected yet')
     expect(within(platforms).getByRole('link', { name: 'Connect' })).toHaveAttribute('href', '/app/social-media/connect-accounts')
+    fireEvent.click(ig)
     expect(within(f).queryByTestId('distribution')).not.toBeInTheDocument() // one platform: nothing to distribute
   })
 
@@ -124,7 +125,7 @@ describe('Content plan — the planning form', () => {
     expect(within(f).getByTestId('expired-instagram')).toHaveTextContent('Connection expired or revoked')
     expect(within(f).queryByText(/Not connected/)).not.toBeInTheDocument()
     const [, ig] = within(within(f).getByTestId('platforms')).getAllByRole('checkbox')
-    expect(ig).toBeDisabled()
+    expect(ig).toBeEnabled() // planning needs no account; only scheduling does
     fireEvent.click(within(f).getByTestId('reconnect-instagram'))
     await waitFor(() => expect(api.getMetaConnectUrl).toHaveBeenCalledWith('proj-1', 'social-media', true))
   })
@@ -160,8 +161,11 @@ describe('Content plan — the planning form', () => {
     const posts = (f) => within(within(f).getByTestId('posts-per-week')).getAllByRole('radio').find((o) => o.checked).value
     const monthsChecked = (f) => within(within(f).getByTestId('duration-months')).getAllByRole('radio').find((o) => o.checked).getAttribute('aria-label')
 
-    it("the form starts from the strategy's frequency, months and platforms (not the recommendation), and says so", async () => {
+    it("asks only for a start date; the strategy's frequency, months and platforms carry forward and sit under Change settings", async () => {
       const f = await form(withPlanning(saved))
+      expect(within(f).getByTestId('plan-start-date')).toBeInTheDocument()
+      expect(within(f).queryByTestId('plan-settings')).not.toBeInTheDocument()
+      fireEvent.click(within(f).getByTestId('plan-change-settings'))
       expect(posts(f)).toBe('5')
       expect(monthsChecked(f)).toBe('6 months')
       expect(within(within(f).getByTestId('platforms')).getByRole('checkbox', { name: /Facebook/ })).toBeChecked()
@@ -179,6 +183,7 @@ describe('Content plan — the planning form', () => {
 
     it('changing a value explains that THIS calendar uses the new settings and the strategy is not changed; changing it back restores the plain note', async () => {
       const f = await form(withPlanning(saved))
+      fireEvent.click(within(f).getByTestId('plan-change-settings'))
       fireEvent.click(within(f).getByRole('radio', { name: '3 posts per week' }))
       const note = within(f).getByTestId('plan-strategy-note')
       expect(note).toHaveTextContent('You changed the settings from your strategy (5 per week, 6 months). This calendar will use your new settings. Your strategy is not changed.')
@@ -193,9 +198,11 @@ describe('Content plan — the planning form', () => {
       expect(within(f).queryByTestId('plan-strategy-note')).not.toBeInTheDocument()
     })
 
-    it('a saved platform that is no longer connected is not pre-selected (the connected ones are)', async () => {
+    it('a saved platform that is not connected is still pre-selected (an account is only needed to schedule)', async () => {
       const f = await form(withPlanning({ ...saved, platforms: ['instagram'] }, { connectedPlatforms: { facebook: true, instagram: false } }))
-      expect(within(within(f).getByTestId('platforms')).getByRole('checkbox', { name: /Facebook/ })).toBeChecked()
+      fireEvent.click(within(f).getByTestId('plan-change-settings'))
+      expect(within(within(f).getByTestId('platforms')).getByRole('checkbox', { name: /Instagram/ })).toBeChecked()
+      expect(within(within(f).getByTestId('platforms')).getByRole('checkbox', { name: /Facebook/ })).not.toBeChecked()
     })
   })
 
@@ -630,7 +637,15 @@ describe('Content plan — a ready calendar', () => {
     expect(within(within(table).getByTestId('plan-row-i3')).getByTestId('item-platforms')).toHaveTextContent('Facebook + Instagram')
   })
 
-  it('flags posts that need a careful review and shows cancelled ones as such', async () => {
+  it('a removed post is not in "All posts"; it is listed under its own Removed filter (to be brought back)', async () => {
+    await open(ready({ items: [...ITEMS, calendarItem({ id: 'i5', date: '2026-10-15', platforms: ['facebook'], topic: 'Removed idea', status: 'cancelled', stage: 'removed' })] }))
+    expect(within(screen.getByTestId('plan-table')).queryByTestId('plan-row-i5')).not.toBeInTheDocument()
+    expect(screen.getByTestId('status-filter')).toHaveTextContent('All posts (4)')
+    fireEvent.change(screen.getByTestId('status-filter'), { target: { value: 'removed' } })
+    expect(within(screen.getByTestId('plan-table')).getByTestId('plan-row-i5')).toHaveTextContent('Removed')
+  })
+
+  it('flags posts that need a careful review and shows failed ones as such', async () => {
     const table = await open()
     expect(within(within(table).getByTestId('plan-row-i3')).getByLabelText('Needs a careful review')).toBeInTheDocument()
     expect(within(within(table).getByTestId('plan-row-i1')).queryByLabelText('Needs a careful review')).not.toBeInTheDocument()
@@ -665,6 +680,17 @@ describe('Content plan — a ready calendar', () => {
     expect(within(box).getByText('Two hooks were reused to keep the topics distinct.')).toBeInTheDocument()
     expect(box).toHaveTextContent('Wed 7 Oct: The same format (carousel) is used three posts in a row.')
     expect(within(box).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('a long list of adjustments shows the first 3 and the rest behind "Show all"', async () => {
+    const warnings = Array.from({ length: 5 }, (_, i) => `Adjustment number ${i + 1}.`)
+    await open(ready({ calendar: { ...calendarState({ status: 'ready', items: ITEMS }).calendar, plan: { ...calendarState({ status: 'ready', items: ITEMS }).calendar.plan, warnings } } }))
+    const box = screen.getByTestId('plan-warnings')
+    expect(box).toHaveTextContent('Odito adjusted 5 things in this plan')
+    expect(within(box).queryByText('Adjustment number 4.')).not.toBeInTheDocument()
+    fireEvent.click(within(box).getByTestId('plan-warnings-toggle'))
+    expect(within(box).getByText('Adjustment number 5.')).toBeInTheDocument()
+    expect(within(box).getByTestId('plan-warnings-toggle')).toHaveTextContent('Show fewer')
   })
 
   it('says when the calendar does not follow its strategy, with each reason, and offers to regenerate', async () => {
@@ -752,17 +778,17 @@ describe('Content plan — a ready calendar', () => {
   it('opens a centered MODAL (not a drawer) with the post\'s planning fields, its status and its plan provenance', async () => {
     const table = await open()
     fireEvent.click(within(table).getByTestId('plan-row-i3'))
-    expect(await screen.findByLabelText('Topic')).toHaveValue('Whitening kit demo')
-    const modal = screen.getByTestId('item-modal')
+    const modal = await screen.findByTestId('item-modal')
+    await within(modal).findByTestId('item-primary-approve')
+    fireEvent.click(within(modal).getByTestId('more-options-toggle'))
+    expect(within(modal).getByLabelText('Topic')).toHaveValue('Whitening kit demo')
     expect(screen.getByRole('dialog')).toBe(modal)
     expect(screen.queryByTestId('plan-drawer')).not.toBeInTheDocument()
     expect(modal.className).toMatch(/left-\[50%\]/)
     expect(modal.className).not.toMatch(/\bright-0\b|slide-in-from-right/)
-    expect(within(modal).getByTestId('item-modal-title')).toHaveTextContent('Edit content plan')
-    expect(modal).toHaveTextContent('Whitening kit demo')
-    expect(within(modal).getByTestId('item-status')).toHaveTextContent('Planned')
-    expect(within(modal).getByTestId('item-content-id')).toHaveTextContent('OCT-P01')
-    expect(within(modal).getByTestId('item-provenance')).toHaveTextContent('Planned from Strategy v3')
+    expect(within(modal).getByTestId('item-modal-title')).toHaveTextContent('Whitening kit demo')
+    expect(within(modal).getByTestId('item-status')).toHaveTextContent('Draft')
+    expect(within(modal).getByTestId('item-provenance')).toHaveTextContent('OCT-P01 · planned from Strategy v3')
     expect(within(modal).queryByRole('button', { name: /publish|schedule/i })).not.toBeInTheDocument()
   })
 
@@ -771,8 +797,7 @@ describe('Content plan — a ready calendar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Calendar' }))
     await screen.findByTestId('plan-grid')
     fireEvent.click(await screen.findByTestId('plan-chip-i2'))
-    expect(await screen.findByLabelText('Topic')).toHaveValue('5 brushing mistakes')
-    expect(screen.getByTestId('item-modal')).toHaveTextContent('5 brushing mistakes')
+    expect(await screen.findByTestId('item-modal-title')).toHaveTextContent('5 brushing mistakes')
     expect(screen.queryByTestId('plan-drawer')).not.toBeInTheDocument()
   })
 
@@ -868,10 +893,11 @@ describe('Content plan — staleness and regeneration', () => {
     expect(await screen.findByTestId('calendar-plan-form')).toBeInTheDocument()
   })
 
-  it('is planning only: no caption, design, schedule or publish control anywhere on the plan', async () => {
+  it('no caption, schedule or publish control on the plan itself; the only design control is the bulk one, and it waits for approved posts', async () => {
     load(ready())
     mount()
     await listView()
-    expect(screen.queryByRole('button', { name: /generate (caption|content|design)|create design|schedule|publish|post now/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /generate (caption|content)|create design|schedule|publish|post now/i })).not.toBeInTheDocument()
+    expect(screen.getByTestId('bulk-design')).toBeDisabled() // every post here is a draft: approval comes first
   })
 })

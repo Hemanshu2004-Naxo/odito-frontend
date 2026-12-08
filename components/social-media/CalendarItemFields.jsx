@@ -6,8 +6,8 @@ import { normalizeTag } from '@/lib/socialMedia/calendarItemForm'
 
 /** Small form primitives for the calendar item editor: one look, real labels, errors tied to their field (aria-describedby / aria-invalid). */
 
-export const INPUT = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500'
-const INVALID = 'border-red-300 focus:border-red-400 focus:ring-red-100'
+export const INPUT = 'w-full rounded-control border border-line bg-card px-3 py-2 text-sm text-foreground  placeholder:text-text-faint focus:border-indigo focus:outline-none focus:ring-2 focus:ring-indigo/20 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-faint'
+const INVALID = 'border-poor-border focus:border-poor focus:ring-poor/20'
 
 /** label + control + hint + error. `children` receives the props the control must spread (id, aria-*). */
 export function Field({ label, hint, error, children, className = '', testId, optional = false }) {
@@ -15,12 +15,12 @@ export function Field({ label, hint, error, children, className = '', testId, op
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined
   return (
     <div className={className} data-testid={testId}>
-      <label htmlFor={id} className="mb-1 flex items-baseline gap-1.5 text-xs font-semibold text-slate-600">
-        {label}{optional && <span className="font-normal text-slate-400">optional</span>}
+      <label htmlFor={id} className="mb-1 flex items-baseline gap-1.5 text-xs font-semibold text-text-soft">
+        {label}{optional && <span className="font-normal text-text-faint">optional</span>}
       </label>
       {children({ id, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })}
-      {hint && <p id={`${id}-hint`} className="mt-1 text-xs text-slate-400">{hint}</p>}
-      {error && <p id={`${id}-error`} role="alert" className="mt-1 text-xs font-medium text-red-600">{error}</p>}
+      {hint && <p id={`${id}-hint`} className="mt-1 text-xs text-text-faint">{hint}</p>}
+      {error && <p id={`${id}-error`} role="alert" className="mt-1 text-xs font-medium text-poor-ink">{error}</p>}
     </div>
   )
 }
@@ -31,9 +31,9 @@ export const SelectInput = ({ error, className = '', children, ...props }) => <s
 
 export function Section({ id, title, description, children }) {
   return (
-    <section aria-labelledby={`${id}-title`} data-testid={`section-${id}`} className="border-t border-slate-100 px-5 py-5 first:border-0 sm:px-6">
-      <h3 id={`${id}-title`} className="text-sm font-bold text-slate-900">{title}</h3>
-      {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
+    <section aria-labelledby={`${id}-title`} data-testid={`section-${id}`} className="border-t border-line-row px-5 py-5 first:border-0 sm:px-6">
+      <h3 id={`${id}-title`} className="text-sm font-bold text-foreground">{title}</h3>
+      {description && <p className="mt-0.5 text-xs text-text-faint">{description}</p>}
       <div className="mt-4">{children}</div>
     </section>
   )
@@ -64,13 +64,13 @@ export function HashtagInput({ value, onChange, disabled = false, max = null, pl
   const message = problem || error
   return (
     <div data-testid={testId}>
-      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-slate-600">{label}</label>
-      <div className={`flex flex-wrap items-center gap-1.5 rounded-lg border bg-white px-2 py-1.5 shadow-sm focus-within:ring-2 focus-within:ring-violet-100 ${message ? 'border-red-300' : 'border-slate-200 focus-within:border-violet-400'} ${disabled ? 'bg-slate-50' : ''}`}>
+      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-text-soft">{label}</label>
+      <div className={`flex flex-wrap items-center gap-1.5 rounded-control border bg-card px-2 py-1.5 focus-within:ring-2 focus-within:ring-indigo/20 ${message ? 'border-poor-border' : 'border-line focus-within:border-indigo'} ${disabled ? 'bg-surface-subtle' : ''}`}>
         {value.map((tag) => (
-          <span key={tag} className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 py-0.5 pl-2.5 pr-1 text-xs font-medium text-violet-700">
+          <span key={tag} className="inline-flex items-center gap-1 rounded-full border border-info-border bg-indigo-surface py-0.5 pl-2.5 pr-1 text-xs font-medium text-indigo">
             {tag}
             {!disabled && (
-              <button type="button" onClick={() => onChange(value.filter((t) => t !== tag))} aria-label={`Remove ${tag}`} className="rounded-full p-0.5 text-violet-500 hover:bg-violet-100 hover:text-violet-700">
+              <button type="button" onClick={() => onChange(value.filter((t) => t !== tag))} aria-label={`Remove ${tag}`} className="rounded-full p-0.5 text-indigo hover:bg-indigo-surface hover:text-indigo">
                 <X className="h-3 w-3" />
               </button>
             )}
@@ -89,11 +89,11 @@ export function HashtagInput({ value, onChange, disabled = false, max = null, pl
             else if (e.key === 'Backspace' && !draft && value.length) onChange(value.slice(0, -1))
           }}
           onBlur={() => add(draft)}
-          className="min-w-[8rem] flex-1 border-0 bg-transparent px-1 py-1 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed"
+          className="min-w-[8rem] flex-1 border-0 bg-transparent px-1 py-1 text-sm text-foreground placeholder:text-text-faint focus:outline-none disabled:cursor-not-allowed"
         />
       </div>
-      <p className="mt-1 flex justify-between text-xs text-slate-400"><span>Press Enter to add a hashtag.</span>{max ? <span>{value.length}/{max}</span> : null}</p>
-      {message && <p role="alert" className="mt-0.5 text-xs font-medium text-red-600">{message}</p>}
+      <p className="mt-1 flex justify-between text-xs text-text-faint"><span>Press Enter to add a hashtag.</span>{max ? <span>{value.length}/{max}</span> : null}</p>
+      {message && <p role="alert" className="mt-0.5 text-xs font-medium text-poor-ink">{message}</p>}
     </div>
   )
 }

@@ -15,40 +15,40 @@ const PLATFORM_META = {
   instagram: { Icon: Instagram, className: 'bg-gradient-to-br from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white' },
 }
 
-/** Card for one REAL upcoming scheduled post (mapped by lib/socialMedia/postMapper.js). Editing happens in Scheduled Posts. */
+/** Tile for one REAL upcoming scheduled post (mapped by lib/socialMedia/postMapper.js). Editing happens in Scheduled Posts. */
 export function UpcomingPostCard({ post }) {
   const meta = PLATFORM_META[post.platform]
   const PlatformIcon = meta?.Icon
   const href = `/app/social-media/scheduled-posts?tab=scheduled&post=${encodeURIComponent(post.id)}`
 
   return (
-    <div className="flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md" data-testid={`upcoming-${post.id}`}>
-      <SocialMediaImage src={post.imageSrc} className="h-32 w-full">
+    <div className="flex w-full min-w-0 flex-col overflow-hidden rounded-tile border border-line bg-card transition-colors hover:border-line-hover" data-testid={`upcoming-${post.id}`}>
+      <SocialMediaImage src={post.imageSrc} className="h-28 w-full">
         {PlatformIcon && (
-          <span className={`absolute left-3 top-3 flex h-7 w-7 items-center justify-center rounded-full shadow-sm ${meta.className}`}>
-            <PlatformIcon className="h-3.5 w-3.5" />
+          <span className={`absolute left-2.5 top-2.5 flex size-6 items-center justify-center rounded-full ${meta.className}`} aria-hidden="true">
+            <PlatformIcon className="size-3" />
           </span>
         )}
       </SocialMediaImage>
-      <div className="flex items-start justify-between gap-2 p-4">
+      <div className="flex items-start justify-between gap-2 px-3.5 py-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-slate-400">
+          <p className="text-[12px] font-bold text-text-faint">
             {post.date} &middot; {post.time}{post.zone ? ` ${post.zone}` : ''}
           </p>
-          <p className="mt-1 truncate text-sm font-semibold text-slate-800" title={post.title}>{post.title}</p>
+          <p className="mt-0.5 truncate text-[13px] font-bold text-foreground" title={post.title}>{post.title}</p>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md text-text-faint transition-colors hover:bg-surface-subtle hover:text-foreground"
               aria-label="More options"
             >
-              <MoreVertical className="h-4 w-4" />
+              <MoreVertical className="size-4" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44 border-slate-200 bg-white text-slate-700 shadow-lg">
-            <DropdownMenuItem asChild className="text-sm focus:bg-violet-50 focus:text-violet-700">
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem asChild>
               <Link href={href}>Edit schedule</Link>
             </DropdownMenuItem>
           </DropdownMenuContent>

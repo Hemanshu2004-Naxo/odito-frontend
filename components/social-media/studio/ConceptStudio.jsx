@@ -75,8 +75,8 @@ export function ConceptStudio({ projectId, publicationId, studio }) {
         <div className="flex flex-col gap-5 @min-[1100px]/main:flex-row @min-[1100px]/main:items-start">
           <div className="min-w-0 flex-1 space-y-5">
             {/* 1. format */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="format-title">
-              <h2 id="format-title" className="text-base font-bold text-slate-900">1. Format</h2>
+            <section className="rounded-card border border-line bg-card p-5 " aria-labelledby="format-title">
+              <h2 id="format-title" className="text-base font-bold text-foreground">1. Format</h2>
               <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Design format">
                 {[
                   { id: 'single', icon: ImageIcon, title: 'Single image', text: 'One designed image for the post.' },
@@ -88,28 +88,28 @@ export function ConceptStudio({ projectId, publicationId, studio }) {
                   const on = format === o.id
                   return (
                     <button key={o.id} type="button" role="radio" aria-checked={on} disabled={disabled} onClick={() => setFormat(o.id)} data-testid={`format-${o.id}`}
-                      className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${on ? 'border-violet-500 bg-violet-50 ring-1 ring-violet-500' : 'border-slate-200 bg-white hover:bg-slate-50'} disabled:cursor-not-allowed disabled:opacity-60`}>
-                      <o.icon className={`mt-0.5 h-5 w-5 shrink-0 ${on ? 'text-violet-700' : 'text-slate-500'}`} aria-hidden />
-                      <span><span className="block text-sm font-semibold text-slate-900">{o.title}</span><span className="mt-0.5 block text-xs text-slate-500">{o.text}</span></span>
+                      className={`flex items-start gap-3 rounded-tile border p-3 text-left transition-colors ${on ? 'border-indigo bg-indigo-surface ring-1 ring-indigo/40' : 'border-line bg-card hover:bg-surface-subtle'} disabled:cursor-not-allowed disabled:opacity-60`}>
+                      <o.icon className={`mt-0.5 h-5 w-5 shrink-0 ${on ? 'text-indigo' : 'text-text-faint'}`} aria-hidden />
+                      <span><span className="block text-sm font-semibold text-foreground">{o.title}</span><span className="mt-0.5 block text-xs text-text-faint">{o.text}</span></span>
                     </button>
                   )
                 })}
               </div>
               {recommended?.source === 'plan' && recommended.plannedFormat === 'carousel' && (
-                <p className="mt-2 text-xs text-slate-500" data-testid="format-planned">
+                <p className="mt-2 text-xs text-text-faint" data-testid="format-planned">
                   {recommended.needsChoice ? recommended.message : 'Planned as a carousel in your content calendar.'}
                 </p>
               )}
             </section>
 
             {/* 2. compare */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="compare-title">
+            <section className="rounded-card border border-line bg-card p-5 " aria-labelledby="compare-title">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 id="compare-title" className="text-base font-bold text-slate-900">2. Compare 3 concepts</h2>
-                  <p className="mt-0.5 text-xs text-slate-500">Quick low-quality previews of three different ideas. Only the one you pick is made at full quality.</p>
+                  <h2 id="compare-title" className="text-base font-bold text-foreground">2. Compare 3 concepts</h2>
+                  <p className="mt-0.5 text-xs text-text-faint">Quick low-quality previews of three different ideas. Only the one you pick is made at full quality.</p>
                 </div>
-                <button type="button" onClick={startCompare} disabled={busy} data-testid="create-concepts" className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" onClick={startCompare} disabled={busy} data-testid="create-concepts" className="inline-flex items-center gap-2 rounded-control bg-ink px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60">
                   {generate.isPending || (active && comparing) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
                   {candidates.length ? 'New concepts' : 'Create 3 concepts'}
                 </button>
@@ -120,26 +120,26 @@ export function ConceptStudio({ projectId, publicationId, studio }) {
               {candidates.length > 0 && (
                 <ul className="mt-4 grid gap-4 @min-[700px]/main:grid-cols-3" data-testid="compare-grid">
                   {candidates.map((c) => (
-                    <li key={c.id} data-testid="concept-card" data-status={c.status} className={`flex flex-col overflow-hidden rounded-xl border bg-white ${c.picked ? 'border-violet-500 ring-1 ring-violet-500' : 'border-slate-200'}`}>
-                      <div className="relative flex aspect-[4/5] items-center justify-center bg-slate-100">
+                    <li key={c.id} data-testid="concept-card" data-status={c.status} className={`flex flex-col overflow-hidden rounded-tile border bg-card ${c.picked ? 'border-indigo ring-1 ring-indigo/40' : 'border-line'}`}>
+                      <div className="relative flex aspect-[4/5] items-center justify-center bg-track">
                         {c.status === 'ready' && c.preview?.url ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={c.preview.url} alt={`Concept preview: ${c.concept?.headline || ''}`} className="h-full w-full object-contain" />
                         ) : c.status === 'pending' ? (
-                          <span className="flex flex-col items-center gap-2 text-xs text-slate-500"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />Sketching…</span>
-                        ) : <span className="px-4 text-center text-xs text-red-600">{c.failure?.message || 'This preview could not be made.'}</span>}
-                        <span className="absolute left-2 top-2 rounded-full bg-slate-900/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">Preview · low quality</span>
-                        {c.picked && <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white"><Check className="h-3 w-3" aria-hidden />Picked</span>}
+                          <span className="flex flex-col items-center gap-2 text-xs text-text-faint"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />Sketching…</span>
+                        ) : <span className="px-4 text-center text-xs text-poor-ink">{c.failure?.message || 'This preview could not be made.'}</span>}
+                        <span className="absolute left-2 top-2 rounded-full bg-ink/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">Preview · low quality</span>
+                        {c.picked && <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold text-white"><Check className="h-3 w-3" aria-hidden />Picked</span>}
                       </div>
                       <div className="flex flex-1 flex-col gap-1 p-3">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">{c.label || c.concept?.label || 'Concept'}</p>
-                        <p className="text-sm font-bold leading-snug text-slate-900">{c.concept?.headline}</p>
-                        <p className="text-xs leading-relaxed text-slate-500">{c.concept?.bigIdea}</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo">{c.label || c.concept?.label || 'Concept'}</p>
+                        <p className="text-sm font-bold leading-snug text-foreground">{c.concept?.headline}</p>
+                        <p className="text-xs leading-relaxed text-text-faint">{c.concept?.bigIdea}</p>
                         <div className="mt-auto flex gap-2 pt-2">
-                          <button type="button" onClick={() => pick(c)} disabled={busy || c.status !== 'ready'} data-testid="use-concept" className="flex-1 rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60">
+                          <button type="button" onClick={() => pick(c)} disabled={busy || c.status !== 'ready'} data-testid="use-concept" className="flex-1 rounded-control bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60">
                             {format === 'carousel' ? 'Make the carousel' : 'Use this concept'}
                           </button>
-                          <button type="button" onClick={() => another(c)} disabled={busy} aria-label="Try another idea for this concept" title="Try another idea" className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-2.5 text-slate-600 hover:bg-slate-50 disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5" aria-hidden /></button>
+                          <button type="button" onClick={() => another(c)} disabled={busy} aria-label="Try another idea for this concept" title="Try another idea" className="inline-flex items-center justify-center rounded-control border border-line px-2.5 text-text-soft hover:bg-surface-subtle disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5" aria-hidden /></button>
                         </div>
                       </div>
                     </li>
@@ -154,10 +154,10 @@ export function ConceptStudio({ projectId, publicationId, studio }) {
             {generation?.status === 'failed' && !active && generation.failure && <StudioError title="The design could not be made" message={generation.failure.message} onRetry={startCompare} retrying={busy} testId="concept-failed" />}
 
             {rendered && studio.currentDesign && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="result-title" data-testid="concept-result">
+              <section className="rounded-card border border-line bg-card p-5 " aria-labelledby="result-title" data-testid="concept-result">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 id="result-title" className="text-base font-bold text-slate-900">3. Your design {studio.currentDesign.format === 'carousel' ? `· ${studio.currentDesign.slides.length} slides` : ''}</h2>
-                  <Link href="/app/social-media/content-approvals" data-testid="open-approval" className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100">Open approval</Link>
+                  <h2 id="result-title" className="text-base font-bold text-foreground">3. Your design {studio.currentDesign.format === 'carousel' ? `· ${studio.currentDesign.slides.length} slides` : ''}</h2>
+                  <Link href="/app/social-media/content-approvals" data-testid="open-approval" className="rounded-control border border-info-border bg-indigo-surface px-3 py-1.5 text-xs font-semibold text-indigo hover:bg-indigo-surface">Open approval</Link>
                 </div>
                 <div className="mt-4">
                   {studio.currentDesign.format === 'carousel' ? (
@@ -167,7 +167,7 @@ export function ConceptStudio({ projectId, publicationId, studio }) {
                     <div className="space-y-2">
                       <DesignPreview src={studio.currentDesign.url} alt="Post design" />
                       {generation.single?.qc && (
-                        <p className={`text-sm ${generation.single.qc.needsAttention ? 'text-amber-800' : 'text-slate-600'}`} data-testid="single-qc">
+                        <p className={`text-sm ${generation.single.qc.needsAttention ? 'text-fair-ink' : 'text-text-soft'}`} data-testid="single-qc">
                           Quality check {generation.single.qc.score}/10{generation.single.qc.needsAttention ? ` · needs attention: ${generation.single.qc.needsAttention.reasons?.[0] || ''}` : ''}
                         </p>
                       )}
@@ -181,20 +181,20 @@ export function ConceptStudio({ projectId, publicationId, studio }) {
           {/* costs */}
           <aside className="w-full shrink-0 space-y-4 @min-[1100px]/main:w-[300px]">
             {studio.brand?.fonts?.unavailable?.length > 0 && (
-              <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="brand-font-unavailable">
+              <p role="status" className="rounded-card border border-fair-border bg-fair-surface px-4 py-3 text-sm text-fair-ink" data-testid="brand-font-unavailable">
                 Your brand font{studio.brand.fonts.unavailable.length > 1 ? 's' : ''} {studio.brand.fonts.unavailable.map((f) => `“${f}”`).join(' and ')} {studio.brand.fonts.unavailable.length > 1 ? 'are' : 'is'} not available to the designer, so a fallback font is used.{' '}
-                <Link href="/app/social-media/business-profile" className="font-semibold underline">Upload the font file in Brand Kit</Link>.
+                <Link href="/app/social-media/settings?tab=brand-kit" className="font-semibold underline">Upload the font file in Brand Kit</Link>.
               </p>
             )}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="design-costs" aria-labelledby="cost-title">
-              <h2 id="cost-title" className="flex items-center gap-2 text-sm font-bold text-slate-900"><Wallet className="h-4 w-4 text-slate-500" aria-hidden />Design cost</h2>
+            <section className="rounded-card border border-line bg-card p-5 " data-testid="design-costs" aria-labelledby="cost-title">
+              <h2 id="cost-title" className="flex items-center gap-2 text-sm font-bold text-foreground"><Wallet className="h-4 w-4 text-text-faint" aria-hidden />Design cost</h2>
               <dl className="mt-3 space-y-3 text-sm">
-                <div className="flex items-baseline justify-between gap-2"><dt className="text-slate-500">This post</dt><dd className="font-semibold text-slate-900" data-testid="cost-post">{formatUsd(studio.costs?.post?.usd ?? 0)}</dd></div>
-                <p className="-mt-2 text-xs text-slate-400">{studio.costs?.post?.calls || 0} AI calls · brief, headline check, images, quality checks, retries</p>
-                <div className="flex items-baseline justify-between gap-2 border-t border-slate-100 pt-3"><dt className="text-slate-500">This brand, {studio.costs?.month?.key || 'this month'}</dt><dd className="font-semibold text-slate-900" data-testid="cost-month">{formatUsd(studio.costs?.month?.usd ?? 0)}</dd></div>
-                <p className="-mt-2 text-xs text-slate-400">{studio.costs?.month?.generations || 0} design jobs this month</p>
+                <div className="flex items-baseline justify-between gap-2"><dt className="text-text-faint">This post</dt><dd className="font-semibold text-foreground" data-testid="cost-post">{formatUsd(studio.costs?.post?.usd ?? 0)}</dd></div>
+                <p className="-mt-2 text-xs text-text-faint">{studio.costs?.post?.calls || 0} AI calls · brief, headline check, images, quality checks, retries</p>
+                <div className="flex items-baseline justify-between gap-2 border-t border-line-row pt-3"><dt className="text-text-faint">This brand, {studio.costs?.month?.key || 'this month'}</dt><dd className="font-semibold text-foreground" data-testid="cost-month">{formatUsd(studio.costs?.month?.usd ?? 0)}</dd></div>
+                <p className="-mt-2 text-xs text-text-faint">{studio.costs?.month?.generations || 0} design jobs this month</p>
               </dl>
-              {generation?.costUsd != null && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">Latest job: {formatUsd(generation.costUsd)}</p>}
+              {generation?.costUsd != null && <p className="mt-3 rounded-control bg-surface-subtle px-3 py-2 text-xs text-text-soft">Latest job: {formatUsd(generation.costUsd)}</p>}
             </section>
           </aside>
         </div>

@@ -19,6 +19,17 @@ import {
 } from '@/hooks/useSocialMediaAI'
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
 import { SCHEDULE_TABS } from '@/lib/socialMediaAIDummyData'
+import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
+import { Button } from '@/components/ui/button'
+
+// New posts start in the Content Calendar (plan -> approve words -> design -> schedule); the old /app/social/publishing composer is not part of this flow.
+const NEW_POST_HREF = '/app/social-media/content-calendar'
+// a module constant, so the shell header's actions never change identity
+const HEADER_ACTIONS = (
+  <Button asChild size="lg">
+    <Link href={NEW_POST_HREF} data-testid="schedule-new-post"><Plus aria-hidden="true" />Schedule New Post</Link>
+  </Button>
+)
 
 const VALID_TAB_IDS = new Set(SCHEDULE_TABS.map((tab) => tab.id))
 
@@ -185,29 +196,15 @@ function ScheduledPostsPageContent() {
     failed: lists.failed.isLoading || lists.failed.isError ? null : lists.failed.total,
   }
 
-  const header = (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Scheduled Posts</h1>
-        <p className="mt-1 text-sm text-slate-500">Approved content, ready to go live</p>
-      </div>
-      <Link
-        href="/app/social/publishing"
-        className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700 active:bg-violet-800"
-      >
-        <Plus className="h-4 w-4" />
-        Schedule New Post
-      </Link>
-    </div>
-  )
+  const header = <SocialPageHeader title="Scheduled Posts" subtitle="Approved content, ready to go live" actions={HEADER_ACTIONS} />
 
   if (!activeProjectId) {
     return (
       <div className="flex-1 space-y-6 pb-16">
         {header}
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center shadow-sm" data-testid="no-project">
-          <p className="text-sm font-semibold text-slate-700">No project selected</p>
-          <p className="mt-1 text-sm text-slate-400">Select or create a project to see its scheduled posts.</p>
+        <div className="rounded-card border border-line bg-card px-6 py-10 text-center " data-testid="no-project">
+          <p className="text-sm font-semibold text-text-soft">No project selected</p>
+          <p className="mt-1 text-sm text-text-faint">Select or create a project to see its scheduled posts.</p>
         </div>
       </div>
     )
@@ -222,7 +219,7 @@ function ScheduledPostsPageContent() {
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1 space-y-5">
           {active.isFetching && !active.isLoading && (
-            <p className="flex items-center gap-1.5 text-xs text-slate-400" data-testid="refreshing"><Loader2 className="h-3 w-3 animate-spin" />Refreshing…</p>
+            <p className="flex items-center gap-1.5 text-xs text-text-faint" data-testid="refreshing"><Loader2 className="h-3 w-3 animate-spin" />Refreshing…</p>
           )}
 
           {active.isLoading ? (
@@ -238,14 +235,14 @@ function ScheduledPostsPageContent() {
               emptyTitle={EMPTY_COPY[activeTab].title}
               emptyMessage={EMPTY_COPY[activeTab].message}
               emptyAction={activeTab === 'scheduled' ? (
-                <Link href="/app/social/publishing" className="mt-3 text-sm font-semibold text-violet-600 hover:text-violet-700">Create a post</Link>
+                <Link href={NEW_POST_HREF} className="mt-3 text-sm font-semibold text-indigo hover:text-indigo-hover">Create a post</Link>
               ) : null}
               {...cardHandlers}
             />
           )}
 
           {active.truncated && (
-            <p className="text-xs text-slate-400">Showing the first 500 posts.</p>
+            <p className="text-xs text-text-faint">Showing the first 500 posts.</p>
           )}
 
           {activeTab === 'scheduled' && (

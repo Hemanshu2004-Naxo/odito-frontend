@@ -26,15 +26,15 @@ export function FacebookAccountCard({
   const showProfile = state === ACCOUNT_STATE.CONNECTED || state === ACCOUNT_STATE.EXPIRED
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-blue-100 bg-blue-50/50 p-5" data-testid="facebook-account-card" data-state={state}>
+    <div className="flex h-full flex-col rounded-card border border-line bg-card p-5" data-testid="facebook-account-card" data-state={state}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1877F2] text-white">
             <Facebook className="h-5 w-5" />
           </span>
           <div>
-            <h3 className="text-base font-bold text-slate-900">Facebook Page</h3>
-            <p className="mt-0.5 text-sm text-slate-500">
+            <h3 className="text-base font-bold text-foreground">Facebook Page</h3>
+            <p className="mt-0.5 text-sm text-text-faint">
               Connect your Facebook Page to create and manage content with AI.
             </p>
           </div>
@@ -48,18 +48,18 @@ export function FacebookAccountCard({
 
       {state === ACCOUNT_STATE.NOT_CONNECTED && (
         <div className="mt-5 flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-blue-200 bg-white text-[#1877F2]">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-blue-border bg-card text-[#1877F2]">
             <Facebook className="h-7 w-7" />
           </span>
-          <h4 className="text-base font-bold text-slate-900">Connect your Facebook Page</h4>
-          <p className="max-w-xs text-sm text-slate-500">
+          <h4 className="text-base font-bold text-foreground">Connect your Facebook Page</h4>
+          <p className="max-w-xs text-sm text-text-faint">
             You&apos;ll sign in with Facebook and choose which Page to connect.
           </p>
           <button
             type="button"
             onClick={onConnect}
             disabled={busy.connecting}
-            className="mt-1 inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700 active:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-70"
+            className="mt-1 inline-flex items-center gap-2 rounded-control bg-ink px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink-hover  disabled:cursor-not-allowed disabled:opacity-70"
           >
             {busy.connecting ? 'Redirecting…' : 'Connect Facebook'}
             <ExternalLink className="h-4 w-4" />
@@ -68,11 +68,11 @@ export function FacebookAccountCard({
       )}
 
       {showProfile && (
-        <div className="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="mt-4 flex items-center gap-3 rounded-tile border border-line bg-card p-3.5">
           <AccountAvatar vm={account} fallbackClass="bg-[#0b2a52]" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-800" title={account.name || undefined}>{account.name || 'Facebook Page'}</p>
-            <p className="truncate text-xs text-slate-400">
+            <p className="truncate text-sm font-semibold text-foreground" title={account.name || undefined}>{account.name || 'Facebook Page'}</p>
+            <p className="truncate text-xs text-text-faint">
               {[account.username && `@${account.username}`, account.category, formatVerified(account.lastVerifiedAt)].filter(Boolean).join(' · ')}
             </p>
           </div>
@@ -81,24 +81,24 @@ export function FacebookAccountCard({
               <button
                 type="button"
                 disabled={busy.verifying || busy.disconnecting}
-                className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-70"
+                className="shrink-0 rounded-control border border-line bg-card px-3 py-1.5 text-sm font-medium text-text-soft transition-colors hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {busy.verifying ? <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" />Verifying…</span> : 'Manage connection'}
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52 border-slate-200 bg-white text-slate-700 shadow-lg">
+            <DropdownMenuContent align="end" className="w-52 border-line bg-card text-text-soft shadow-lg">
               {state === ACCOUNT_STATE.CONNECTED && (
                 <>
-                  <DropdownMenuItem onClick={onSwitchPage} className="text-sm focus:bg-violet-50 focus:text-violet-700">
+                  <DropdownMenuItem onClick={onSwitchPage} className="text-sm focus:bg-indigo-surface focus:text-indigo">
                     Switch Page
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={onVerify} className="text-sm focus:bg-violet-50 focus:text-violet-700">
+                  <DropdownMenuItem onClick={onVerify} className="text-sm focus:bg-indigo-surface focus:text-indigo">
                     Verify connection
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                 </>
               )}
-              <DropdownMenuItem onClick={onDisconnect} className="text-sm text-red-500 focus:bg-red-50 focus:text-red-600">
+              <DropdownMenuItem onClick={onDisconnect} className="text-sm text-poor-ink focus:bg-poor-surface focus:text-poor-ink">
                 Disconnect
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -111,22 +111,22 @@ export function FacebookAccountCard({
       )}
 
       {state === ACCOUNT_STATE.CONNECTED && !account.needsPermission && (
-        <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-emerald-100 bg-emerald-50 p-3.5" data-testid="permissions-ok">
-          <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+        <div className="mt-3 flex items-start gap-2.5 rounded-tile border border-good-border bg-good-surface p-3.5" data-testid="permissions-ok">
+          <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-good-ink" />
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-emerald-800">Publishing permission granted</p>
-            <p className="mt-0.5 text-xs text-emerald-700/80">Odito can publish posts to this Page.</p>
+            <p className="text-sm font-semibold text-good-ink">Publishing permission granted</p>
+            <p className="mt-0.5 text-xs text-good-ink/80">Odito can publish posts to this Page.</p>
           </div>
         </div>
       )}
 
       {state === ACCOUNT_STATE.CONNECTED && account.needsPermission && (
-        <div className="mt-3 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5" data-testid="permissions-missing">
+        <div className="mt-3 flex flex-col gap-3 rounded-tile border border-fair-border bg-fair-surface p-3.5" data-testid="permissions-missing">
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-fair-ink" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-amber-900">Publishing permission missing</p>
-              <p className="mt-0.5 text-xs text-amber-800/90">
+              <p className="text-sm font-semibold text-fair-ink">Publishing permission missing</p>
+              <p className="mt-0.5 text-xs text-fair-ink/90">
                 This Page is connected but Facebook did not grant posting permission. Reconnect and approve it to publish.
               </p>
             </div>
@@ -135,7 +135,7 @@ export function FacebookAccountCard({
             type="button"
             onClick={onReconnect}
             disabled={busy.connecting}
-            className="inline-flex w-fit items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-70"
+            className="inline-flex w-fit items-center gap-2 rounded-control bg-fair px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-ink disabled:cursor-not-allowed disabled:opacity-70"
           >
             {busy.connecting ? 'Redirecting…' : 'Reconnect Facebook'}
           </button>

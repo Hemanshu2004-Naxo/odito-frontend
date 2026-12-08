@@ -16,44 +16,44 @@ export function PerformanceRow({ post, onViewDetails, onOpenInStudio, onDuplicat
   const PlatformIcon = platform.icon
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] items-center gap-4 border-b border-slate-100 py-3 last:border-0">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] items-center gap-4 border-b border-line-row py-3 last:border-0">
       <div className="flex min-w-0 items-center gap-3">
-        <SocialMediaImage imageId={post.imageId} className="h-11 w-11 shrink-0 rounded-lg" />
+        <SocialMediaImage imageId={post.imageId} className="h-11 w-11 shrink-0 rounded-control" />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-800">{post.title}</p>
-          <p className="text-xs text-slate-400">{post.date}</p>
+          <p className="truncate text-sm font-semibold text-foreground">{post.title}</p>
+          <p className="text-xs text-text-faint">{post.date}</p>
         </div>
       </div>
 
-      <span className="flex items-center gap-1.5 text-sm text-slate-600">
+      <span className="flex items-center gap-1.5 text-sm text-text-soft">
         <span className={`flex h-5 w-5 items-center justify-center rounded-full ${platform.badgeClass}`}>
           <PlatformIcon className="h-2.5 w-2.5" />
         </span>
         {platform.label}
       </span>
 
-      <span className="text-sm font-medium text-slate-700">{post.reach}</span>
-      <span className="text-sm font-medium text-slate-700">{post.engagement}</span>
-      <span className="text-sm font-medium text-slate-700">{post.clicks}</span>
+      <span className="text-sm font-medium text-text-soft">{post.reach}</span>
+      <span className="text-sm font-medium text-text-soft">{post.engagement}</span>
+      <span className="text-sm font-medium text-text-soft">{post.clicks}</span>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label="Post options"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-text-faint transition-colors hover:bg-track hover:text-text-soft"
           >
             <MoreHorizontal className="h-4 w-4" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48 border-slate-200 bg-white text-slate-700 shadow-lg">
-          <DropdownMenuItem onClick={() => onViewDetails?.(post)} className="text-sm focus:bg-violet-50 focus:text-violet-700">
+        <DropdownMenuContent align="end" className="w-48 border-line bg-card text-text-soft shadow-lg">
+          <DropdownMenuItem onClick={() => onViewDetails?.(post)} className="text-sm focus:bg-indigo-surface focus:text-indigo">
             View post details
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onOpenInStudio?.(post)} className="text-sm focus:bg-violet-50 focus:text-violet-700">
+          <DropdownMenuItem onClick={() => onOpenInStudio?.(post)} className="text-sm focus:bg-indigo-surface focus:text-indigo">
             Open in Creative Studio
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onDuplicate?.(post)} className="text-sm focus:bg-violet-50 focus:text-violet-700">
+          <DropdownMenuItem onClick={() => onDuplicate?.(post)} className="text-sm focus:bg-indigo-surface focus:text-indigo">
             Duplicate for next month
           </DropdownMenuItem>
         </DropdownMenuContent>

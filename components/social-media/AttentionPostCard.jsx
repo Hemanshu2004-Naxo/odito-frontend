@@ -21,30 +21,27 @@ export function AttentionPostCard({ post }) {
       : kind === 'missed' ? 'Missed schedule'
         : kind === 'approval' ? 'Approval required'
           : 'Failed to publish'
-  const badgeClass = kind === 'unknown' || kind === 'reconnect' || kind === 'missed' || kind === 'approval'
-    ? 'border-amber-200 bg-amber-50 text-amber-700'
-    : 'border-red-200 bg-red-50 text-red-700'
+  const needsAction = kind === 'unknown' || kind === 'reconnect' || kind === 'missed' || kind === 'approval'
+  const badgeClass = needsAction ? 'border-fair-border bg-fair-surface text-fair-ink' : 'border-poor-border bg-poor-surface text-poor-ink'
 
   return (
-    <div className="flex items-center gap-4 rounded-xl px-2 py-3 transition-colors hover:bg-slate-50" data-testid={`attention-${post.id}`}>
-      <SocialMediaImage src={post.imageSrc} className="h-14 w-14 shrink-0 rounded-lg" />
+    <div className="flex items-center gap-3.5 py-3" data-testid={`attention-${post.id}`}>
+      <SocialMediaImage src={post.imageSrc} className="size-12 shrink-0 rounded-tile" />
 
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-slate-800" title={post.title}>{post.title}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-400">
-          <span>{post.media.length ? (post.mediaType === 'video' ? 'Video' : 'Photo') : 'Text'}</span>
-          <span aria-hidden>&bull;</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="truncate text-[14px] font-bold text-foreground" title={post.title}>{post.title}</p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-text-faint">
+          <span className={`rounded-chip border px-2 py-px text-[11px] font-bold ${badgeClass}`}>{badge}</span>
           <span className="inline-flex items-center gap-1 capitalize">
-            <PlatformIcon className="h-3 w-3" />
+            <PlatformIcon className="size-3" aria-hidden="true" />
             {post.platform}
           </span>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${badgeClass}`}>{badge}</span>
+          <span aria-hidden>&middot;</span>
+          <span>{post.media.length ? (post.mediaType === 'video' ? 'Video' : 'Photo') : 'Text'}</span>
         </div>
       </div>
 
-      <Button asChild size="sm" className="shrink-0 rounded-lg bg-violet-600 text-white shadow-sm hover:bg-violet-700">
+      <Button asChild size="sm" className="shrink-0">
         <Link href={`/app/social-media/scheduled-posts?tab=failed&post=${encodeURIComponent(post.id)}`}>Review</Link>
       </Button>
     </div>

@@ -27,18 +27,18 @@ export function StudioProgress({ state }) {
   const current = CURRENT_STEP[state] ?? 0
   return (
     <div data-testid="studio-progress" data-state={state}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Status: <span className="text-slate-700" data-testid="studio-state-label">{STUDIO_STATE_LABEL[state]}</span></p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-text-faint">Status: <span className="text-text-soft" data-testid="studio-state-label">{STUDIO_STATE_LABEL[state]}</span></p>
       <ol className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="Workflow">
         {STEPS.map((step, i) => {
           const done = i < current
           const active = i === current
           return (
             <li key={step.id} className="flex items-center gap-2" aria-current={active ? 'step' : undefined}>
-              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${done ? 'bg-emerald-600 text-white' : active ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-400'}`}>
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${done ? 'bg-good text-white' : active ? 'bg-ink text-white' : 'bg-track text-text-faint'}`}>
                 {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : i + 1}
               </span>
-              <span className={`text-sm ${active ? 'font-semibold text-slate-900' : done ? 'text-slate-600' : 'text-slate-400'}`}>{step.label}</span>
-              {i < STEPS.length - 1 && <span className="hidden h-px w-6 bg-slate-200 sm:block" aria-hidden />}
+              <span className={`text-sm ${active ? 'font-semibold text-foreground' : done ? 'text-text-soft' : 'text-text-faint'}`}>{step.label}</span>
+              {i < STEPS.length - 1 && <span className="hidden h-px w-6 bg-track sm:block" aria-hidden />}
             </li>
           )
         })}

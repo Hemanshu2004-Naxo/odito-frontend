@@ -83,26 +83,26 @@ export function DesignGenerateControl({ projectId, post }) {
   return (
     <div className="mt-4" data-testid="design-generate">
       {fmt?.mismatch && !busy && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="format-mismatch">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-control border border-fair-border bg-fair-surface px-3 py-2 text-sm text-fair-ink" data-testid="format-mismatch">
           <span className="inline-flex items-center gap-2">
-            <span className="rounded-full border border-amber-300 bg-white px-2 py-0.5 text-xs font-semibold" data-testid="planned-carousel-badge">Planned as carousel</span>
+            <span className="rounded-full border border-fair-border bg-card px-2 py-0.5 text-xs font-semibold" data-testid="planned-carousel-badge">Planned as carousel</span>
             The current design is a single image.
           </span>
           {carouselAvailable && fmt.carousel.allowed && (
-            <button type="button" onClick={() => { setChoice('carousel'); start('carousel') }} data-testid="regenerate-as-carousel" className="rounded-md bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700">Regenerate as carousel</button>
+            <button type="button" onClick={() => { setChoice('carousel'); start('carousel') }} data-testid="regenerate-as-carousel" className="rounded-md bg-ink px-2.5 py-1 text-xs font-semibold text-white hover:bg-ink-hover">Regenerate as carousel</button>
           )}
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="radiogroup" aria-label="Design format" className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold" data-testid="design-format-switch">
+        <div role="radiogroup" aria-label="Design format" className="inline-flex rounded-control border border-line bg-surface-subtle p-0.5 text-xs font-semibold" data-testid="design-format-switch">
           {[['single', 'Single image'], ['carousel', 'Carousel']].map(([id, label]) => {
             const on = selected === id
             const disabled = busy || (id === 'carousel' && !carouselAvailable)
             return (
               <button key={id} type="button" role="radio" aria-checked={on} disabled={disabled} onClick={() => pick(id)} data-testid={`design-format-${id}`}
                 title={id === 'carousel' && !carouselAvailable ? 'Carousels can\'t be made for posts with real product photos yet.' : undefined}
-                className={`rounded-md px-3 py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
+                className={`rounded-md px-3 py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'bg-card text-indigo ' : 'text-text-soft hover:text-foreground'}`}>
                 {id === 'carousel' && <Layers className="mr-1 inline h-3.5 w-3.5" />}{label}
               </button>
             )
@@ -113,13 +113,13 @@ export function DesignGenerateControl({ projectId, post }) {
           onClick={handleClick}
           disabled={busy || !!question}
           data-testid="generate-design-button"
-          className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-violet-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700 active:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex shrink-0 items-center gap-2 rounded-control bg-ink px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-ink-hover  disabled:cursor-not-allowed disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
           {busy ? 'Generating…' : hasMedia ? 'Regenerate design' : 'Generate design'}
         </button>
       </div>
-      <p className="mt-2 text-xs text-slate-500" data-testid="design-format-source">
+      <p className="mt-2 text-xs text-text-faint" data-testid="design-format-source">
         {choice ? (choice === 'carousel' ? 'You chose a carousel: a hook slide, one slide per point and a call-to-action slide.' : 'You chose a single image.') : fmt && SOURCE_TEXT[fmt.source] ? SOURCE_TEXT[fmt.source](fmt) : null}
         {' '}
         {replaceApproved
@@ -127,38 +127,38 @@ export function DesignGenerateControl({ projectId, post }) {
           : hasMedia ? 'Not right? Generate a new version, or upload your own.' : 'Odito designs it from the approved caption, your content plan and your brand.'}
       </p>
       <p className="mt-1 text-right text-xs">
-        <Link href={`/app/social-media/creative-studio?publicationId=${encodeURIComponent(post.id)}`} data-testid="open-creative-studio" className="font-semibold text-violet-700 hover:text-violet-800">Compare 3 designs in Creative Studio</Link>
+        <Link href={`/app/social-media/creative-studio?publicationId=${encodeURIComponent(post.id)}`} data-testid="open-creative-studio" className="font-semibold text-indigo hover:text-indigo">Compare 3 designs in Creative Studio</Link>
       </p>
 
       {question && !busy && (
-        <div role="alertdialog" aria-label="Carousel can't be made" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" data-testid="format-question">
+        <div role="alertdialog" aria-label="Carousel can't be made" className="mt-3 rounded-control border border-fair-border bg-fair-surface px-3 py-2.5 text-sm text-fair-ink" data-testid="format-question">
           <p>{question}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" onClick={() => { setChoice('single'); setAskDismissed(true); generate.reset?.(); start('single') }} data-testid="format-question-single" className="rounded-md bg-violet-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-violet-700">Make a single image</button>
-            <button type="button" onClick={() => { setAskDismissed(true); generate.reset?.(); focusCaption() }} data-testid="format-question-edit" className="rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100">Edit the caption</button>
+            <button type="button" onClick={() => { setChoice('single'); setAskDismissed(true); generate.reset?.(); start('single') }} data-testid="format-question-single" className="rounded-md bg-ink px-2.5 py-1 text-xs font-semibold text-white hover:bg-ink-hover">Make a single image</button>
+            <button type="button" onClick={() => { setAskDismissed(true); generate.reset?.(); focusCaption() }} data-testid="format-question-edit" className="rounded-md border border-fair-border bg-card px-2.5 py-1 text-xs font-semibold text-fair-ink hover:bg-fair-surface">Edit the caption</button>
           </div>
         </div>
       )}
 
       {serverGenerating && (
-        <p role="status" data-testid="design-generating" className="mt-3 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-slate-700">
+        <p role="status" data-testid="design-generating" className="mt-3 rounded-control border border-info-border bg-indigo-surface px-3 py-2 text-sm text-text-soft">
           {data?.generation?.mode === 'studio' || selected === 'carousel'
             ? 'Making your carousel on the server (the hook slide first, then every other slide). This takes a few minutes, and you can leave this page - it will be in Design review when it is done.'
             : 'Drawing your design on the server. This usually takes under a minute, and you can leave this page - it will be in Design review when it is done.'}
         </p>
       )}
       {creative && (
-        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600" data-testid="design-creative">
+        <div className="mt-3 rounded-control border border-line bg-surface-subtle px-3 py-2 text-sm text-text-soft" data-testid="design-creative">
           <p>
-            <span className="font-semibold text-slate-800" data-testid="design-concept">{creative.concept?.bigIdea || creative.label}</span>
+            <span className="font-semibold text-foreground" data-testid="design-concept">{creative.concept?.bigIdea || creative.label}</span>
             {creative.referencePhotos ? ' · built on your product photo' : ''}{creative.logoApplied ? ' · your logo added' : ''}
           </p>
-          {creative.fallback && <p role="status" className="mt-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900" data-testid="design-fallback">{creative.fallback.message}</p>}
-          {(creative.notes || []).filter((n) => CREATIVE_NOTES[n]).map((n) => <p key={n} className="mt-1 text-xs text-slate-500" data-testid={`design-note-${n}`}>{CREATIVE_NOTES[n]}</p>)}
+          {creative.fallback && <p role="status" className="mt-1 rounded-md border border-fair-border bg-fair-surface px-2 py-1.5 text-xs text-fair-ink" data-testid="design-fallback">{creative.fallback.message}</p>}
+          {(creative.notes || []).filter((n) => CREATIVE_NOTES[n]).map((n) => <p key={n} className="mt-1 text-xs text-text-faint" data-testid={`design-note-${n}`}>{CREATIVE_NOTES[n]}</p>)}
         </div>
       )}
-      {failed && <p role="alert" data-testid="design-failed" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{failed.message} Nothing was changed.</p>}
-      {startError && !formatQuestion && <p role="alert" data-testid="design-start-error" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{startError.message}</p>}
+      {failed && <p role="alert" data-testid="design-failed" className="mt-3 rounded-control border border-poor-border bg-poor-surface px-3 py-2 text-sm text-poor-ink">{failed.message} Nothing was changed.</p>}
+      {startError && !formatQuestion && <p role="alert" data-testid="design-start-error" className="mt-3 rounded-control border border-poor-border bg-poor-surface px-3 py-2 text-sm text-poor-ink">{startError.message}</p>}
     </div>
   )
 }

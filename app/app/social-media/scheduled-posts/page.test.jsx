@@ -33,6 +33,7 @@ vi.mock('@/components/ui/dropdown-menu', async () => (await import('@/test-utils
 vi.mock('next/link', async () => (await import('@/test-utils/socialMediaAI')).nextLinkMock())
 
 import ScheduledPostsPage from './page'
+import { withPageHeader } from '@/test-utils/pageHeader'
 
 let assign
 let store
@@ -152,6 +153,13 @@ describe('Scheduled Posts — real data', () => {
     renderPage()
     expect(screen.getByTestId('no-project')).toBeInTheDocument()
     expect(api.getSocialPublications).not.toHaveBeenCalled()
+  })
+
+  it('"Schedule New Post" sits in the dashboard header and starts in the Content Calendar (not the old /app/social composer)', async () => {
+    renderWithClient(withPageHeader(<ScheduledPostsPage />))
+    const link = await screen.findByTestId('schedule-new-post')
+    expect(link).toHaveTextContent('Schedule New Post')
+    expect(link).toHaveAttribute('href', '/app/social-media/content-calendar')
   })
 })
 

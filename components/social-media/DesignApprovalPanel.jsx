@@ -41,13 +41,13 @@ export function DesignApprovalPanel({ post, projectId = null, uploading = false,
   // A Facebook post without media is a complete text post: no design step, no empty box - one line, and an optional image.
   if (!hasMedia && post.platform !== 'instagram') {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3.5" data-testid="design-panel">
+      <div className="rounded-card border border-line bg-card px-5 py-3.5" data-testid="design-panel">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="flex items-center gap-2 text-sm text-slate-800" data-testid="design-text-post">
-          <Type className="h-4 w-4 text-slate-500" aria-hidden="true" />
+        <p className="flex items-center gap-2 text-sm text-foreground" data-testid="design-text-post">
+          <Type className="h-4 w-4 text-text-faint" aria-hidden="true" />
           <span><span className="font-semibold">Text post</span> · no design needed</span>
         </p>
-        {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-control border border-poor-border bg-poor-surface px-3 py-2 text-sm text-poor-ink">{error}</p>}
         {canReplace && (
           <>
             <button
@@ -55,7 +55,7 @@ export function DesignApprovalPanel({ post, projectId = null, uploading = false,
               onClick={() => inputRef.current?.click()}
               disabled={uploading}
               title={a.managed && a.state !== 'content_review' ? 'Adding an image sends the post to design review' : undefined}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-control border border-line bg-card px-3 py-1.5 text-sm font-semibold text-text-soft transition-colors hover:bg-surface-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo/40 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ImagePlus className="h-4 w-4" aria-hidden="true" />}
               {uploading ? 'Uploading…' : 'Add image'}
@@ -81,27 +81,27 @@ export function DesignApprovalPanel({ post, projectId = null, uploading = false,
           : 'Starts after content is approved'
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5" data-testid="design-panel">
+    <div className="rounded-card border border-line bg-card p-5" data-testid="design-panel">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-slate-900">Design</h2>
-        {a.managed && <span className="text-xs font-medium text-slate-500">Version {a.designVersion}</span>}
+        <h2 className="text-[17px] font-extrabold leading-tight text-foreground">Design</h2>
+        {a.managed && <span className="text-xs font-medium text-text-faint">Version {a.designVersion}</span>}
       </div>
-      {designStatus && <p className="mt-1 text-sm text-slate-500" data-testid="design-status">{designStatus}</p>}
+      {designStatus && <p className="mt-1 text-sm text-text-faint" data-testid="design-status">{designStatus}</p>}
 
       {(() => {
         // the actions under the design: generate (AI), errors, replace (upload)
         const actions = (
           <>
             {projectId && <DesignGenerateControl projectId={projectId} post={post} />}
-            {error && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+            {error && <p role="alert" className="mt-3 rounded-control border border-poor-border bg-poor-surface px-3 py-2 text-sm text-poor-ink">{error}</p>}
             {canReplace && (
               <div className="mt-4 flex items-center justify-between gap-3">
-                <p className="text-xs text-slate-400">{post.status === 'scheduled' ? 'Replacing the design removes the schedule and needs design approval again. ' : ''}Or upload the final image or video yourself.</p>
+                <p className="text-xs text-text-faint">{post.status === 'scheduled' ? 'Replacing the design removes the schedule and needs design approval again. ' : ''}Or upload the final image or video yourself.</p>
                 <button
                   type="button"
                   onClick={() => inputRef.current?.click()}
                   disabled={uploading}
-                  className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-control border border-line bg-card px-3.5 py-2 text-sm font-semibold text-text-soft transition-colors hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                   {uploading ? 'Uploading…' : hasMedia ? 'Replace design' : 'Add design'}
@@ -122,11 +122,11 @@ export function DesignApprovalPanel({ post, projectId = null, uploading = false,
         ) : hasMedia && first.type === 'image' ? (
           <DesignPreview src={first.url} alt="Post design" />
         ) : hasMedia && first.type === 'video' ? (
-          <video src={first.url} controls className="aspect-video w-full rounded-xl bg-slate-900" aria-label="Post design video" />
+          <video src={first.url} controls className="aspect-video w-full rounded-tile bg-ink" aria-label="Post design video" />
         ) : (
-          <div className="flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-center">
-            <p className="text-sm font-medium text-slate-600">No image or video on this post</p>
-            <p className="text-xs text-slate-400">It will be published as a text post{post.platform === 'instagram' ? ' — Instagram needs media' : ''}.</p>
+          <div className="flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-tile border border-dashed border-line bg-surface-subtle text-center">
+            <p className="text-sm font-medium text-text-soft">No image or video on this post</p>
+            <p className="text-xs text-text-faint">It will be published as a text post{post.platform === 'instagram' ? ' — Instagram needs media' : ''}.</p>
           </div>
         )}
       </div>

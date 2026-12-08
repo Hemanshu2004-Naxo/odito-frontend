@@ -340,6 +340,8 @@ function usePublicationMutation(projectId, mutationFn, { alsoConnection = false 
     mutationFn,
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+      // calendar posts show the stage of their publications (design approved, scheduled, ...)
+      queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
       if (alsoConnection) queryClient.invalidateQueries({ queryKey: ['social', 'accounts', 'status', projectId] })
     },
   })
@@ -347,7 +349,18 @@ function usePublicationMutation(projectId, mutationFn, { alsoConnection = false 
 
 /** Reschedule (or schedule a draft). The backend validates past dates, timezone and state. */
 export function useReschedulePost(projectId) {
-  return usePublicationMutation(projectId, ({ publicationId, scheduledAt, timezone }) => apiService.scheduleSocialPublication(projectId, publicationId, scheduledAt, timezone))
+  const queryClient = useQueryClient()
+  return useMutation({
+    // the account is sent only when the person confirmed one (calendar posts); a reschedule keeps the post's own account
+    mutationFn: ({ publicationId, scheduledAt, timezone, socialAccountId }) => (socialAccountId
+      ? apiService.scheduleSocialPublication(projectId, publicationId, scheduledAt, timezone, socialAccountId)
+      : apiService.scheduleSocialPublication(projectId, publicationId, scheduledAt, timezone)),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+      // the calendar shows each post's stage (Scheduled), so it follows without a reload
+      queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
+    },
+  })
 }
 
 /** "Save for later": clears the schedule, returning the post to draft. */
@@ -810,6 +823,9 @@ export function useSocialContentCalendar(projectId) {
     queryFn: async () => (await apiService.getSocialContentCalendar(projectId))?.data || null,
     enabled: !!projectId,
     refetchOnWindowFocus: true,
+    // a post whose design is being made: follow it until it is ready (stages come from the server, never guessed)
+    refetchInterval: (q) => ((q.state.data?.items || []).some((i) => i.stage === 'designing') ? DESIGN_POLL_MS : false),
+    refetchIntervalInBackground: false,
   })
 
   const generating = query.data?.status === 'generating'
@@ -959,6 +975,8 @@ export function useUpdateSocialCalendarItem(projectId) {
       const data = res?.data
       if (data?.item) putCalendarItemInCache(queryClient, projectId, data.item)
       if ((data?.changed || []).some((f) => SUMMARY_FIELDS.includes(f))) queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
+      // an edit of an approved post withdraws its approval (and maybe its schedule): Review / Publishing follow at once
+      if (data?.approvalRevoked || data?.scheduleCancelled?.length) queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
     },
     // a stale revision answers with the item as it is NOW: put it in the cache so the editor can say what changed
     onError: (error) => { if (error?.details?.item) putCalendarItemInCache(queryClient, projectId, error.details.item) },
@@ -974,15 +992,66 @@ export function useCreateSocialCalendarItem(projectId) {
   })
 }
 
-/** Approves (or withdraws approval of) the PLAN of one item. It never touches a publication, so only the item is updated. */
+/**
+ * "Approve post" (or withdraw an approval). Approving records exactly what was approved and creates (or moves) one linked post per
+ * platform, so the calendar, Review and Publishing are all refreshed - no reload. A second click is harmless: the server answers
+ * `alreadyApproved` and never makes a second post.
+ */
 export function useSocialCalendarItemApproval(projectId) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ itemId, expectedRevision, revoke = false }) => (revoke
+    mutationFn: ({ itemId, expectedRevision, revoke = false, keepDesign = false }) => (revoke
       ? apiService.revokeSocialCalendarItemApproval(projectId, itemId, expectedRevision)
-      : apiService.approveSocialCalendarItem(projectId, itemId, expectedRevision)),
+      : apiService.approveSocialCalendarItem(projectId, itemId, expectedRevision, { keepDesign })),
     onSuccess: (res) => { if (res?.data?.item) putCalendarItemInCache(queryClient, projectId, res.data.item) },
+    onError: (error) => { if (error?.details?.item) putCalendarItemInCache(queryClient, projectId, error.details.item) },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
+      queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+    },
   })
+}
+
+/** Who approved what, when (the immutable approval record). */
+export function useSocialCalendarItemApprovalRecord(projectId, itemId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: [...socialContentCalendarKey(projectId), 'approval', itemId],
+    queryFn: async () => (await apiService.getSocialCalendarItemApproval(projectId, itemId))?.data?.approval || null,
+    enabled: !!projectId && !!itemId && enabled,
+    staleTime: 0,
+  })
+}
+
+/** "Remove from calendar" and its undo. A scheduled post needs `confirmCancelSchedule`; published posts stay as history. */
+export function useRemoveSocialCalendarItem(projectId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ itemId, restore = false, ...body }) => (restore ? apiService.restoreSocialCalendarItem(projectId, itemId, body) : apiService.removeSocialCalendarItem(projectId, itemId, body)),
+    onSuccess: (res) => { if (res?.data?.item) putCalendarItemInCache(queryClient, projectId, res.data.item) },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
+      queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+    },
+  })
+}
+
+/**
+ * Bulk actions on calendar posts. The previews (POST, nothing written) say which posts an action would touch and why each other one
+ * is left out; the actions reuse the single-post operations on the server and answer one result per post. Approval and design stay
+ * separate actions. After each, the calendar and Review / Publishing are refreshed from the server (no reload); the calendar then
+ * polls by itself while any post is designing, so queued designs move to "Design ready" as they finish.
+ */
+export function useBulkCalendarActions(projectId) {
+  const queryClient = useQueryClient()
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
+    queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+  }
+  const previewApprove = useMutation({ mutationFn: async (itemIds) => (await apiService.previewBulkApproveSocialCalendar(projectId, itemIds))?.data })
+  const approve = useMutation({ mutationFn: async (items) => (await apiService.bulkApproveSocialCalendar(projectId, items))?.data, onSettled: refresh })
+  const previewDesign = useMutation({ mutationFn: async (itemIds) => (await apiService.previewBulkDesignSocialCalendar(projectId, itemIds))?.data })
+  const design = useMutation({ mutationFn: async (itemIds) => (await apiService.startBulkDesignSocialCalendar(projectId, itemIds))?.data, onSettled: refresh })
+  return { previewApprove, approve, previewDesign, design }
 }
 
 /** Re-plans some fields of one item with AI (the server protects fields a person edited unless `overwriteEdited`). */
@@ -1149,6 +1218,7 @@ export function followDesignGeneration(queryClient, projectId, publicationId) {
         if (status && status !== 'generating') {
           queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
           queryClient.invalidateQueries({ queryKey: socialAIDesignKey(projectId, publicationId), exact: true })
+          queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
           return
         }
       }
@@ -1173,6 +1243,7 @@ export function useGenerateSocialAIDesign(projectId, publicationId) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: socialAIDesignKey(projectId, publicationId), exact: true })
       queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+      queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
     },
   })
 }

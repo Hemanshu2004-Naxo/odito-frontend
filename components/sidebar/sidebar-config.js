@@ -24,6 +24,10 @@ import {
   MapPin,
   BrainCircuit,
   ListChecks,
+  Home,
+  CalendarDays,
+  CheckSquare,
+  Send,
 } from "lucide-react"
 
 /**
@@ -34,7 +38,7 @@ import {
  *   AI Agent  [New]                         (/app/agent, Phase 5)
  *   SEO ▾
  *     SITE AUDIT · RANKINGS & TRAFFIC · OFF-PAGE [New] · AI SEARCH · GOOGLE DATA
- *   Report ▾  ·  History ▾                   (not in the reference; same style as SEO)
+ *   Social Media ▾ · Report ▾ · History ▾    (not in the reference; same style as SEO)
  *   ── bottom: weekly video card, Settings
  *
  * `group` puts a section inside a top-level collapsible group (`navGroups`);
@@ -164,19 +168,21 @@ export const sidebarSections = [
     id: "social-media",
     label: "Social Media",
     icon: Share2,
-    hidden: true, // not shown in the sidebar for now; the pages and routes still exist. Remove this line to show it again.
+    // The Social Media AI module (/app/social-media/*) in the dashboard shell (2026-12-07). Same six destinations the module had in its own sidebar;
+    // `also` = older pages that light up the destination they belong to.
+    // The old /app/social page keeps its route but is no longer listed.
     items: [
+      { id: "social-media-overview", label: "Overview", href: "/app/social-media", icon: Home, also: ["/app/social-media/analytics"] },
+      { id: "social-media-strategy", label: "Strategy", href: "/app/social-media/ai-strategy", icon: Sparkles },
+      { id: "social-media-calendar", label: "Calendar", href: "/app/social-media/content-calendar", icon: CalendarDays, also: ["/app/social-media/creative-studio"] },
+      { id: "social-media-review", label: "Review", href: "/app/social-media/content-approvals", icon: CheckSquare },
+      { id: "social-media-publishing", label: "Publishing", href: "/app/social-media/scheduled-posts", icon: Send },
       {
-        id: "social-media-overview",
-        label: "Overview",
-        href: "/app/social",
-        icon: Share2,
-      },
-      {
-        id: "social-media-ai",
-        label: "Social Media AI",
-        href: "/app/social-media",
-        icon: Sparkles,
+        id: "social-media-settings",
+        label: "Settings",
+        href: "/app/social-media/settings",
+        icon: Settings,
+        also: ["/app/social-media/connect-accounts", "/app/social-media/business-profile"],
       },
     ],
   },

@@ -17,6 +17,15 @@ import {
   LEAD_TRACKING,
   STRATEGY_UPDATE,
 } from '@/lib/socialMediaAIDummyData'
+import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
+import { StatGrid } from '@/components/ui/stat-box'
+
+// the whole page is sample data until analytics are wired: say so in the header (a constant, so the header stays stable)
+const SAMPLE_CHIP = (
+  <span className="w-fit rounded-full border border-fair-border bg-fair-surface px-3 py-1 text-xs font-bold text-fair-ink" data-testid="analytics-sample-chip">
+    Sample data
+  </span>
+)
 
 /**
  * Social Media AI - Analytics. Entirely frontend-only, same as the rest of
@@ -53,18 +62,10 @@ export default function AnalyticsPage() {
   }
 
   return (
-    <div className="flex-1 space-y-6 pb-16">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Analytics</h1>
-            <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
-              Sample data
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-slate-500">Turn social performance into your next strategy.</p>
-        </div>
+    <div className="flex flex-1 flex-col gap-[18px] pb-16">
+      <SocialPageHeader title="Analytics" subtitle="Turn social performance into your next strategy." actions={SAMPLE_CHIP} />
 
+      <div className="flex justify-end">
         <AnalyticsToolbar
           dateRange={dateRange}
           onDateRangeChange={setDateRange}
@@ -74,14 +75,14 @@ export default function AnalyticsPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatGrid label="Analytics key numbers" min={200}>
         {summaryMetrics.map((metric) => (
           <MetricCard key={metric.id} metric={metric} />
         ))}
-      </div>
+      </StatGrid>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 gap-5 @min-[1000px]/main:grid-cols-3">
+        <div className="@min-[1000px]/main:col-span-2">
           <TopPerformingContent
             posts={filteredPosts}
             onViewDetails={(post) => handleRowAction(post, 'Post details')}

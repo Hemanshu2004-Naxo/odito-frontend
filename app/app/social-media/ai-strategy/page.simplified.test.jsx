@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import { screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { renderWithClient, strategyResponse, strategyDoc, planningDoc, planPreviewResponse } from '@/test-utils/socialMediaAI'
+import { withPageHeader } from '@/test-utils/pageHeader'
 import { strategyBodyV2, calendarState } from '@/test-utils/socialMediaPlan'
 
 const api = vi.hoisted(() => ({
@@ -29,7 +30,7 @@ const OUTLOOK = {
 }
 const v3 = (over = {}) => strategyBodyV2({ schemaVersion: 3, planOutlook: OUTLOOK, ...over })
 const load = (doc = {}, extra = {}) => api.getSocialAIStrategy.mockResolvedValue(strategyResponse({ status: 'ready', strategy: strategyDoc({ planning: planningDoc(), ...doc, strategy: doc.strategy || v3() }), ...extra }))
-const render = () => renderWithClient(<AIStrategyPage />)
+const render = () => renderWithClient(withPageHeader(<AIStrategyPage />)) // the page title is in the dashboard header
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset())
@@ -56,11 +57,12 @@ describe('Strategy overview', () => {
     expect(within(stats).getByTestId('stat-duration')).toHaveTextContent('3 months')
     expect(within(stats).getByTestId('stat-posts')).toHaveTextContent('About 39')
     expect(within(stats).queryByTestId('stat-status')).not.toBeInTheDocument()
-    expect(within(stats).getAllByRole('term')).toHaveLength(4)
+    expect(stats).toHaveAttribute('role', 'group')
+    expect(stats.children).toHaveLength(4)
     expect(screen.getByTestId('edit-strategy')).toHaveTextContent('Edit strategy')
     expect(screen.getByTestId('regenerate-strategy')).toHaveTextContent('Regenerate strategy')
     const cta = screen.getByTestId('create-calendar-cta')
-    expect(cta).toHaveTextContent('Generate Content Calendar')
+    expect(cta).toHaveTextContent('Create content calendar')
     expect(cta).toHaveAttribute('href', '/app/social-media/content-calendar')
     expect(screen.getByTestId('calendar-handoff-note')).toHaveTextContent('Your calendar starts from 3 posts per week for 3 months on Facebook. You only choose a start date')
   })
@@ -137,7 +139,7 @@ describe('Strategy overview', () => {
     render()
     await screen.findByTestId('strategy-overview')
     const cta = screen.getByTestId('create-calendar-cta')
-    expect(cta).toHaveTextContent('Generate Content Calendar')
+    expect(cta).toHaveTextContent('Create content calendar')
     expect(cta).toHaveAttribute('href', '/app/social-media/content-calendar?plan=new')
     expect(screen.getByTestId('calendar-handoff-note')).toHaveTextContent('made from strategy version 1; this creates a new one and keeps the old one in history')
   })
@@ -323,7 +325,7 @@ describe('Strategy page — responsive and accessible structure', () => {
     load()
     render()
     const stats = await screen.findByTestId('strategy-stats')
-    expect(stats.className).toMatch(/grid-cols-2/)
+    expect(stats.style.gridTemplateColumns).toContain('auto-fit, minmax(min(170px, 100%), 1fr)')
     expect(screen.getByTestId('strategy-actions').className).toMatch(/flex-wrap/)
     expect(screen.queryByTestId('strategy-wizard')).not.toBeInTheDocument()
   })

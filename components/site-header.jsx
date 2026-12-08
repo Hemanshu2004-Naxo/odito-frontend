@@ -34,6 +34,15 @@ const SEO_SECTION_IDS = new Set(["site-audit", "domain-overview", "off-page", "a
 // default so the title doesn't change when the page sets its own header after hydration.
 const REFERENCE_TITLES = {
   "/app/onpage": "On-Page issues",
+  // Social Media: the titles each page sets (components/social-media/SocialPageHeader.jsx).
+  "/app/social-media/ai-strategy": "AI Strategy",
+  "/app/social-media/content-calendar": "Content Calendar",
+  "/app/social-media/content-approvals": "Content Approvals",
+  "/app/social-media/scheduled-posts": "Scheduled Posts",
+  "/app/social-media/analytics": "Analytics",
+  "/app/social-media/creative-studio": "Creative Studio",
+  "/app/social-media/connect-accounts": "Connect your accounts",
+  "/app/social-media/business-profile": "Business Profile",
 }
 
 // Titles for routes the sidebar does not list.

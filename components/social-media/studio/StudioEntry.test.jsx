@@ -7,6 +7,7 @@ import { screen, waitFor, fireEvent } from '@testing-library/react'
 import {
   renderWithClient, managedPublication, installPublicationsApi, contentStatusResponse, contentStartResponse, contentGenerationDoc, apiError,
 } from '@/test-utils/socialMediaAI'
+import { withPageHeader } from '@/test-utils/pageHeader'
 import { studioState, okResponse } from '@/test-utils/socialStudio'
 
 const api = vi.hoisted(() => ({
@@ -129,7 +130,7 @@ describe('Creative Studio entry - which post opens', () => {
 describe('Creative Studio page', () => {
   it('reads ?publicationId= from the URL and opens it', async () => {
     search.params = new URLSearchParams('publicationId=pub-9')
-    renderWithClient(<CreativeStudioPage />)
+    renderWithClient(withPageHeader(<CreativeStudioPage />))
     expect(screen.getByRole('heading', { name: 'Creative Studio' })).toBeInTheDocument()
     expect(await screen.findByTestId('studio-caption')).toBeInTheDocument()
     expect(api.getSocialStudio).toHaveBeenCalledWith('proj-1', 'pub-9')

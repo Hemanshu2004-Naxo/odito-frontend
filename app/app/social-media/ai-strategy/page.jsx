@@ -1,15 +1,17 @@
 "use client"
 
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Loader2, Sparkles, XCircle, RefreshCw, Wand2 } from 'lucide-react'
 import { StrategyStatusCard } from '@/components/social-media/StrategyStatusCard'
 import { StrategyProfileChangedBanner } from '@/components/social-media/StrategyProfileChangedBanner'
 import { StrategyBusinessContext } from '@/components/social-media/StrategyBusinessContext'
+import { StrategyBusinessSummary } from '@/components/social-media/StrategyBusinessSummary'
 import { StrategyGapsCard } from '@/components/social-media/StrategyGapsCard'
 import { StrategyOverview } from '@/components/social-media/StrategyOverview'
 import { StrategyHighlights } from '@/components/social-media/StrategyHighlights'
 import { StrategyDetails } from '@/components/social-media/StrategyDetails'
+import { StrategyInputs } from '@/components/social-media/StrategyInputs'
 import { StrategyWizard } from '@/components/social-media/StrategyWizard'
 import { PlanEndedBanner } from '@/components/social-media/CalendarPlanSummary'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -19,6 +21,7 @@ import { describeApiError } from '@/lib/socialMedia/failureMessages'
 import { statusView, formatDateTime } from '@/lib/socialMedia/aiStrategy'
 import { planHasEnded } from '@/lib/socialMedia/contentCalendar'
 import { pluralize } from '@/lib/pluralize'
+import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
 
 /**
  * Social Media AI — AI Strategy, driven entirely by the backend.
@@ -33,6 +36,13 @@ import { pluralize } from '@/lib/pluralize'
  * the state (this page polls a cheap status endpoint while it says "generating"). There is no client-side progress and no sample data. If
  * generation fails, the last good strategy stays visible, the real failure is shown, and "Try again" re-opens the wizard with the same choices.
  */
+/** The shell header for this page; the strategy status sits in its actions (memoised on what it shows, so the header stays stable). */
+function StrategyHeader({ view }) {
+  const tone = view?.tone, title = view?.title, subtitle = view?.subtitle
+  const actions = useMemo(() => (title ? <StrategyStatusCard view={{ tone, title, subtitle }} /> : null), [tone, title, subtitle])
+  return <SocialPageHeader title="AI Strategy" subtitle="Who you are, who you talk to and what you say. The content calendar turns it into posts." actions={actions} />
+}
+
 export default function AIStrategyPage() {
   const { activeProject, activeProjectId } = useProject()
   const query = useSocialAIStrategy(activeProjectId)
@@ -42,23 +52,15 @@ export default function AIStrategyPage() {
   // Set synchronously on the first confirmation, so a fast double-click can never start two requests before React re-renders the disabled button.
   const startInFlight = useRef(false)
 
-  const header = (view) => (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">AI Strategy</h1>
-        <p className="mt-1 text-sm text-slate-700">Who you are, who you talk to and what you say. The content calendar turns it into posts.</p>
-      </div>
-      {view && <StrategyStatusCard view={view} />}
-    </div>
-  )
+  const header = (view) => <StrategyHeader view={view} />
 
   if (!activeProjectId) {
     return (
       <div className="flex-1 space-y-6 pb-16">
         {header(null)}
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center shadow-sm" data-testid="no-project">
-          <p className="text-sm font-semibold text-slate-700">No project selected</p>
-          <p className="mt-1 text-sm text-slate-700">Select or create a project to generate its social strategy.</p>
+        <div className="rounded-card border border-line bg-card px-6 py-10 text-center " data-testid="no-project">
+          <p className="text-sm font-semibold text-text-soft">No project selected</p>
+          <p className="mt-1 text-sm text-text-soft">Select or create a project to generate its social strategy.</p>
         </div>
       </div>
     )
@@ -69,8 +71,8 @@ export default function AIStrategyPage() {
       <div className="flex-1 space-y-6 pb-16">
         {header(null)}
         <div className="space-y-4" data-testid="strategy-loading" aria-busy="true">
-          <Skeleton className="h-28 rounded-2xl bg-slate-200" aria-label="Loading AI strategy" />
-          <Skeleton className="h-64 rounded-2xl bg-slate-200" />
+          <Skeleton className="h-28 rounded-card bg-track" aria-label="Loading AI strategy" />
+          <Skeleton className="h-64 rounded-card bg-track" />
         </div>
       </div>
     )
@@ -80,10 +82,10 @@ export default function AIStrategyPage() {
     return (
       <div className="flex-1 space-y-6 pb-16">
         {header(null)}
-        <div role="alert" data-testid="strategy-error" className="flex flex-col items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-10 text-center">
-          <p className="text-sm font-semibold text-red-700">Couldn&apos;t load your AI strategy</p>
-          <p className="max-w-md text-sm text-red-600/90">{describeApiError(query.error, 'The request to Odito failed. Nothing was changed.').message}</p>
-          <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} className="mt-1 rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-100 disabled:opacity-60">
+        <div role="alert" data-testid="strategy-error" className="flex flex-col items-center gap-2 rounded-card border border-poor-border bg-poor-surface px-4 py-10 text-center">
+          <p className="text-sm font-semibold text-poor-ink">Couldn&apos;t load your AI strategy</p>
+          <p className="max-w-md text-sm text-poor-ink">{describeApiError(query.error, 'The request to Odito failed. Nothing was changed.').message}</p>
+          <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} className="mt-1 rounded-control border border-poor-border bg-card px-4 py-2 text-sm font-semibold text-poor-ink transition-colors hover:bg-poor-surface disabled:opacity-60">
             {query.isFetching ? 'Retrying…' : 'Try again'}
           </button>
         </div>
@@ -128,11 +130,11 @@ export default function AIStrategyPage() {
       )}
 
       {serverGenerating && (
-        <div role="status" data-testid="strategy-generating" className="flex items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-5">
-          <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-violet-600" />
+        <div role="status" data-testid="strategy-generating" className="flex items-start gap-3 rounded-card border border-info-border bg-indigo-surface p-5">
+          <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-indigo" />
           <div>
-            <p className="text-sm font-semibold text-slate-900">Generating your strategy from your Business profile…</p>
-            <p className="mt-0.5 text-sm text-slate-600">
+            <p className="text-sm font-semibold text-foreground">Generating your strategy from your Business profile…</p>
+            <p className="mt-0.5 text-sm text-text-soft">
               This runs on the server and usually takes a minute or two. You can leave this page — it will be here when it&apos;s done.
               {generation?.startedAt ? ` Started ${formatDateTime(generation.startedAt)}.` : ''}
             </p>
@@ -141,28 +143,31 @@ export default function AIStrategyPage() {
       )}
 
       {failedAttempt && (
-        <div role="alert" data-testid="strategy-failed" className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div role="alert" data-testid="strategy-failed" className="flex flex-col gap-3 rounded-card border border-poor-border bg-poor-surface p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
+            <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-poor-ink" />
             <div>
-              <p className="text-sm font-semibold text-red-800">The last attempt to generate a strategy failed.</p>
-              <p className="mt-0.5 text-sm text-red-700" data-testid="strategy-failed-message">{failedAttempt.failure?.message}</p>
-              {strategy && <p className="mt-0.5 text-sm text-red-700">Your previous strategy (version {strategy.version}) is shown below and is unchanged.</p>}
-              {failedAttempt.planning && <p className="mt-0.5 text-sm text-red-700" data-testid="strategy-failed-choice">Your choices were kept: {pluralize(failedAttempt.planning.postsPerWeek, 'post')} per week for {pluralize(failedAttempt.planning.months, 'month')}.</p>}
+              <p className="text-sm font-semibold text-poor-ink">The last attempt to generate a strategy failed.</p>
+              <p className="mt-0.5 text-sm text-poor-ink" data-testid="strategy-failed-message">{failedAttempt.failure?.message}</p>
+              {strategy && <p className="mt-0.5 text-sm text-poor-ink">Your previous strategy (version {strategy.version}) is shown below and is unchanged.</p>}
+              {failedAttempt.planning && <p className="mt-0.5 text-sm text-poor-ink" data-testid="strategy-failed-choice">Your choices were kept: {pluralize(failedAttempt.planning.postsPerWeek, 'post')} per week for {pluralize(failedAttempt.planning.months, 'month')}.</p>}
             </div>
           </div>
-          <button type="button" onClick={() => openWizard('regenerate')} disabled={busy || !canGenerate} data-testid="retry-strategy" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-100 disabled:opacity-60">
+          <button type="button" onClick={() => openWizard('regenerate')} disabled={busy || !canGenerate} data-testid="retry-strategy" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-control border border-poor-border bg-card px-4 py-2 text-sm font-semibold text-poor-ink hover:bg-poor-surface disabled:opacity-60">
             <RefreshCw className="h-4 w-4" /> Try again
           </button>
         </div>
       )}
 
       {!canGenerate && (
-        <div role="status" data-testid="strategy-blocked" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div role="status" data-testid="strategy-blocked" className="rounded-card border border-fair-border bg-fair-surface p-4 text-sm text-fair-ink">
           {blockers.map((b) => <p key={b.field}>{b.reason}</p>)}
           <Link href="/app/social-media/business-profile" className="mt-1 inline-block font-semibold underline">Open Business profile</Link>
         </div>
       )}
+
+      {activeProjectId && !serverGenerating && <StrategyBusinessSummary projectId={activeProjectId} />}
+      {activeProjectId && !serverGenerating && <StrategyInputs projectId={activeProjectId} strategy={strategy?.strategy || null} />}
 
       {strategy ? (
         <>
@@ -175,28 +180,28 @@ export default function AIStrategyPage() {
           />
           <StrategyDetails strategy={strategy.strategy} basedOn={<StrategyBusinessContext snapshot={strategy.profileSnapshot} />} />
           {!serverGenerating && (
-            <p className="flex items-center gap-2 text-sm text-slate-700" data-testid="generate-post-link">
-              <Wand2 className="h-4 w-4 text-violet-600" aria-hidden="true" />
-              Want a single post now? <Link href="/app/social-media/content-calendar" className="font-semibold text-violet-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">Generate one from the Content Calendar</Link> (Add post).
+            <p className="flex items-center gap-2 text-sm text-text-soft" data-testid="generate-post-link">
+              <Wand2 className="h-4 w-4 text-indigo" aria-hidden="true" />
+              Want a single post now? <Link href="/app/social-media/content-calendar" className="font-semibold text-indigo underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo/40">Generate one from the Content Calendar</Link> (Add post).
             </p>
           )}
         </>
       ) : (
         !serverGenerating && (
           <>
-            <div data-testid="strategy-empty" className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-14 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-50 text-violet-600"><Sparkles className="h-6 w-6" /></span>
-              <p className="text-base font-semibold text-slate-800">You don&apos;t have an AI strategy yet</p>
-              <p className="max-w-md text-sm text-slate-700">Odito will use your Business profile — what it knows about your business, audience, goals and brand — to propose what to publish. First you choose how often to post and for how long.</p>
+            <div data-testid="strategy-empty" className="flex flex-col items-center gap-2 rounded-card border border-line bg-card px-4 py-14 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-surface text-indigo"><Sparkles className="h-6 w-6" /></span>
+              <p className="text-base font-semibold text-foreground">You don&apos;t have an AI strategy yet</p>
+              <p className="max-w-md text-sm text-text-soft">Odito will use your Business profile — what it knows about your business, audience, goals and brand — to propose what to publish. First you choose how often to post and for how long.</p>
               <button
                 type="button" onClick={() => openWizard('create')} disabled={busy || !canGenerate} data-testid="generate-button"
-                className="mt-3 inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700 active:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-3 inline-flex items-center justify-center gap-2 rounded-control bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink-hover  disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                 {busy ? 'Generating…' : 'Create AI Strategy'}
               </button>
             </div>
-            <StrategyGapsCard gaps={profile?.gaps} title="Make your strategy more specific" subtitle="These details are missing from your Brand kit or Business profile. You can generate without them, but the strategy will be more generic." />
+            <StrategyGapsCard gaps={profile?.gaps} title="Make your strategy more specific" subtitle="These details are missing from your Business profile, Brand kit or the inputs above. You can generate without them, but the strategy will be more generic." />
           </>
         )
       )}

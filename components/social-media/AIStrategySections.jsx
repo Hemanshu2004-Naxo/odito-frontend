@@ -17,12 +17,12 @@ function Overview({ s }) {
   const o = s.overview
   const firstAudience = s.audience?.primaryAudience
   return (
-    <section className="rounded-2xl border border-violet-200 bg-violet-50/50 p-4 sm:p-5" data-testid="strategy-summary">
+    <section className="rounded-card border border-info-border bg-indigo-surface p-4 sm:p-5" data-testid="strategy-summary">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><Target className="h-5 w-5" /></span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-tile bg-indigo-surface text-indigo"><Target className="h-5 w-5" /></span>
         <div className="min-w-0">
-          <h2 className="text-base font-bold text-slate-900">Strategy overview</h2>
-          <p className="mt-1 text-sm leading-relaxed text-slate-600">{s.summary}</p>
+          <h2 className="text-base font-bold text-foreground">Strategy overview</h2>
+          <p className="mt-1 text-sm leading-relaxed text-text-soft">{s.summary}</p>
         </div>
       </div>
       {o && (
@@ -36,8 +36,8 @@ function Overview({ s }) {
             ['Platform focus', o.platformFocus],
           ].map(([label, value]) => (
             <div key={label} data-testid={`overview-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`}>
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-violet-500">{label}</dt>
-              <dd className="mt-0.5 text-sm text-slate-800">{value}</dd>
+              <dt className="text-[11px] font-semibold uppercase tracking-wide text-indigo">{label}</dt>
+              <dd className="mt-0.5 text-sm text-foreground">{value}</dd>
             </div>
           ))}
         </dl>
@@ -72,7 +72,7 @@ function Audience({ a }) {
   return (
     <StrategyCard icon={Users} title="Audience" testId="section-audience">
       {none ? (
-        <p className="text-sm text-slate-600" data-testid="audience-missing">No audience has been defined, so none is assumed. Add one in your <Link href="/app/social-media/settings?tab=brand-kit" className="font-semibold text-violet-600 hover:text-violet-700">Brand kit</Link> (Settings).</p>
+        <p className="text-sm text-text-soft" data-testid="audience-missing">No audience has been defined, so none is assumed. Add one under “Who are your customers?” in your <Link href="/app/social-media/business-profile#bp-audience" className="font-semibold text-indigo hover:text-indigo">Business Profile</Link>.</p>
       ) : (
         <>
           <Labelled label="Primary audience">{a.primaryAudience}</Labelled>
@@ -115,16 +115,16 @@ function Goals({ goals }) {
   return (
     <StrategyCard icon={Target} title="Goals" testId="section-goals">
       {goals.length ? (
-        <ul className="flex flex-col divide-y divide-slate-100">
+        <ul className="flex flex-col divide-y divide-line-row">
           {goals.map((g) => (
             <li key={g.goal} className="flex items-start gap-2 py-2 first:pt-0 last:pb-0">
               <Pill className="mt-0.5">{PRIORITY_LABELS[g.priority]}</Pill>
-              <div className="min-w-0"><p className="text-sm font-medium text-slate-800">{g.goal}</p><p className="text-xs text-slate-600">{g.rationale}</p></div>
+              <div className="min-w-0"><p className="text-sm font-medium text-foreground">{g.goal}</p><p className="text-xs text-text-soft">{g.rationale}</p></div>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-slate-600" data-testid="goals-missing">No goals have been defined, so none are assumed. Add them in your Business profile.</p>
+        <p className="text-sm text-text-soft" data-testid="goals-missing">No goals have been defined, so none are assumed. Add them above, under “Your goals, pillars and competitors”.</p>
       )}
     </StrategyCard>
   )
@@ -136,9 +136,9 @@ export function Pillars({ pillars }) {
       <ul className="flex flex-col gap-3">
         {pillars.map((p) => (
           <li key={p.name} data-testid="pillar-card">
-            <div className="flex items-center justify-between gap-3 text-sm"><span className="font-semibold text-slate-800">{p.name}</span><span className="font-semibold text-violet-600">{p.suggestedPercentage}%</span></div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-violet-500" style={{ width: `${p.suggestedPercentage}%` }} /></div>
-            <p className="mt-1 text-xs text-slate-600">{p.purpose}</p>
+            <div className="flex items-center justify-between gap-3 text-sm"><span className="font-semibold text-foreground">{p.name}</span><span className="font-semibold text-indigo">{p.suggestedPercentage}%</span></div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-track"><div className="h-full rounded-full bg-indigo" style={{ width: `${p.suggestedPercentage}%` }} /></div>
+            <p className="mt-1 text-xs text-text-soft">{p.purpose}</p>
             <Expandable label="Topics and formats" openLabel="Hide" testId={`pillar-more-${p.name}`}>
               <Labelled label="Example topics"><Bullets items={p.exampleTopics} /></Labelled>
               <Labelled label="Recommended formats"><Chips items={p.formats} /></Labelled>
@@ -157,9 +157,9 @@ export function Mix({ mix }) {
       <ul className="flex flex-col gap-2.5">
         {sortedMix(mix).map((m) => (
           <li key={m.type} data-testid={`mix-${m.type}`}>
-            <div className="flex items-center justify-between text-sm"><span className="font-medium text-slate-800">{MIX_LABELS[m.type] || m.type}</span><span className="font-semibold text-violet-600">{m.percentage}%</span></div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-violet-500" style={{ width: `${m.percentage}%` }} /></div>
-            <p className="mt-0.5 text-xs text-slate-600">{m.rationale}</p>
+            <div className="flex items-center justify-between text-sm"><span className="font-medium text-foreground">{MIX_LABELS[m.type] || m.type}</span><span className="font-semibold text-indigo">{m.percentage}%</span></div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-track"><div className="h-full rounded-full bg-indigo" style={{ width: `${m.percentage}%` }} /></div>
+            <p className="mt-0.5 text-xs text-text-soft">{m.rationale}</p>
           </li>
         ))}
       </ul>
@@ -176,18 +176,18 @@ export function TrendingTopics({ topics }) {
       testId="section-trending"
     >
       {topics.length === 0 ? (
-        <p className="text-sm text-slate-600" data-testid="trending-empty">No standout topics were identified for this business.</p>
+        <p className="text-sm text-text-soft" data-testid="trending-empty">No standout topics were identified for this business.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-slate-100">
+        <ul className="flex flex-col divide-y divide-line-row">
           {topics.map((t) => (
             <li key={t.topic} className="py-2.5 first:pt-0 last:pb-0" data-testid="trending-topic">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-slate-800">{t.topic}</span>
+                <span className="text-sm font-semibold text-foreground">{t.topic}</span>
                 <Pill tone={RELEVANCE_TONE[t.relevance]}>{PRIORITY_LABELS[t.relevance]} relevance</Pill>
                 <Pill>{FRESHNESS[t.freshness] || t.freshness}</Pill>
               </div>
-              <p className="mt-0.5 text-xs text-slate-600">{t.whyItMatters}</p>
-              <p className="mt-0.5 text-sm text-slate-700"><span className="text-xs font-semibold uppercase tracking-wide text-slate-600">Angle </span>{t.angle}</p>
+              <p className="mt-0.5 text-xs text-text-soft">{t.whyItMatters}</p>
+              <p className="mt-0.5 text-sm text-text-soft"><span className="text-xs font-semibold uppercase tracking-wide text-text-soft">Angle </span>{t.angle}</p>
             </li>
           ))}
         </ul>
@@ -203,9 +203,9 @@ export function Hooks({ hooks }) {
       <div className="flex flex-col gap-3">
         {categories.map((c) => (
           <div key={c} data-testid={`hooks-${c}`}>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">{HOOK_CATEGORY_LABELS[c] || c}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-text-soft">{HOOK_CATEGORY_LABELS[c] || c}</p>
             <ul className="mt-1 flex flex-col gap-1">
-              {hooks.filter((h) => h.category === c).map((h) => <li key={h.hook} className="rounded-lg bg-slate-50 px-3 py-1.5 text-sm text-slate-700" data-testid="hook">{h.hook}</li>)}
+              {hooks.filter((h) => h.category === c).map((h) => <li key={h.hook} className="rounded-control bg-surface-subtle px-3 py-1.5 text-sm text-text-soft" data-testid="hook">{h.hook}</li>)}
             </ul>
           </div>
         ))}
@@ -225,8 +225,8 @@ export function Competitors({ c }) {
     >
       {!has ? (
         <div data-testid="competitors-none">
-          <p className="text-sm text-slate-600">No competitor data provided.</p>
-          <Link href="/app/social-media/settings?tab=brand-kit" className="mt-1 inline-block text-sm font-semibold text-violet-600 hover:text-violet-700">Add competitors in Settings › Brand kit</Link>
+          <p className="text-sm text-text-soft">No competitor data provided.</p>
+          <a href="#strategy-inputs" className="mt-1 inline-block text-sm font-semibold text-indigo hover:text-indigo">Add competitors above, under “Your goals, pillars and competitors”</a>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -246,10 +246,10 @@ export function Platforms({ platforms }) {
         {platforms.map((p) => (
           <li key={p.platform} data-testid={`platform-${p.platform}`}>
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-slate-800">{PLATFORM_LABELS[p.platform]}</span>
+              <span className="text-sm font-semibold text-foreground">{PLATFORM_LABELS[p.platform]}</span>
               <Pill tone={p.connected ? 'green' : 'slate'}>{p.connected ? 'Connected' : 'Not connected'}</Pill>
             </div>
-            <p className="mt-0.5 text-sm text-slate-600">{p.role}</p>
+            <p className="mt-0.5 text-sm text-text-soft">{p.role}</p>
             <div className="mt-1.5"><Chips items={p.contentTypes} /></div>
             {hasAny(p.audienceBehavior, p.guidance) && (
               <Expandable label="Audience and guidance" openLabel="Hide" testId={`platform-more-${p.platform}`}>
@@ -280,7 +280,7 @@ function Posting({ s }) {
         <Labelled label="Best days">{p.recommendedDays.length ? <Chips items={p.recommendedDays.map((d) => WEEKDAY_LABELS[d])} /> : null}</Labelled>
         <Labelled label="Time windows to test"><Bullets items={p.recommendedTimeWindows} /></Labelled>
       </div>
-      <Link href="/app/social-media/content-calendar" className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700" data-testid="create-calendar-link">
+      <Link href="/app/social-media/content-calendar" className="mt-4 inline-flex items-center gap-1.5 rounded-control bg-ink px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-ink-hover" data-testid="create-calendar-link">
         <CalendarPlus className="h-4 w-4" /> Create content calendar
       </Link>
     </StrategyCard>
@@ -295,7 +295,7 @@ export function Cta({ c }) {
         {c.byObjective?.length > 0 && (
           <Labelled label="By objective">
             <ul className="flex flex-col gap-1" data-testid="cta-by-objective">
-              {c.byObjective.map((e) => <li key={e.objective} className="text-sm text-slate-600"><span className="font-medium text-slate-800">{OBJECTIVE_LABELS[e.objective] || e.objective}:</span> {e.ctas.join(', ')}</li>)}
+              {c.byObjective.map((e) => <li key={e.objective} className="text-sm text-text-soft"><span className="font-medium text-foreground">{OBJECTIVE_LABELS[e.objective] || e.objective}:</span> {e.ctas.join(', ')}</li>)}
             </ul>
           </Labelled>
         )}
@@ -314,7 +314,7 @@ export function Hashtags({ h }) {
           <Labelled label="Per post"><span className="font-semibold">{h.recommendedCount}</span></Labelled>
           <Labelled label="Categories">{h.categories.length ? <Chips items={h.categories} /> : null}</Labelled>
         </div>
-      ) : <p className="text-sm text-slate-600">Hashtags are not recommended for this business.</p>}
+      ) : <p className="text-sm text-text-soft">Hashtags are not recommended for this business.</p>}
     </StrategyCard>
   )
 }
@@ -343,7 +343,7 @@ export function BrandRules({ r }) {
         <Labelled label="Never use these phrases">{r.prohibitedPhrases.length ? <Chips items={r.prohibitedPhrases} /> : null}</Labelled>
         <Labelled label="Messaging rules"><Bullets items={r.messagingRules} /></Labelled>
         <Labelled label="Visual guidelines"><Bullets items={r.visualGuidelines} /></Labelled>
-        {!r.visualGuidelines.length && !r.prohibitedPhrases.length && !r.messagingRules?.length && <p className="text-sm text-slate-600">No brand rules were set.</p>}
+        {!r.visualGuidelines.length && !r.prohibitedPhrases.length && !r.messagingRules?.length && <p className="text-sm text-text-soft">No brand rules were set.</p>}
       </div>
     </StrategyCard>
   )
@@ -364,8 +364,8 @@ export function AIStrategySections({ strategy: s }) {
       <Overview s={s} />
 
       {!v2 && (
-        <p className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600" data-testid="strategy-legacy-note">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+        <p className="flex items-start gap-2 rounded-tile border border-line bg-card px-4 py-3 text-sm text-text-soft" data-testid="strategy-legacy-note">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-text-soft" />
           This strategy was created before brand analysis, recommended topics, working hooks and competitor analysis existed. Regenerate it to include them.
         </p>
       )}

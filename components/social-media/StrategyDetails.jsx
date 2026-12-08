@@ -14,14 +14,14 @@ function PlanOutlook({ o }) {
       {o.seasonalThemes?.length > 0 && (
         <Labelled label="Seasonal themes for your planning period">
           <ul className="flex flex-col gap-2">
-            {o.seasonalThemes.map((t) => <li key={t.theme} className="text-sm text-slate-700"><span className="font-semibold text-slate-900">{t.theme}</span>{t.timing ? <span className="text-slate-600"> · {t.timing}</span> : null}<span className="block text-sm text-slate-700">{t.idea}</span></li>)}
+            {o.seasonalThemes.map((t) => <li key={t.theme} className="text-sm text-text-soft"><span className="font-semibold text-foreground">{t.theme}</span>{t.timing ? <span className="text-text-soft"> · {t.timing}</span> : null}<span className="block text-sm text-text-soft">{t.idea}</span></li>)}
           </ul>
         </Labelled>
       )}
       {o.campaignIdeas?.length > 0 && (
         <Labelled label="Campaign ideas">
           <ul className="flex flex-col gap-2" data-testid="campaign-ideas">
-            {o.campaignIdeas.map((c) => <li key={c.name} className="text-sm text-slate-700"><span className="font-semibold text-slate-900">{c.name}</span><span className="block text-sm text-slate-700">{c.idea}</span></li>)}
+            {o.campaignIdeas.map((c) => <li key={c.name} className="text-sm text-text-soft"><span className="font-semibold text-foreground">{c.name}</span><span className="block text-sm text-text-soft">{c.idea}</span></li>)}
           </ul>
         </Labelled>
       )}
@@ -29,7 +29,7 @@ function PlanOutlook({ o }) {
   )
 }
 
-const TRIGGER = 'rounded-md px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 data-[state=active]:bg-white data-[state=active]:text-violet-800 data-[state=active]:shadow-sm'
+const TRIGGER = 'rounded-md px-3 py-2 text-sm font-semibold text-text-soft transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo/40 data-[state=active]:bg-card data-[state=active]:text-indigo data-[state=active]:'
 
 /**
  * Everything the strategy stores that the main view leaves out, in four groups (tabs: arrow keys move between them). Nothing is dropped: every
@@ -94,13 +94,13 @@ export function StrategyDetails({ strategy: s, basedOn = null }) {
 
   return (
     <section className="space-y-3" aria-labelledby="strategy-details-title" data-testid="strategy-details">
-      <h2 id="strategy-details-title" className="text-base font-bold tracking-tight text-slate-900">Detailed insights</h2>
+      <h2 id="strategy-details-title" className="text-base font-bold tracking-tight text-foreground">Detailed insights</h2>
       <TabsPrimitive.Root defaultValue="content" className="flex flex-col gap-3">
-        <TabsPrimitive.List aria-label="Detailed insights" className="flex w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:w-fit">
+        <TabsPrimitive.List aria-label="Detailed insights" className="flex w-full flex-wrap gap-1 rounded-tile border border-line bg-track p-1 sm:w-fit">
           {groups.map((g) => <TabsPrimitive.Trigger key={g.id} value={g.id} className={TRIGGER} data-testid={`details-tab-${g.id}`}>{g.label}</TabsPrimitive.Trigger>)}
         </TabsPrimitive.List>
         {groups.map((g) => (
-          <TabsPrimitive.Content key={g.id} value={g.id} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 sm:p-5" data-testid={`details-${g.id}`}>
+          <TabsPrimitive.Content key={g.id} value={g.id} className="space-y-4 rounded-card border border-line bg-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo/40 sm:p-5" data-testid={`details-${g.id}`}>
             {g.body}
           </TabsPrimitive.Content>
         ))}

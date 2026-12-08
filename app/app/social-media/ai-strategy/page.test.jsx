@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import { screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import { renderWithClient, strategyResponse, strategyDoc, generationDoc, planningDoc, planPreviewResponse, apiError } from '@/test-utils/socialMediaAI'
+import { withPageHeader } from '@/test-utils/pageHeader'
 
 const api = vi.hoisted(() => ({ previewSocialAIStrategyPlan: vi.fn(), getSocialContentCalendar: vi.fn(), getSocialAIStrategy: vi.fn(), getSocialAIStrategyStatus: vi.fn(), generateSocialAIStrategy: vi.fn(), getSocialAIContentStatus: vi.fn(), generateSocialAIContent: vi.fn() }))
 vi.mock('@/lib/apiService', () => ({ default: api }))
@@ -24,7 +25,7 @@ beforeEach(() => {
 })
 afterEach(() => { vi.useRealTimers() })
 
-const renderPage = () => renderWithClient(<AIStrategyPage />)
+const renderPage = () => renderWithClient(withPageHeader(<AIStrategyPage />)) // the status chip is in the dashboard header
 const ready = (opts = {}) => strategyResponse({ status: 'ready', strategy: strategyDoc(opts.doc), profile: opts.profile })
 
 /** Walks the wizard: platforms -> frequency -> duration -> review, then (optionally) confirms. */
@@ -86,7 +87,7 @@ describe('AI Strategy — loading real strategy state', () => {
     expect(screen.queryByTestId('strategy-summary')).not.toBeInTheDocument()
   })
 
-  it('the gaps card links to where each gap is filled: Settings › Brand kit first, then Business profile / Connect Accounts only when needed', async () => {
+  it('the gaps card links to where each gap is filled: audience and type on Business Profile, brand on Settings › Brand kit, accounts on Connect Accounts', async () => {
     const gap = (field) => ({ field, importance: 'high', reason: 'x', source: 'profile' })
     api.getSocialAIStrategy.mockResolvedValue(strategyResponse({ status: 'none', profile: { gaps: [gap('businessModel'), gap('audience'), gap('connectedPlatforms'), gap('brand')] } }))
     const view = renderPage()
@@ -95,8 +96,8 @@ describe('AI Strategy — loading real strategy state', () => {
     // every gap has its own button straight to the field that fills it
     const action = (field) => within(card).getByTestId(`gap-action-${field}`)
     expect([action('businessModel'), action('audience'), action('connectedPlatforms'), action('brand')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Choose business type', '/app/social-media/business-profile#business-type'],
-      ['Add your audience', '/app/social-media/settings?tab=brand-kit'],
+      ['Choose business type', '/app/social-media/business-profile#bp-business-type'],
+      ['Add your audience', '/app/social-media/business-profile#bp-audience'],
       ['Connect accounts', '/app/social-media/connect-accounts'],
       ['Set brand colours', '/app/social-media/settings?tab=brand-kit'],
     ])
