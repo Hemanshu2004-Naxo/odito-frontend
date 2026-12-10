@@ -174,7 +174,7 @@ export const sidebarSections = [
     items: [
       { id: "social-media-overview", label: "Overview", href: "/app/social-media", icon: Home, also: ["/app/social-media/analytics"] },
       { id: "social-media-strategy", label: "Strategy", href: "/app/social-media/ai-strategy", icon: Sparkles },
-      { id: "social-media-calendar", label: "Calendar", href: "/app/social-media/content-calendar", icon: CalendarDays, also: ["/app/social-media/creative-studio"] },
+      { id: "social-media-calendar", label: "Calendar", href: "/app/social-media/content-calendar", icon: CalendarDays },
       { id: "social-media-review", label: "Review", href: "/app/social-media/content-approvals", icon: CheckSquare },
       { id: "social-media-publishing", label: "Publishing", href: "/app/social-media/scheduled-posts", icon: Send },
       {

@@ -23,7 +23,7 @@ const api = vi.hoisted(() => ({
   revokeSocialCalendarItemApproval: vi.fn(), regenerateSocialCalendarItem: vi.fn(), generateSocialCalendarItemContent: vi.fn(),
   getSocialPublications: vi.fn(), getSocialAIStrategy: vi.fn(), getSocialCalendarItemApproval: vi.fn(), removeSocialCalendarItem: vi.fn(),
   restoreSocialCalendarItem: vi.fn(), generateSocialAIDesign: vi.fn(), getSocialAIDesignStatus: vi.fn(), approveSocialDesign: vi.fn(),
-  getSocialAccountsStatus: vi.fn(), scheduleSocialPublication: vi.fn(),
+  getSocialAccountsStatus: vi.fn(), scheduleSocialPublication: vi.fn(), regenerateSocialV5Post: vi.fn(),
 }))
 vi.mock('@/lib/apiService', () => ({ default: api }))
 
@@ -135,6 +135,39 @@ describe('Calendar post — layout', () => {
     fireEvent.click(within(dialog).getByTestId('regenerate-confirm'))
     await waitFor(() => expect(api.regenerateSocialCalendarItem).toHaveBeenCalledWith('proj-1', 'i1', { expectedRevision: 2, fields: ['slideTexts'], overwriteEdited: false }))
     await waitFor(() => expect(screen.getByTestId('slide-text-0')).toHaveValue(SLIDES[0]))
+  })
+
+  it('a calendar v5 post shows its post details and is rewritten as a whole post (one call, edited words named first)', async () => {
+    const details = {
+      monthPlanId: 'mp1', funnel: 'mofu', postTime: '18:00', timeBasis: 'starting_estimate', offerRef: null, headline: 'Before your eye exam', subline: '',
+      kicker: 'For first visits', lastSlide: { cta: 'Book your visit', saveShareLine: 'Save it for the day' }, seoKeywords: ['eye exam', 'eye clinic', 'eye checklist'],
+      engagement: { type: 'question', text: 'What do you always forget?' }, facebookNotes: '', scene: { object: 'a pair of glasses', action: 'a hand folds them', setting: 'on a clinic desk' },
+      pictureStyle: 'photo', warnings: ['Slide 2 has 14 words; about 12 reads best.'], writtenAt: '2027-01-10T09:00:00.000Z',
+    }
+    const v5 = { ...CAROUSEL, revision: 4, editedFields: ['caption'], postDetails: details }
+    load([v5])
+    api.regenerateSocialV5Post.mockImplementation(async () => ({ success: true, data: { item: serve({ ...v5, revision: 5, editedFields: [], caption: 'A fresh caption.' }), warnings: [] } }))
+    await openItem()
+    expect(screen.getByTestId('v5-kicker')).toHaveTextContent('For first visits')
+    expect(screen.getByTestId('v5-scene')).toHaveTextContent('a pair of glasses · a hand folds them · on a clinic desk · Photo')
+    expect(screen.getByTestId('v5-seo')).toHaveTextContent('eye exam · eye clinic · eye checklist')
+    expect(screen.getByTestId('v5-time')).toHaveTextContent('18:00')
+    expect(screen.getByTestId('v5-warnings')).toHaveTextContent('about 12 reads best')
+    fireEvent.click(screen.getByTestId('more-options-toggle'))
+    fireEvent.click(screen.getByTestId('item-regenerate'))
+    const dialog = await screen.findByTestId('v5-rewrite-dialog')
+    expect(screen.queryByTestId('regenerate-dialog')).not.toBeInTheDocument()
+    expect(within(dialog).getByTestId('v5-rewrite-overwrite')).toHaveTextContent('caption')
+    fireEvent.click(within(dialog).getByTestId('v5-rewrite-confirm'))
+    await waitFor(() => expect(api.regenerateSocialV5Post).toHaveBeenCalledWith('proj-1', 'i1', { expectedRevision: 4, overwriteEdited: true }))
+    await waitFor(() => expect(screen.getByTestId('caption-input')).toHaveValue('A fresh caption.'))
+    expect(api.regenerateSocialCalendarItem).not.toHaveBeenCalled()
+  })
+
+  it('an older (v4) post has no v5 details panel', async () => {
+    load()
+    await openItem()
+    expect(screen.queryByTestId('v5-details')).not.toBeInTheDocument()
   })
 
   it('only a carousel offers its slides to the AI rewrite', async () => {

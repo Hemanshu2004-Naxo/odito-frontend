@@ -86,7 +86,6 @@ export default function AnalyticsPage() {
           <TopPerformingContent
             posts={filteredPosts}
             onViewDetails={(post) => handleRowAction(post, 'Post details')}
-            onOpenInStudio={(post) => handleRowAction(post, 'Opening in Creative Studio')}
             onDuplicate={(post) => handleRowAction(post, 'Duplicating')}
           />
         </div>

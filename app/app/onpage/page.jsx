@@ -134,6 +134,7 @@ function OnPageContent() {
           error={error}
           auditLabel={auditLabel}
           headerActions={headerActions}
+          rulesNotice={onPageResponse?.data?.rulesNotice ?? null}
           onOpenIssue={(code, url) =>
             router.push(`/app/onpage?issue=${encodeURIComponent(code)}${url ? `&url=${encodeURIComponent(url)}` : ""}`)
           }

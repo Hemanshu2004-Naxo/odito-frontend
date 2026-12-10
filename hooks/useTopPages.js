@@ -167,6 +167,12 @@ export function useTopPages(projectId, projectDomain) {
       retrying: pageQ.isFetching,
     },
     tabCounts,
+    // The table is built from the STORED backlinks list (database-first). When that list holds only part of the profile
+    // (dataset.complete === false, e.g. 5,000 of 10,911 backlinks), the tab counts and rows cover fewer pages than the
+    // profile-wide "Linked pages" count above (provider-side). Say so instead of showing two unexplained numbers.
+    partial: pageEnvelope?.dataset?.complete === false
+      ? { rows: pageEnvelope.dataset.rows ?? null, total: pageEnvelope.dataset.totalCount ?? null }
+      : null,
     counts: {
       status: counts ? "success" : countsQ.isError ? "error" : "loading",
       error: countsQ.isError ? { message: describeSectionError(countsQ.error), code: countsQ.error?.code ?? null } : null,

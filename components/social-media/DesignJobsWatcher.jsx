@@ -40,7 +40,7 @@ export function DesignJobsWatcher() {
       announced.current.add(finished.id + finished.finishedAt)
       settleDesignJob(p.projectId, p.publicationId)
       const msg = doneMessage(finished, p.label)
-      const href = `/app/social-media/creative-studio?publicationId=${encodeURIComponent(p.publicationId)}`
+      const href = '/app/social-media/content-approvals'
       notify(<span>{msg.text} <a href={href} className="font-semibold text-violet-700 underline">Open</a></span>, msg.tone)
       queryClient.invalidateQueries({ queryKey: ['social'] })
       try {

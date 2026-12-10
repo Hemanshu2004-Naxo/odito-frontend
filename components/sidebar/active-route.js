@@ -37,7 +37,7 @@ export function currentHref(pathname, hrefs) {
 
 /**
  * Like currentHref, for links that may list `also` paths: older pages that belong to that link
- * (Social Media: Creative Studio lights up Calendar). An `also` match wins over a prefix match.
+ * (e.g. a sub-page that should light up its parent item). An `also` match wins over a prefix match.
  *
  * @param {string} pathname
  * @param {{ href: string, also?: string[] }[]} links

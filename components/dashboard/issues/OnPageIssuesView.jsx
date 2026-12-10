@@ -11,6 +11,7 @@ import {
   buildIssueRows, buildPageRows, categoriesOf, filterIssueRows, filterPageRows, pageNameFromUrl, pathOf, percentOf,
   quickWin, severityStats,
 } from "./onPageModel"
+import RulesUpdatedNote from "./RulesUpdatedNote"
 
 // Severity / who-fixes styles from the design reference ("SEO — On-Page issues"), on the shared tokens.
 export const SEV = {
@@ -173,10 +174,11 @@ const TABS = [["issue", "By issue"], ["page", "By page"]]
  * Opening a fix is delegated (`onOpenIssue(code, url?)`) to the existing issue workspace; nothing about fixing lives here.
  *
  * @param {{ issues: any[], summary: any, projectId: string, autoFixIds: Set<string>, onOpenIssue: (code: string, url?: string) => void,
- *   error?: any, title?: string, crumb?: string, crumbHref?: string, emptyMessage?: string, auditLabel?: string|null, headerActions?: React.ReactNode }} props
+ *   error?: any, title?: string, crumb?: string, crumbHref?: string, emptyMessage?: string, auditLabel?: string|null, headerActions?: React.ReactNode,
+ *   rulesNotice?: { version: string, date: string, summary: string, pagesNeedingRecrawl: number, pagesTotal: number }|null }} props
  * `crumbHref`: the last breadcrumb is a link to a parent (Accessibility: "Site audit") instead of the bold current page.
  */
-export default function OnPageIssuesView({ issues, summary, projectId, autoFixIds, onOpenIssue, error, title = "On-Page issues", crumb = "On-Page", crumbHref = null, emptyMessage = "No on-page issues found. Your site looks great!", auditLabel = null, headerActions = null }) {
+export default function OnPageIssuesView({ issues, summary, projectId, autoFixIds, onOpenIssue, error, title = "On-Page issues", crumb = "On-Page", crumbHref = null, emptyMessage = "No on-page issues found. Your site looks great!", auditLabel = null, headerActions = null, rulesNotice = null }) {
   const [view, setView] = useState("issue")
   const [severity, setSeverity] = useState("all")
   const [category, setCategory] = useState("all")
@@ -229,6 +231,8 @@ export default function OnPageIssuesView({ issues, summary, projectId, autoFixId
           />
         ))}
       </div>
+
+      <RulesUpdatedNote notice={rulesNotice} />
 
       {win.count > 0 && (
         <div className="flex flex-wrap items-center gap-3.5 rounded-tile border border-info-border bg-info-surface px-4 py-3.5">

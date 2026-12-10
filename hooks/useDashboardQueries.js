@@ -910,11 +910,13 @@ export function useBusinessProfileReviews(projectId, { page = 1, limit = 20, sea
  * only that range (and returns instantly when it was already loaded); the
  * previous range stays on screen while the next one loads.
  */
-export function useBusinessProfileReviewAnalytics(projectId, { locationId = '', range = '90d', tz = '' } = {}) {
+// `enabled` (default true) lets a page that only shows a summary skip the call when no Business Profile is connected
+// (the endpoint answers 400 NOT_CONNECTED, which react-query would otherwise retry).
+export function useBusinessProfileReviewAnalytics(projectId, { locationId = '', range = '90d', tz = '', enabled = true } = {}) {
   return useQuery({
     queryKey: queryKeys.businessProfile.reviewAnalytics(projectId, locationId, range, tz),
     queryFn: () => apiService.getBusinessProfileReviewAnalytics(projectId, { range, tz }),
-    enabled: !!projectId,
+    enabled: !!projectId && enabled,
     staleTime: staleTimes.STANDARD,
     placeholderData: (previousData) => previousData,
   })

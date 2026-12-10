@@ -211,7 +211,7 @@ export default function TopPagesTable({ page, state, update, onSort, viewKey, no
     <section className="rounded-section border border-line bg-card " aria-label="Pages" data-testid="tp-results">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4">
         <h2 className="text-[15px] font-semibold tracking-tight">All linked pages</h2>
-        <p className="text-sm text-text-faint" aria-live="polite" data-testid="tp-showing">{showing ?? <Skel className="inline-block h-4 w-44 align-middle" />}</p>
+        <div className="text-sm text-text-faint" aria-live="polite" data-testid="tp-showing">{showing ?? <Skel className="inline-block h-4 w-44 align-middle" />}</div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 pt-1">
         <p className="text-xs text-text-faint" data-testid="tp-table-notes">

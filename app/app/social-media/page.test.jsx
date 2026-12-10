@@ -143,6 +143,27 @@ describe('Overview — real counters, connections and posts', () => {
     expect(screen.getByTestId('overview-facebook-pill')).not.toHaveTextContent(/^.*\bConnected\b/)
   })
 
+  it('nothing connected: a "connect your social accounts first" card links to Connect accounts', async () => {
+    api.getSocialAccountsStatus.mockResolvedValue(statusResponse({ facebook: { connected: false }, instagram: NOT_CONNECTED_IG }))
+    installPublicationsApi(api, [])
+    renderPage()
+    expect(await screen.findByTestId('connect-accounts-card')).toHaveTextContent('Connect your social accounts first')
+    expect(screen.getByTestId('connect-accounts-link')).toHaveAttribute('href', '/app/social-media/connect-accounts')
+  })
+
+  it('one platform missing or expired: the card names it; both connected: no card', async () => {
+    api.getSocialAccountsStatus.mockResolvedValue(statusResponse({ facebook: ACTIVE_FACEBOOK, instagram: EXPIRED('acme_ig') }))
+    installPublicationsApi(api, [])
+    const { unmount } = renderPage()
+    expect(await screen.findByTestId('connect-accounts-card')).toHaveTextContent('Instagram needs to be reconnected')
+    expect(screen.getByTestId('connect-accounts-link')).toHaveTextContent('Reconnect')
+    unmount()
+    api.getSocialAccountsStatus.mockResolvedValue(statusResponse({ facebook: ACTIVE_FACEBOOK, instagram: ACTIVE_INSTAGRAM }))
+    renderPage()
+    await waitFor(() => expect(screen.getByTestId('overview-instagram-pill')).toHaveAttribute('data-state', 'connected'))
+    expect(screen.queryByTestId('connect-accounts-card')).toBeNull()
+  })
+
   it('with no project: an empty state and no requests', () => {
     project = null
     renderPage()

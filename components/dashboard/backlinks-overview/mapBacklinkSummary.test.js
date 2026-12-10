@@ -224,7 +224,7 @@ describe("profile health: one row per automatic check, thresholds from one confi
   test("real live figures", () => {
     const h = byId(live)
     expect(h["broken-backlinks"]).toMatchObject({ level: "red", href: "/app/backlinks/list?broken=true", message: "1,643 backlinks point to broken URLs — fix with redirects." })
-    expect(h["broken-pages"]).toMatchObject({ level: "red", href: "/app/backlinks/top-pages?status=error", message: "2,498 of your pages with links return errors." })
+    expect(h["broken-pages"]).toMatchObject({ level: "red", href: "/app/backlinks/top-pages?status=error", message: "2,498 crawled pages of your site return errors." })
     expect(h.spam).toMatchObject({ level: "amber", message: "Spam score 17/100." })
     expect(h.dofollow.level).toBe("green")
     expect(h.subnets).toMatchObject({ level: "amber", message: "Many links come from the same networks." })

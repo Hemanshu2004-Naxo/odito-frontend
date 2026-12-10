@@ -1,13 +1,14 @@
 "use client"
 
-import { useState } from 'react'
-import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { AlertTriangle, ArrowLeft, ArrowRight, ImagePlus, Loader2, RefreshCw, Sparkles, Trash2, X } from 'lucide-react'
 import { CarouselPreview } from './CarouselPreview'
 import { DesignProgress } from './DesignProgress'
 import { ConfirmActionDialog } from '@/components/social-media/ConfirmActionDialog'
 import { useDesignSlides, useSlideRegenerate, useSlideReorder, useSlideDelete } from '@/hooks/useSocialMediaAI'
 import { trackDesignJob, SLIDE_LABEL } from '@/lib/socialMedia/designJobs'
 import { studioErrorMessage } from '@/lib/socialMedia/studio'
+import { REFERENCE_TYPES, referenceProblem, readAsDataUrl } from '@/lib/socialMedia/referenceImage'
 
 export const MIN_SLIDES = 2
 
@@ -25,10 +26,17 @@ export function CarouselSlidesPanel({ projectId, publicationId, media, versions,
   const [index, setIndex] = useState(0)
   const [confirm, setConfirm] = useState(null)
   const [error, setError] = useState(null)
+  const [describing, setDescribing] = useState(false) // Regenerate this slide: the "describe what you want" box is open
+  const [request, setRequest] = useState('')
+  const [reference, setReference] = useState(null) // { dataUrl, name } - an image the slide's new picture should follow
+  const [referenceError, setReferenceError] = useState(null)
+  const fileInput = useRef(null)
 
   const generation = slidesQuery.data?.generation || null
   const inPost = (generation?.slides || []).filter((s) => s.inPost)
-  const known = generation && inPost.length === media.length
+  // the slide metadata belongs to these images only when EVERY image has its slide: the post list and the slides are separate queries, so
+  // right after a new design version one can still show the previous version's images (same count, other URLs)
+  const known = !!generation && inPost.length === media.length && media.every((m) => inPost.some((x) => x.url === m.url))
   // the post's media order is the truth; the slide metadata decorates it
   const slides = media.map((m, i) => {
     const s = known ? inPost.find((x) => x.url === m.url) : null
@@ -45,10 +53,27 @@ export function CarouselSlidesPanel({ projectId, publicationId, media, versions,
   }
   const guarded = (run, what) => (approved ? setConfirm({ run, what }) : run())
 
-  const doRegenerate = () => guarded(() => act(async () => {
-    await regenerate.mutateAsync({ ...base, slideKey: current.key })
-    trackDesignJob({ projectId, publicationId, label: `Slide ${index + 1}` })
-  }, `Regenerating slide ${index + 1}…`), 'regenerate this slide')
+  // Regenerate this slide first asks what the person wants; an empty box makes a fresh picture as before
+  const doRegenerate = () => { setRequest(''); setReference(null); setReferenceError(null); setDescribing(true) }
+  const closeRequest = () => { setDescribing(false); setReference(null); setReferenceError(null) }
+  async function pickReference(file) {
+    setReferenceError(null)
+    if (!file) return
+    const problem = referenceProblem(file)
+    if (problem) { setReferenceError(problem); return }
+    try { setReference({ dataUrl: await readAsDataUrl(file), name: file.name }) } catch { setReferenceError('That file could not be read.') }
+  }
+  const sendRegenerate = () => {
+    const instruction = request.trim() || null
+    const referenceImage = reference?.dataUrl || null
+    setDescribing(false)
+    guarded(() => act(async () => {
+      await regenerate.mutateAsync({ ...base, slideKey: current.key, ...(instruction ? { instruction } : {}), ...(referenceImage ? { referenceImage } : {}) })
+      setRequest('')
+      setReference(null)
+      trackDesignJob({ projectId, publicationId, label: `Slide ${index + 1}` })
+    }, `Regenerating slide ${index + 1}…`), 'regenerate this slide')
+  }
   const doMove = (dir) => guarded(() => act(async () => {
     const order = slides.map((s) => s.key)
     const j = index + dir
@@ -78,7 +103,7 @@ export function CarouselSlidesPanel({ projectId, publicationId, media, versions,
             </p>
             {canEdit && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={doRegenerate} disabled={busy} data-testid="slide-regenerate" className="inline-flex items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" onClick={doRegenerate} disabled={busy || describing} data-testid="slide-regenerate" className="inline-flex items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60">
                   {regenerate.isPending || regenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}Regenerate this slide
                 </button>
                 <button type="button" onClick={() => doMove(-1)} disabled={busy || index === 0} aria-label="Move slide left" data-testid="slide-move-left" className="inline-flex h-8 w-8 items-center justify-center rounded-control border border-line bg-card text-text-soft hover:bg-surface-subtle disabled:opacity-40"><ArrowLeft className="h-4 w-4" aria-hidden /></button>
@@ -87,6 +112,55 @@ export function CarouselSlidesPanel({ projectId, publicationId, media, versions,
               </div>
             )}
           </div>
+          {describing && !busy && (
+            <div className="mt-2 rounded-control border border-line bg-card p-3" data-testid="slide-request">
+              <label htmlFor={`slide-request-${current.key}`} className="text-sm font-semibold text-foreground">What should slide {index + 1} show?</label>
+              <p className="mt-0.5 text-xs text-text-faint">Describe the picture in your own words. The words on the slide stay the same. Leave it empty for a fresh picture.</p>
+              <textarea
+                id={`slide-request-${current.key}`}
+                rows={3}
+                maxLength={1000}
+                autoFocus
+                value={request}
+                onChange={(e) => setRequest(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendRegenerate(); if (e.key === 'Escape') closeRequest() }}
+                placeholder="e.g. A laptop on a bright desk with a browser showing a website, magnifier resting on the desk"
+                data-testid="slide-request-input"
+                className="mt-2 w-full rounded-control border border-line bg-card px-3 py-2 text-sm text-foreground focus:border-indigo focus:outline-none"
+              />
+              <span className="mt-1 block text-right text-xs text-text-faint">{request.length}/1000</span>
+              <div className="mt-1" data-testid="slide-reference">
+                <p className="text-sm font-semibold text-foreground">Reference image <span className="font-normal text-text-faint">(optional)</span></p>
+                <p className="mt-0.5 text-xs text-text-faint">Upload a picture you like. The slide&apos;s new picture follows it and keeps the style of the other slides. The words on the slide stay the same.</p>
+                <input ref={fileInput} type="file" accept={REFERENCE_TYPES.join(',')} className="sr-only" data-testid="slide-reference-input"
+                  onChange={(e) => { pickReference(e.target.files?.[0]); e.target.value = '' }} />
+                {reference ? (
+                  <div className="mt-2 flex items-center gap-3 rounded-control border border-line bg-surface-subtle p-2" data-testid="slide-reference-preview">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL preview */}
+                    <img src={reference.dataUrl} alt="Your reference for this slide" className="h-16 w-14 rounded-md object-cover" />
+                    <span className="min-w-0 flex-1 truncate text-sm text-text-soft">{reference.name}</span>
+                    <button type="button" onClick={() => fileInput.current?.click()} className="rounded-control border border-line bg-card px-2.5 py-1 text-xs font-semibold text-text-soft hover:bg-surface-subtle">Change</button>
+                    <button type="button" onClick={() => setReference(null)} aria-label="Remove the reference image" data-testid="slide-reference-remove" className="rounded-control p-1 text-text-faint hover:bg-card hover:text-foreground"><X className="h-4 w-4" /></button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => fileInput.current?.click()} data-testid="slide-reference-pick"
+                    onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pickReference(e.dataTransfer.files?.[0]) }}
+                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-control border border-dashed border-line bg-card px-3 py-2.5 text-xs font-semibold text-text-soft hover:border-indigo hover:text-indigo">
+                    <ImagePlus className="h-4 w-4" />Upload a reference image (JPG, PNG, WebP, up to 10 MB)
+                  </button>
+                )}
+                {referenceError && <p role="alert" className="mt-1 text-xs text-poor-ink" data-testid="slide-reference-error">{referenceError}</p>}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                <div className="flex gap-2">
+                  <button type="button" onClick={closeRequest} data-testid="slide-request-cancel" className="rounded-control border border-line bg-card px-3 py-1.5 text-xs font-semibold text-text-soft hover:bg-surface-subtle">Cancel</button>
+                  <button type="button" onClick={sendRegenerate} data-testid="slide-request-send" className="inline-flex items-center gap-1.5 rounded-control bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-hover">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden />{reference ? 'Regenerate from my reference' : request.trim() ? 'Regenerate with my description' : 'Regenerate with a fresh picture'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           {attention && (
             <div className="mt-2 rounded-control border border-fair-border bg-fair-surface px-3 py-2 text-sm text-fair-ink" data-testid="slide-needs-attention">
               <p className="flex items-center gap-1.5 font-semibold"><AlertTriangle className="h-4 w-4" aria-hidden />Needs attention · QC {attention.score ?? '—'}/10</p>

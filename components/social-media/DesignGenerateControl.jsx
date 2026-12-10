@@ -1,11 +1,11 @@
 "use client"
 
 import { useRef, useState } from 'react'
-import Link from 'next/link'
-import { Loader2, Sparkles, Layers } from 'lucide-react'
+import { Loader2, Sparkles, Layers, ImagePlus, X } from 'lucide-react'
 import { useSocialAIDesign, useGenerateSocialAIDesign } from '@/hooks/useSocialMediaAI'
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
 import { DESIGN_NOTE_TEXT } from '@/lib/socialMedia/studio'
+import { REFERENCE_TYPES, referenceProblem, readAsDataUrl } from '@/lib/socialMedia/referenceImage'
 
 /**
  * "Generate design" / "Regenerate design" for an approved post. Everything shown is the server's: whether it is offered
@@ -33,6 +33,7 @@ const SOURCE_TEXT = {
   caption: (f) => (f.recommended === 'carousel' ? `Your caption lists ${f.carousel.points} points: one slide each.` : 'Your caption has no list, so a single image.'),
 }
 
+
 function focusCaption() {
   const el = typeof document !== 'undefined' ? document.querySelector('[data-testid="caption-input"]') : null
   if (el) { el.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); el.focus?.() }
@@ -48,6 +49,12 @@ export function DesignGenerateControl({ projectId, post }) {
   const [startedId, setStartedId] = useState(null)
   const [choice, setChoice] = useState(null) // null = follow the server's rule
   const [askDismissed, setAskDismissed] = useState(false)
+  const [describing, setDescribing] = useState(false) // Regenerate design: the "describe what you want" box is open
+  const [request, setRequest] = useState('')
+  const [reference, setReference] = useState(null) // { dataUrl, name } - the design the person wants the new one to look like
+  const [referenceError, setReferenceError] = useState(null)
+  const [startOver, setStartOver] = useState(false) // a design built from a reference: start over without it (else a change EDITS it)
+  const fileInput = useRef(null)
 
   const data = design.data
   const fmt = data?.designFormat || null
@@ -55,6 +62,8 @@ export function DesignGenerateControl({ projectId, post }) {
   const busy = generate.isPending || serverGenerating
   const failed = data?.status === 'failed' && data.generation?.id === startedId ? data.generation.failure : null
   const creative = data?.status === 'ready' && data.generation?.designVersion === post.approval.designVersion ? data.generation.creative : null
+  // the person's own description of the current design (Regenerate design) and what Odito changed for it
+  const asked = data?.status === 'ready' && (data.generation?.request?.text || data.generation?.request?.referenceUrl) ? data.generation.request : null
   const startError = generate.isError ? describeApiError(generate.error, 'Could not start the design generation.') : null
   const formatQuestion = startError && FORMAT_CODES.has(startError.code) ? startError.message : null
 
@@ -68,16 +77,31 @@ export function DesignGenerateControl({ projectId, post }) {
 
   if (!post.canGenerateDesign) return null
 
-  function start(format) {
+  function start(format, instruction = null, referenceImage = null, dropReference = false) {
     // synchronous guard: a fast double-click cannot send two requests before React re-renders the disabled button
     if (startInFlight.current || busy) return
     startInFlight.current = true
-    generate.mutate({ contentVersion: post.approval.contentVersion, replaceApproved, ...(format ? { format } : {}) }, {
-      onSuccess: (res) => setStartedId(res?.data?.generation?.id || null),
+    // a reference image always makes ONE poster drawn from it (the server forces a single image too)
+    const fmtToSend = referenceImage ? 'single' : format
+    generate.mutate({ contentVersion: post.approval.contentVersion, replaceApproved, ...(fmtToSend ? { format: fmtToSend } : {}), ...(instruction ? { instruction } : {}), ...(referenceImage ? { referenceImage } : {}), ...(dropReference ? { dropReference: true } : {}) }, {
+      onSuccess: (res) => { setStartedId(res?.data?.generation?.id || null); setDescribing(false); setRequest(''); setReference(null); setStartOver(false) },
       onSettled: () => { startInFlight.current = false },
     })
   }
-  const handleClick = () => start(choice)
+  // a first design starts at once; Regenerate design first asks what the person wants (they may leave it empty)
+  const handleClick = () => (hasMedia ? setDescribing(true) : start(choice))
+  // the CURRENT design was built from a reference (the server edits it on a change, unless the person starts over)
+  const currentFromReference = !!asked?.referenceUrl
+  const editsCurrent = currentFromReference && !reference && !startOver
+  const sendRequest = () => start(editsCurrent ? 'single' : choice, request.trim() || null, reference?.dataUrl || null, currentFromReference && startOver && !reference)
+  async function pickReference(file) {
+    setReferenceError(null)
+    if (!file) return
+    const problem = referenceProblem(file)
+    if (problem) { setReferenceError(problem); return }
+    try { setReference({ dataUrl: await readAsDataUrl(file), name: file.name }) } catch { setReferenceError('That file could not be read.') }
+  }
+  const cancelRequest = () => { setDescribing(false); setRequest(''); setReference(null); setReferenceError(null); setStartOver(false) }
   const pick = (f) => { setChoice(f); setAskDismissed(false); generate.reset?.() }
 
   return (
@@ -111,7 +135,7 @@ export function DesignGenerateControl({ projectId, post }) {
         <button
           type="button"
           onClick={handleClick}
-          disabled={busy || !!question}
+          disabled={busy || !!question || describing}
           data-testid="generate-design-button"
           className="inline-flex shrink-0 items-center gap-2 rounded-control bg-ink px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-ink-hover  disabled:cursor-not-allowed disabled:opacity-60"
         >
@@ -126,9 +150,70 @@ export function DesignGenerateControl({ projectId, post }) {
           ? 'Generating a new design sends this post back to design review.'
           : hasMedia ? 'Not right? Generate a new version, or upload your own.' : 'Odito designs it from the approved caption, your content plan and your brand.'}
       </p>
-      <p className="mt-1 text-right text-xs">
-        <Link href={`/app/social-media/creative-studio?publicationId=${encodeURIComponent(post.id)}`} data-testid="open-creative-studio" className="font-semibold text-indigo hover:text-indigo">Compare 3 designs in Creative Studio</Link>
-      </p>
+
+      {describing && !busy && (
+        <div className="mt-3 rounded-control border border-line bg-surface-subtle p-3" data-testid="design-request">
+          <label htmlFor={`design-request-${post.id}`} className="text-sm font-semibold text-foreground">What should the new design look like?</label>
+          <p className="mt-0.5 text-xs text-text-faint">Describe the picture in your own words: objects, colours, mood, style. The approved words on the image stay the same. Leave it empty for a fresh idea.</p>
+          <textarea
+            id={`design-request-${post.id}`}
+            rows={3}
+            maxLength={1000}
+            autoFocus
+            value={request}
+            onChange={(e) => setRequest(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendRequest(); if (e.key === 'Escape') cancelRequest() }}
+            placeholder="e.g. A laptop screen showing a link highlighted in green, warm office light, brand blue accents"
+            data-testid="design-request-input"
+            className="mt-2 w-full rounded-control border border-line bg-card px-3 py-2 text-sm text-foreground focus:border-indigo focus:outline-none"
+          />
+          <span className="mt-1 block text-right text-xs text-text-faint">{request.length}/1000</span>
+
+          {currentFromReference && !reference && (
+            <div className="mt-2 rounded-control border border-info-border bg-indigo-surface px-3 py-2 text-xs text-text-soft" data-testid="design-edits-current">
+              {startOver
+                ? 'Starting over: Odito makes a new design without your reference image.'
+                : 'Your change will be made to the current design (built from your reference). Its layout, style and words stay the same.'}
+              <label className="mt-1.5 flex items-center gap-2 font-semibold text-foreground">
+                <input type="checkbox" checked={startOver} onChange={(e) => setStartOver(e.target.checked)} data-testid="design-start-over" />
+                Start over without my reference
+              </label>
+            </div>
+          )}
+
+          <div className="mt-2" data-testid="design-reference">
+            <p className="text-sm font-semibold text-foreground">Reference image <span className="font-normal text-text-faint">(optional)</span></p>
+            <p className="mt-0.5 text-xs text-text-faint">Upload a design you like. The new design copies its layout, style and colours and uses this post&apos;s own words. Your logo is added. It always makes a single image.</p>
+            <input ref={fileInput} type="file" accept={REFERENCE_TYPES.join(',')} className="sr-only" data-testid="design-reference-input"
+              onChange={(e) => { pickReference(e.target.files?.[0]); e.target.value = '' }} />
+            {reference ? (
+              <div className="mt-2 flex items-center gap-3 rounded-control border border-line bg-card p-2" data-testid="design-reference-preview">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={reference.dataUrl} alt="Your reference design" className="h-20 w-16 rounded-md object-cover" />
+                <span className="min-w-0 flex-1 truncate text-sm text-text-soft">{reference.name}</span>
+                <button type="button" onClick={() => fileInput.current?.click()} className="rounded-control border border-line px-2.5 py-1 text-xs font-semibold text-text-soft hover:bg-surface-subtle">Change</button>
+                <button type="button" onClick={() => setReference(null)} aria-label="Remove the reference image" data-testid="design-reference-remove" className="rounded-control p-1 text-text-faint hover:bg-surface-subtle hover:text-foreground"><X className="h-4 w-4" /></button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => fileInput.current?.click()} data-testid="design-reference-pick"
+                onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pickReference(e.dataTransfer.files?.[0]) }}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-control border border-dashed border-line bg-card px-3 py-3 text-sm font-semibold text-text-soft hover:border-indigo hover:text-indigo">
+                <ImagePlus className="h-4 w-4" />Upload a reference image (JPG, PNG, WebP, up to 10 MB)
+              </button>
+            )}
+            {referenceError && <p role="alert" className="mt-1 text-xs text-poor-ink" data-testid="design-reference-error">{referenceError}</p>}
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+            <div className="flex gap-2">
+              <button type="button" onClick={cancelRequest} data-testid="design-request-cancel" className="rounded-control border border-line bg-card px-3 py-1.5 text-sm font-semibold text-text-soft hover:bg-surface-subtle">Cancel</button>
+              <button type="button" onClick={sendRequest} disabled={generate.isPending} data-testid="design-request-send" className="inline-flex items-center gap-2 rounded-control bg-ink px-3 py-1.5 text-sm font-semibold text-white hover:bg-ink-hover disabled:opacity-60">
+                <Sparkles className="h-4 w-4" />{reference ? 'Generate from my reference' : editsCurrent ? 'Apply my change' : request.trim() ? 'Generate with my description' : 'Generate a new idea'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {question && !busy && (
         <div role="alertdialog" aria-label="Carousel can't be made" className="mt-3 rounded-control border border-fair-border bg-fair-surface px-3 py-2.5 text-sm text-fair-ink" data-testid="format-question">
@@ -155,6 +240,21 @@ export function DesignGenerateControl({ projectId, post }) {
           </p>
           {creative.fallback && <p role="status" className="mt-1 rounded-md border border-fair-border bg-fair-surface px-2 py-1.5 text-xs text-fair-ink" data-testid="design-fallback">{creative.fallback.message}</p>}
           {(creative.notes || []).filter((n) => CREATIVE_NOTES[n]).map((n) => <p key={n} className="mt-1 text-xs text-text-faint" data-testid={`design-note-${n}`}>{CREATIVE_NOTES[n]}</p>)}
+        </div>
+      )}
+      {asked && !busy && (
+        <div className="mt-3 rounded-control border border-line bg-surface-subtle px-3 py-2 text-sm text-text-soft" data-testid="design-request-applied">
+          <div className="flex gap-3">
+            {asked.referenceUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={asked.referenceUrl} alt="The reference design you uploaded" className="h-20 w-16 shrink-0 rounded-md border border-line object-cover" data-testid="design-request-reference" />
+            )}
+            <div className="min-w-0">
+              {asked.text && <p><span className="font-semibold text-foreground">Your description:</span> {asked.text}</p>}
+              {asked.referenceUrl && !asked.text && <p><span className="font-semibold text-foreground">Your reference image</span></p>}
+              {asked.summary && <p className="mt-1 text-xs text-text-faint" data-testid="design-request-summary">What changed: {asked.summary}</p>}
+            </div>
+          </div>
         </div>
       )}
       {failed && <p role="alert" data-testid="design-failed" className="mt-3 rounded-control border border-poor-border bg-poor-surface px-3 py-2 text-sm text-poor-ink">{failed.message} Nothing was changed.</p>}

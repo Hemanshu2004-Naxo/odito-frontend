@@ -229,7 +229,7 @@ describe("Backlink Overview: fix these first", () => {
     expect(cards.map((c) => c.getAttribute("data-level"))).toEqual(["problem", "problem", "warning"])
     expect(cards[0].textContent).toMatch(/^1Problem1,643 backlinks point to broken pages/)
     expect(screen.getByTestId("bo-health-broken-backlinks-link").getAttribute("href")).toBe("/app/backlinks/list?broken=true")
-    expect(text("bo-health-broken-pages-link")).toBe("Get redirect plan")
+    expect(text("bo-health-broken-pages-link")).toBe("See linked error pages")
     expect(screen.getByTestId("bo-health-broken-pages-link").getAttribute("href")).toBe("/app/backlinks/top-pages?status=error")
     expect(text("bo-health-spam")).toContain("Spam score 17/100")
     expect(screen.getByTestId("bo-health-spam-link").getAttribute("href")).toBe("/app/referring-domains?tab=toxic")

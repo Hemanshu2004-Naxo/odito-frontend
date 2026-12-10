@@ -40,7 +40,6 @@ const REFERENCE_TITLES = {
   "/app/social-media/content-approvals": "Content Approvals",
   "/app/social-media/scheduled-posts": "Scheduled Posts",
   "/app/social-media/analytics": "Analytics",
-  "/app/social-media/creative-studio": "Creative Studio",
   "/app/social-media/connect-accounts": "Connect your accounts",
   "/app/social-media/business-profile": "Business Profile",
 }

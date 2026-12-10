@@ -126,7 +126,7 @@ export default function KeywordDashboard() {
 
   // The title, breadcrumb, "Google India · checked …" note and the mint "+ Add keywords" button live in the shell header (design reference).
   const lastChecked = rankingData?.last_scanned_at || rankingData?.created_at || null;
-  const usageText = usage ? (usage.limit === null ? `${usage.used} tracked` : `${usage.used} of ${usage.limit} tracked · ${usage.remaining} remaining`) : null;
+  const usageText = usage ? (usage.limit === null ? `${usage.used} tracked` : `${usage.used} tracked · ${usage.remaining} of ${usage.limit} slots left`) : null;
   const header = useMemo(() => ({
     title: 'Keyword ranking',
     breadcrumb: [{ label: 'Dashboard', href: '/app/dashboard' }, { label: 'SEO' }, { label: 'Rankings & traffic', href: '/app/domain-overview' }],

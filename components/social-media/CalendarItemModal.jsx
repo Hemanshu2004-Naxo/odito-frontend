@@ -7,11 +7,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmActionDialog } from './ConfirmActionDialog'
 import { CalendarRegenerateDialog } from './CalendarRegenerateDialog'
+import { V5PostDetails, V5RewriteDialog } from './V5PostPanel'
 import { Field, TextInput, TextArea, SelectInput, Section, HashtagInput } from './CalendarItemFields'
 import { PostDesignArea, PostScheduleDialog } from './CalendarPostDesign'
 import { Pill } from './StrategyParts'
 import {
-  useSocialCalendarOptions, useUpdateSocialCalendarItem, useCreateSocialCalendarItem, useSocialCalendarItemApproval, useRegenerateSocialCalendarItem,
+  useSocialCalendarOptions, useUpdateSocialCalendarItem, useCreateSocialCalendarItem, useSocialCalendarItemApproval, useRegenerateSocialCalendarItem, useRegenerateV5Post, useUpgradeSocialCalendarDirection,
   useSocialCalendarItemApprovalRecord, useRemoveSocialCalendarItem, useGenerateSocialAIDesign, useApproveDesign, useSocialAccounts,
 } from '@/hooks/useSocialMediaAI'
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
@@ -19,7 +20,7 @@ import { FORMAT_LABELS, OBJECTIVE_LABELS, KPI_LABELS, ASSET_LABELS, STAGE_LABELS
 import { pluralize } from '@/lib/pluralize'
 import {
   PLATFORM_LABEL, itemToForm, newItemForm, formToPatch, isDirty, validateForm, serverFieldErrors, supportedFormats, textLength, hookIndexOf,
-  isCarouselFormat, SLIDES_MIN, SLIDES_MAX, SLIDE_TEXT_MAX,
+  isCarouselFormat, SLIDES_MIN, SLIDES_MAX, SLIDE_TEXT_MAX, imageWebAddressNote,
 } from '@/lib/socialMedia/calendarItemForm'
 
 /**
@@ -117,6 +118,9 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
   const create = useCreateSocialCalendarItem(projectId)
   const approval = useSocialCalendarItemApproval(projectId)
   const regenerate = useRegenerateSocialCalendarItem(projectId)
+  const upgradeDirection = useUpgradeSocialCalendarDirection(projectId)
+  const [upgradeError, setUpgradeError] = useState(null)
+  const rewriteV5 = useRegenerateV5Post(projectId)
   const removal = useRemoveSocialCalendarItem(projectId)
   const approveDesign = useApproveDesign(projectId)
   const accounts = useSocialAccounts(projectId)
@@ -135,6 +139,7 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [regenOpen, setRegenOpen] = useState(false)
   const [regenError, setRegenError] = useState(null)
+  const [v5Open, setV5Open] = useState(false) // calendar v5: "Write this post again?"
   const [platformTab, setPlatformTab] = useState('shared')
   const [slidesOpen, setSlidesOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -158,8 +163,9 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
   const acting = useRef(false)
   const once = (run) => (...args) => { if (acting.current) return; acting.current = true; run(...args) }
   const settle = { onSettled: () => { acting.current = false } }
-  const busy = update.isPending || create.isPending || approval.isPending || regenerate.isPending || removal.isPending || generate.isPending || approveDesign.isPending
+  const busy = update.isPending || create.isPending || approval.isPending || regenerate.isPending || upgradeDirection.isPending || rewriteV5.isPending || removal.isPending || generate.isPending || approveDesign.isPending
   const carousel = isCarouselFormat(form.format)
+  const v5 = !!item?.postDetails // written from an approved month plan: rewritten as a whole post, with its own details panel
 
   // the item changed under the editor (another tab, a finished design, an AI regeneration): follow it if nothing is unsaved, else say so
   useEffect(() => {
@@ -293,7 +299,8 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
         const d = res?.data || {}
         const lead = d.alreadyApproved ? 'This post was already approved.' : 'Post approved.'
         const next = d.separateWordingReview ? ' It now waits for the wording review in Review.' : (keepable && keepDesign ? ' The current design was kept.' : ' Next: generate the design.')
-        setBanner({ kind: 'success', text: `${lead}${d.alreadyApproved ? '' : next}` })
+        const notes = (d.notes || []).length ? ` ${d.notes.join(' ')}` : ''
+        setBanner({ kind: 'success', text: `${lead}${d.alreadyApproved ? '' : next}${notes}` })
       },
       onError: (error) => failMessage(error, 'Could not approve the post.'),
     })
@@ -333,6 +340,18 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
     })
   }
 
+  function runUpgradeDirection() {
+    setUpgradeError(null)
+    upgradeDirection.mutate({ itemId: item.id, expectedRevision: item.revision }, {
+      onSuccess: (res) => {
+        const data = res?.data || {}
+        const pending = data.printedWordsPending ? ' Its new extra words are printed only after the post is approved again.' : ''
+        setBanner({ kind: 'success', text: `Creative direction upgraded: the design now has a planned scene.${pending}` })
+      },
+      onError: (error) => setUpgradeError(describeApiError(error, 'Could not upgrade the creative direction.').message),
+    })
+  }
+
   function confirmRegenerate({ fields, overwriteEdited }) {
     setRegenError(null)
     regenerate.mutate({ itemId: item.id, expectedRevision: item.revision, fields, overwriteEdited }, {
@@ -345,6 +364,19 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
         setBanner({ kind: 'success', text: `${lead}${warnings.length ? ` ${warnings.join(' ')}` : ''}` })
       },
       onError: (error) => setRegenError(describeApiError(error, 'Could not regenerate the plan.').message),
+    })
+  }
+
+  function confirmV5Rewrite({ overwriteEdited }) {
+    setRegenError(null)
+    rewriteV5.mutate({ itemId: item.id, expectedRevision: item.revision, overwriteEdited }, {
+      onSuccess: (res) => {
+        setV5Open(false)
+        const data = res?.data || {}
+        const warnings = data.warnings || []
+        setBanner({ kind: 'success', text: `${data.unchanged ? 'The AI wrote the same words as before, so nothing changed.' : 'The post was written again.'}${warnings.length ? ` ${warnings.join(' ')}` : ''}` })
+      },
+      onError: (error) => setRegenError(describeApiError(error, 'Could not write the post again.').message),
     })
   }
 
@@ -461,6 +493,9 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
                   <Field label={carousel ? 'Cover text (slide 1)' : 'Text on the image'} error={errorFor('onCreativeText')} hint="Short and clear. Web addresses go in the caption, not on the image.">
                     {(p) => <TextInput {...p} value={form.onCreativeText} onChange={(e) => set('onCreativeText', e.target.value)} error={errorFor('onCreativeText')} data-testid="cover-text" />}
                   </Field>
+                  {imageWebAddressNote(form) && (
+                    <p className="text-xs text-text-soft" data-testid="image-web-address-note">{imageWebAddressNote(form)}</p>
+                  )}
                   {carousel && (
                     <div className="rounded-control border border-line" data-testid="review-slides">
                       <button type="button" onClick={() => setSlidesOpen((v) => !v)} aria-expanded={slidesOpen} data-testid="review-slides-toggle" className="flex w-full items-center justify-between px-3 py-2.5 text-left text-sm font-semibold text-foreground">
@@ -497,6 +532,8 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
                 </div>
               </Section>
             </fieldset>
+
+            {mode === 'edit' && v5 && <V5PostDetails item={item} />}
 
             {/* 3 - the design, beside the approved caption */}
             {mode === 'edit' && (
@@ -616,6 +653,9 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
                     <Field label="Creative direction" error={errorFor('creativeDirection')} hint="How the image should look. Approved with the post." className="md:col-span-2" optional>
                       {(p) => <TextArea {...p} rows={2} value={form.creativeDirection} onChange={(e) => set('creativeDirection', e.target.value)} error={errorFor('creativeDirection')} />}
                     </Field>
+                    {item && item.format !== 'text_post' && (
+                      <DesignPlanBlock plan={item.designPlan} busy={busy} dirty={dirty} pending={upgradeDirection.isPending} error={upgradeError} onUpgrade={runUpgradeDirection} />
+                    )}
                     <Field label="Content brief" error={errorFor('contentBrief')} className="md:col-span-2" optional>
                       {(p) => <TextArea {...p} rows={3} value={form.contentBrief} onChange={(e) => set('contentBrief', e.target.value)} error={errorFor('contentBrief')} />}
                     </Field>
@@ -682,7 +722,7 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
 
                 {mode === 'edit' && (
                   <div className="flex flex-wrap items-center gap-2 border-t border-line-row px-5 py-4 sm:px-6">
-                    {!approved && <button type="button" onClick={() => { setRegenError(null); setRegenOpen(true) }} disabled={busy || dirty} title={dirty ? 'Save or discard your changes first' : undefined} data-testid="item-regenerate" className={SECONDARY}><RefreshCw className="h-4 w-4" />Rewrite with AI</button>}
+                    {!approved && <button type="button" onClick={() => { setRegenError(null); if (v5) setV5Open(true); else setRegenOpen(true) }} disabled={busy || dirty} title={dirty ? 'Save or discard your changes first' : undefined} data-testid="item-regenerate" className={SECONDARY}><RefreshCw className="h-4 w-4" />Rewrite with AI</button>}
                     <button type="button" onClick={() => removePost()} disabled={busy || dirty} data-testid="item-remove" className="inline-flex items-center gap-2 rounded-control border border-poor-border bg-card px-3.5 py-2 text-sm font-semibold text-poor-ink hover:bg-poor-surface disabled:cursor-not-allowed disabled:opacity-60"><Trash2 className="h-4 w-4" />Remove from calendar</button>
                     <p className="basis-full text-xs text-text-faint" data-testid="item-provenance">{item.contentId} · planned from Strategy v{item.strategyVersion}{item.isManual ? ' · added by you' : ''}</p>
                   </div>
@@ -713,6 +753,9 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
         </DialogContent>
       </Dialog>
 
+      {v5Open && item && (
+        <V5RewriteDialog item={item} pending={rewriteV5.isPending} error={regenError} onCancel={() => setV5Open(false)} onConfirm={confirmV5Rewrite} />
+      )}
       {regenOpen && (
         <CalendarRegenerateDialog editedFields={item.editedFields} format={item.format} initialFields={Array.isArray(regenOpen) ? regenOpen : null} approved={false} contentLinked={pubs.length > 0} pending={regenerate.isPending} error={regenError} onCancel={() => setRegenOpen(false)} onConfirm={confirmRegenerate} />
       )}
@@ -775,3 +818,37 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
 }
 
 export default CalendarItemModal
+
+const STYLE_LABEL = { '3d_render': '3D render', photo: 'Photo', photo_object: 'Product-style photo', flat_illustration: 'Flat illustration' }
+
+/** The post's planned picture (calendar design plan) and the "Upgrade creative direction" action for posts planned before it existed. */
+function DesignPlanBlock({ plan, busy, dirty, pending, error, onUpgrade }) {
+  const scene = plan?.scene
+  const extras = plan ? [...(plan.callouts || []), plan.badge, plan.subline].filter(Boolean) : []
+  return (
+    <div className="md:col-span-2 rounded-control border border-line bg-surface-subtle p-3 text-sm" data-testid="design-plan">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold text-text">Planned picture</p>
+          {scene ? (
+            <>
+              <p className="mt-1 text-text-soft">{[scene.object, scene.action, scene.setting].filter(Boolean).join(', ')}</p>
+              <p className="mt-1 text-xs text-text-muted">
+                {STYLE_LABEL[plan.pictureStyle] || plan.pictureStyle} · Template {plan.template}
+                {plan.accentWords?.length ? ` · Highlight: ${plan.accentWords.join(', ')}` : ''}
+                {extras.length ? ` · Extra words: ${extras.join(' · ')}` : ''}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 text-text-soft">This post has no planned scene yet. The AI can plan one from its approved words and brief, without changing them.</p>
+          )}
+        </div>
+        <button type="button" onClick={onUpgrade} disabled={busy || dirty} title={dirty ? 'Save or discard your changes first' : undefined} data-testid="item-upgrade-direction" className={SECONDARY}>
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+          {scene ? 'Plan the picture again' : 'Upgrade creative direction'}
+        </button>
+      </div>
+      {error && <p className="mt-2 text-xs font-medium text-poor-ink" role="alert">{error}</p>}
+    </div>
+  )
+}

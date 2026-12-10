@@ -14,7 +14,7 @@ import { ConfirmSchedulePanel } from '@/components/social-media/ConfirmScheduleP
 import { PostListSkeleton, PostListError } from '@/components/social-media/ScheduledPostList'
 import SocialMediaToastStack from '@/components/social-media/SocialMediaToastStack'
 import { ApproveAttentionDialog } from '@/components/social-media/design/ApproveAttentionDialog'
-import { useSlideRegenerate } from '@/hooks/useSocialMediaAI'
+import { useSlideRegenerate, useGenerateSocialAIDesign } from '@/hooks/useSocialMediaAI'
 import { trackDesignJob } from '@/lib/socialMedia/designJobs'
 import { useToastQueue } from '@/hooks/useToastQueue'
 import { useProject } from '@/contexts/ProjectContext'
@@ -25,6 +25,7 @@ import {
   nextStateAfterContentApproval,
 } from '@/hooks/useSocialMediaAI'
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
+import { scheduleAccountFor } from '@/lib/socialMedia/accountViewModel'
 import { mapPublicationToApprovalPost, captionKey } from '@/lib/socialMedia/postMapper'
 import { APPROVAL_TABS } from '@/lib/socialMediaAIDummyData'
 import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
@@ -96,6 +97,7 @@ function ContentApprovalsContent() {
   const [scheduleError, setScheduleError] = useState(null)
   const [attention, setAttention] = useState(null) // { post, items } - the slides that need attention, from a refused approval
   const slideRegenerate = useSlideRegenerate(activeProjectId, attention?.post?.id)
+  const designRegenerate = useGenerateSocialAIDesign(activeProjectId, attention?.post?.id)
 
   const tabPosts = useMemo(() => list.posts.filter((p) => p.approvalTabs.includes(activeTab)), [list.posts, activeTab])
   const counts = useMemo(
@@ -154,7 +156,18 @@ function ContentApprovalsContent() {
   async function regenerateFlagged() {
     const { post, items } = attention
     const first = items[0]
-    if (!first?.key) { window.location.assign(`/app/social-media/creative-studio?publicationId=${encodeURIComponent(post.id)}`); return }
+    if (!first?.key) {
+      // a single image: make a new design for the post right here (it comes back to Design Review)
+      try {
+        await designRegenerate.mutateAsync({ contentVersion: post.approval.contentVersion, format: 'single' })
+        trackDesignJob({ projectId: activeProjectId, publicationId: post.id, label: 'Design' })
+        notify('Regenerating the design…', 'default')
+        setAttention(null)
+      } catch (error) {
+        notify(describeApiError(error, 'The design could not be regenerated.').message, 'danger')
+      }
+      return
+    }
     try {
       await slideRegenerate.mutateAsync({ publicationId: post.id, contentVersion: post.approval.contentVersion, designVersion: post.approval.designVersion, slideKey: first.key })
       trackDesignJob({ projectId: activeProjectId, publicationId: post.id, label: `Slide ${first.slide}` })
@@ -276,7 +289,8 @@ function ContentApprovalsContent() {
     scheduleInFlight.current = true
     setPendingAction('schedule')
     setScheduleError(null)
-    reschedule.mutate({ publicationId: selectedPost.id, scheduledAt, timezone }, {
+    const socialAccountId = scheduleAccountFor(selectedPost, accounts)
+    reschedule.mutate({ publicationId: selectedPost.id, scheduledAt, timezone, ...(socialAccountId ? { socialAccountId } : {}) }, {
       onSuccess: () => { setScheduling(false); notify('Post scheduled.', 'success') },
       onError: (error) => setScheduleError(describeApiError(error).message),
       onSettled: () => { scheduleInFlight.current = false; setPendingAction(null) },

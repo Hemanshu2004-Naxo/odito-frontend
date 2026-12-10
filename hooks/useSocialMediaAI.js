@@ -46,8 +46,6 @@ import { describeApiError } from '@/lib/socialMedia/failureMessages'
  *                                 (the result is a real draft SocialPublication in the existing approval workflow, so a
  *                                 finished generation also invalidates the publishing lists + approval counts)
  *  AI design (one post)    POST /social/ai-design/generate (202) · GET .../status?publicationId (poll while generating)   key ['social','ai-design',pid,publicationId]
- *  Creative Studio         GET /social/ai-design/studio?publicationId (poll only while a generation is in flight) · POST .../studio/(generate|regenerate|select)
- *                                 key ['social','studio',pid,publicationId]; every action refetches it AND the publishing lists (the post moves in the approval workflow)
  *  Content calendar plan   GET /social/content-calendar · GET .../status (poll) · POST .../generate (202)   key ['social','content-calendar',pid]
  *                                 (the PLAN made from the strategy + the user's posts/week, platforms and dates; planning only —
  *                                 it never creates a post. A new strategy / profile / catalog change marks it as out of date.)
@@ -1063,6 +1061,24 @@ export function useRegenerateSocialCalendarItem(projectId) {
   })
 }
 
+/** "Upgrade creative direction" of one calendar post (one AI call): fills its design plan; words and approval stay. */
+export function useUpgradeSocialCalendarDirection(projectId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ itemId, ...body }) => apiService.upgradeSocialCalendarDirection(projectId, itemId, body),
+    onSuccess: (res) => { if (res?.data?.item) putCalendarItemInCache(queryClient, projectId, res.data.item) },
+  })
+}
+
+/** Calendar v5: writes ONE post again (one AI call). Only that post changes; the server protects approved and edited posts. */
+export function useRegenerateV5Post(projectId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ itemId, ...body }) => apiService.regenerateSocialV5Post(projectId, itemId, body),
+    onSuccess: (res) => { if (res?.data?.item) putCalendarItemInCache(queryClient, projectId, res.data.item) },
+  })
+}
+
 /**
  * Starts the EXISTING post generator for one platform of an approved plan. The answer is written into the single-post
  * generation cache as "generating" (the same cache the AI Strategy page reads), so polling starts at once.
@@ -1248,87 +1264,10 @@ export function useGenerateSocialAIDesign(projectId, publicationId) {
   })
 }
 
-// ── Creative Studio ──────────────────────────────────────────────────────
+// how often a design that is still being made is re-read
+export const SLIDES_POLL_MS = 3000
 
-export const socialStudioKey = (projectId, publicationId) => ['social', 'studio', projectId, publicationId]
-export const STUDIO_POLL_MS = 3000
-
-/**
- * Everything Creative Studio shows about ONE post, straight from the server: the real publication content, brand / product / format,
- * the approval gate and the latest three candidates. ONE query, and the only poll in the studio: it runs every STUDIO_POLL_MS only while
- * the server says a generation is in flight, and stops by itself when it finishes, fails or the page unmounts. When a generation stops
- * (an attached design moved the post in the approval workflow) the publishing lists and approval counts are refetched once.
- */
-export function useSocialStudio(projectId, publicationId, { enabled = true } = {}) {
-  const queryClient = useQueryClient()
-  const query = useQuery({
-    queryKey: socialStudioKey(projectId, publicationId),
-    queryFn: async () => (await apiService.getSocialStudio(projectId, publicationId))?.data || null,
-    enabled: !!projectId && !!publicationId && enabled,
-    // The studio is the server's live state (generation running, design selected, approval moved on another screen): never trust
-    // a cached copy as fresh, whether it came from this session or the persisted cache (lib/queryPersistence.js excludes it too).
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-    refetchInterval: (q) => (q.state.data?.generation?.active ? STUDIO_POLL_MS : false),
-    refetchIntervalInBackground: false,
-  })
-
-  const active = !!query.data?.generation?.active
-  const wasActive = useRef(false)
-  useEffect(() => {
-    if (wasActive.current && !active) queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
-    wasActive.current = active
-  }, [active, projectId, queryClient])
-
-  return query
-}
-
-/** Writes the 202's generation into the studio cache as "in flight" so the skeletons and the poll start at once. */
-function startedStudioGeneration(queryClient, projectId, publicationId, res) {
-  const generation = res?.data?.generation
-  if (generation) queryClient.setQueryData(socialStudioKey(projectId, publicationId), (prev) => (prev ? { ...prev, generation } : prev))
-}
-
-function settleStudio(queryClient, projectId, publicationId) {
-  queryClient.invalidateQueries({ queryKey: socialStudioKey(projectId, publicationId), exact: true })
-  queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
-}
-
-/** Generate designs / Regenerate all: three new directions for the current caption. Refusals are thrown with the backend's message and code. */
-export function useStudioGenerate(projectId, publicationId) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (request) => apiService.generateSocialStudioDesigns(projectId, { publicationId, ...request }),
-    onSuccess: (res) => startedStudioGeneration(queryClient, projectId, publicationId, res),
-    onSettled: () => settleStudio(queryClient, projectId, publicationId),
-  })
-}
-
-/** Regenerate selected (no instruction) or Apply AI changes (with one): ONE candidate again, in its own creative direction. */
-export function useStudioRegenerate(projectId, publicationId) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (request) => apiService.regenerateSocialStudioDesign(projectId, { publicationId, ...request }),
-    onSuccess: (res) => startedStudioGeneration(queryClient, projectId, publicationId, res),
-    onSettled: () => settleStudio(queryClient, projectId, publicationId),
-  })
-}
-
-/**
- * Select design / Replace design: attaches the chosen candidate to the post (to Design Review). Never approves. In Concept Studio the pick
- * starts a background RENDER (202): the generation it returns is written into the cache so the progress shows at once.
- */
-export function useStudioSelect(projectId, publicationId) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (request) => apiService.selectSocialStudioDesign(projectId, { publicationId, ...request }),
-    onSuccess: (res) => { if (res?.data?.rendering) startedStudioGeneration(queryClient, projectId, publicationId, res) },
-    onSettled: () => settleStudio(queryClient, projectId, publicationId),
-  })
-}
-
-// ── Carousel slides (Content Approvals + Creative Studio) ───────────────
+// ── Carousel slides (Content Approvals) ───────────────
 
 export const designSlidesKey = (projectId, publicationId) => ['social', 'design-slides', projectId, publicationId]
 
@@ -1340,7 +1279,7 @@ export function useDesignSlides(projectId, publicationId, { enabled = true } = {
     enabled: !!projectId && !!publicationId && enabled,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: (q) => (q.state.data?.busy || q.state.data?.generation?.active ? STUDIO_POLL_MS : false),
+    refetchInterval: (q) => (q.state.data?.busy || q.state.data?.generation?.active ? SLIDES_POLL_MS : false),
   })
 }
 
@@ -1355,7 +1294,7 @@ function slideMutation(fn) {
       },
       onSettled: () => {
         queryClient.invalidateQueries({ queryKey: designSlidesKey(projectId, publicationId) })
-        queryClient.invalidateQueries({ queryKey: socialStudioKey(projectId, publicationId), exact: true })
+        queryClient.invalidateQueries({ queryKey: socialAIDesignKey(projectId, publicationId), exact: true })
         queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
       },
     })

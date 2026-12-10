@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
-import { screen, within, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
 import { renderWithClient } from '@/test-utils/socialMediaAI'
 import { calendarItem, calendarState, calendarResponse, calendarGeneration, calendarOptionsResponse, itemPublication } from '@/test-utils/socialMediaPlan'
 
@@ -672,13 +672,21 @@ describe('Content plan — a ready calendar', () => {
     expect(within(dist).getByTestId('distribution-Meet the team')).toHaveTextContent('of 40% target')
   })
 
+  it('a zero platform count is left out ("0 on both" says nothing)', async () => {
+    const { PlatformCounts } = await import('./CalendarPlanSummary')
+    render(<PlatformCounts items={[{ platforms: ['facebook'] }, { platforms: ['facebook'] }, { platforms: ['instagram'] }]} platforms={['facebook', 'instagram']} />)
+    expect(screen.getByTestId('platform-counts')).toHaveTextContent(/^3 posts · 2 Facebook only · 1 Instagram only$/)
+  })
+
   it('every adjustment Odito made is a visible line with its reason (and its date when it has one)', async () => {
     const warnings = ['Two hooks were reused to keep the topics distinct.', '2026-10-07: the same format (carousel) is used three posts in a row.']
     await open(ready({ calendar: { ...calendarState({ status: 'ready', items: ITEMS }).calendar, plan: { ...calendarState({ status: 'ready', items: ITEMS }).calendar.plan, warnings } } }))
     const box = screen.getByTestId('plan-warnings')
-    expect(box).toHaveTextContent('Odito adjusted 2 things in this plan')
+    expect(box).toHaveTextContent('2 notes on this plan')
     expect(within(box).getByText('Two hooks were reused to keep the topics distinct.')).toBeInTheDocument()
-    expect(box).toHaveTextContent('Wed 7 Oct: The same format (carousel) is used three posts in a row.')
+    // a calendar saved before 2026-12-08 carries the old wording with the raw format code; it is shown in plain words
+    expect(box).toHaveTextContent('Wed 7 Oct: This is the third carousel in a row.')
+    expect(box).not.toHaveTextContent('(carousel)')
     expect(within(box).queryByRole('button')).not.toBeInTheDocument()
   })
 
@@ -686,7 +694,7 @@ describe('Content plan — a ready calendar', () => {
     const warnings = Array.from({ length: 5 }, (_, i) => `Adjustment number ${i + 1}.`)
     await open(ready({ calendar: { ...calendarState({ status: 'ready', items: ITEMS }).calendar, plan: { ...calendarState({ status: 'ready', items: ITEMS }).calendar.plan, warnings } } }))
     const box = screen.getByTestId('plan-warnings')
-    expect(box).toHaveTextContent('Odito adjusted 5 things in this plan')
+    expect(box).toHaveTextContent('5 notes on this plan')
     expect(within(box).queryByText('Adjustment number 4.')).not.toBeInTheDocument()
     fireEvent.click(within(box).getByTestId('plan-warnings-toggle'))
     expect(within(box).getByText('Adjustment number 5.')).toBeInTheDocument()
@@ -764,12 +772,12 @@ describe('Content plan — a ready calendar', () => {
     expect(within(screen.getByTestId('plan-table')).getAllByTestId(/^plan-row-/)).toHaveLength(4)
   })
 
-  it('one primary "Add post" menu (plan a post, generate one with AI, Creative Studio); history and regenerate live in the "More" menu', async () => {
+  it('one primary "Add post" menu (plan a post, generate one with AI); history and regenerate live in the "More" menu', async () => {
     await open()
     expect(screen.getByTestId('add-post')).toHaveTextContent('Add post')
     expect(screen.getByTestId('add-plan-item')).toHaveTextContent('Plan a post')
     expect(screen.getByTestId('add-ai-post')).toHaveTextContent('Generate a post with AI')
-    expect(screen.getByRole('link', { name: 'Open Creative Studio' })).toHaveAttribute('href', '/app/social-media/creative-studio')
+    expect(screen.queryByRole('link', { name: 'Open Creative Studio' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'More calendar actions' })).toBeInTheDocument()
     expect(screen.getByTestId('open-history')).toHaveTextContent('Version history')
     expect(screen.getByTestId('regenerate-calendar')).toHaveTextContent('Regenerate calendar')

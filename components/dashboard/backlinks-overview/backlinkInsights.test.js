@@ -14,7 +14,7 @@ describe("buildFixList", () => {
     expect(fixes.map((f) => [f.id, f.level])).toEqual([["dofollow", "warning"], ["footer", "warning"]])
     expect(fixes[0].title).toBe("Only 30.0% of linking sites give dofollow links")
     expect(fixes[1].title).toBe("40.0% of links sit in footers")
-    expect(good.map((g) => g.text)).toEqual(["No backlinks point to broken pages", "Every linked page loads", "Low spam score (5/100)", "Links come from many networks (80.0%)"])
+    expect(good.map((g) => g.text)).toEqual(["No backlinks point to broken pages", "Every crawled page loads", "Low spam score (5/100)", "Links come from many networks (80.0%)"])
   })
 
   test("a high spam score is a problem and ranks above warnings; at most three cards", () => {

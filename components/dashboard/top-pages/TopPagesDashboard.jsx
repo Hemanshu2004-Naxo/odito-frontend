@@ -97,6 +97,13 @@ function ProjectTopPages({ projectId, project }) {
             <FilterBar state={state} update={update} built={tp.built} activeCount={tp.chips.length} onClearAll={tp.clearFilters} />
             <ActiveFilters chips={tp.chips} onRemove={(chip) => update(chip.clear)} onClearAll={tp.clearFilters} />
             <TabsBar tab={state.tab} counts={tp.tabCounts} onTab={(tab) => update({ tab })} merge={state.merge} onMerge={(merge) => update({ merge, page: state.page })} />
+            {tp.partial ? (
+              <p className="m-0 text-[12px] text-text-faint" data-testid="tp-partial-note">
+                {tp.partial.rows !== null && tp.partial.total !== null
+                  ? `This list is built from the ${formatExact(tp.partial.rows)} of ${formatExact(tp.partial.total)} backlinks stored so far, so it shows fewer pages than the whole-profile count above.`
+                  : "This list is built from part of the stored backlinks, so it shows fewer pages than the whole-profile count above."}
+              </p>
+            ) : null}
 
             {tp.traffic.failed ? (
               <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px] border border-fair-border bg-fair-surface-soft px-3 py-2 text-[13px] text-fair-ink" data-testid="tp-traffic-warning">

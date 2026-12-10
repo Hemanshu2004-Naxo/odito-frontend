@@ -12,6 +12,7 @@ import { AttentionPostCard } from '@/components/social-media/AttentionPostCard'
 import { UpcomingPostCard } from '@/components/social-media/UpcomingPostCard'
 import { StrategyCard } from '@/components/social-media/StrategyCard'
 import { OverviewNextAction } from '@/components/social-media/OverviewNextAction'
+import { ConnectAccountsCard } from '@/components/social-media/ConnectAccountsCard'
 import { PostListSkeleton, PostListError } from '@/components/social-media/ScheduledPostList'
 import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
 import { useProject } from '@/contexts/ProjectContext'
@@ -64,6 +65,7 @@ export default function SocialMediaOverviewPage() {
   const overview = useOverviewData(activeProjectId)
   const failed = useFailedPosts(activeProjectId)
   const aiStrategy = useSocialAIStrategy(activeProjectId)
+  const accounts = useSocialAccounts(activeProjectId)
   const actions = useMemo(() => <OverviewHeaderActions projectId={activeProjectId} />, [activeProjectId])
 
   const statValue = {
@@ -85,6 +87,7 @@ export default function SocialMediaOverviewPage() {
         </div>
       ) : (
         <>
+          <ConnectAccountsCard accounts={accounts} />
           <OverviewNextAction projectId={activeProjectId} />
 
           <StatGrid label="Social media key numbers" min={180}>

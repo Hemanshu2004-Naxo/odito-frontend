@@ -157,8 +157,9 @@ export function evaluateHealth(m) {
   else out.push({ id: "broken-backlinks", level: "green", message: "No backlinks point to broken URLs.", href: null })
 
   if (m.totals.brokenPages === null) unknown("broken-pages", "Broken pages are not available.")
-  else if (m.totals.brokenPages > 0) out.push({ id: "broken-pages", level: "red", message: `${fmtInt(m.totals.brokenPages)} of your pages with links return errors.`, href: LINKS.brokenPages })
-  else out.push({ id: "broken-pages", level: "green", message: "None of your pages with links return errors.", href: null })
+  // broken_pages = every crawled page of the site that answered 4xx/5xx, linked or not (see backlinkInsights.buildFixList).
+  else if (m.totals.brokenPages > 0) out.push({ id: "broken-pages", level: "red", message: `${fmtInt(m.totals.brokenPages)} crawled pages of your site return errors.`, href: LINKS.brokenPages })
+  else out.push({ id: "broken-pages", level: "green", message: "No crawled page of your site returns an error.", href: null })
 
   const band = m.spam.band
   if (!band) unknown("spam", "Spam score is not available.")

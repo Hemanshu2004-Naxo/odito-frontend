@@ -3,10 +3,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import { screen, fireEvent, waitFor, within, render } from '@testing-library/react'
 import { renderWithClient } from '@/test-utils/socialMediaAI'
-import { studioState, okResponse } from '@/test-utils/socialStudio'
+import { okResponse } from '@/test-utils/socialStudio'
 
 const api = vi.hoisted(() => ({
-  getSocialStudio: vi.fn(), generateSocialStudioDesigns: vi.fn(), regenerateSocialStudioDesign: vi.fn(), selectSocialStudioDesign: vi.fn(),
   getDesignSlides: vi.fn(), regenerateDesignSlide: vi.fn(), reorderDesignSlides: vi.fn(), deleteDesignSlide: vi.fn(), getDesignJobs: vi.fn(),
 }))
 vi.mock('@/lib/apiService', () => ({ default: api }))
@@ -15,9 +14,7 @@ vi.mock('next/link', async () => (await import('@/test-utils/socialMediaAI')).ne
 import { CarouselPreview } from './CarouselPreview'
 import { CarouselSlidesPanel } from './CarouselSlidesPanel'
 import { DesignProgress } from './DesignProgress'
-import { ConceptStudio } from '../studio/ConceptStudio'
-import { StudioWorkspace } from '../studio/StudioWorkspace'
-import { stepsFor, currentStepIndex, doneMessage, trackDesignJob, pendingDesignJobs, settleDesignJob } from '@/lib/socialMedia/designJobs'
+import { stepsFor, currentStepIndex, doneMessage, trackDesignJob, pendingDesignJobs, settleDesignJob, SLIDE_LABEL } from '@/lib/socialMedia/designJobs'
 
 const url = (k) => `https://media.example/${k}.jpg`
 const KEYS = ['hook', 'p1', 'p2', 'p3', 'cta']
@@ -49,7 +46,7 @@ describe('CarouselPreview', () => {
   })
 })
 
-describe('CarouselSlidesPanel (Content Approvals + Studio)', () => {
+describe('CarouselSlidesPanel (Content Approvals)', () => {
   const renderPanel = (props = {}) => renderWithClient(<CarouselSlidesPanel projectId="proj-1" publicationId="pub-1" media={media} versions={{ contentVersion: 1, designVersion: 3 }} approvalState="design_review" {...props} />)
 
   it('marks a slide that needs attention, with the QC reason', async () => {
@@ -70,8 +67,62 @@ describe('CarouselSlidesPanel (Content Approvals + Studio)', () => {
     await screen.findByTestId('slide-controls')
     fireEvent.click(screen.getByLabelText('Go to slide 3'))
     fireEvent.click(screen.getByTestId('slide-regenerate'))
+    expect(api.regenerateDesignSlide).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByTestId('slide-request-send'))
     await waitFor(() => expect(api.regenerateDesignSlide).toHaveBeenCalledWith('proj-1', { publicationId: 'pub-1', contentVersion: 1, designVersion: 3, slideKey: 'p2' }))
     expect(pendingDesignJobs('proj-1')).toHaveLength(1)
+  })
+
+  it('Regenerate this slide asks what the person wants; the description is sent as `instruction`; Cancel sends nothing', async () => {
+    api.getDesignSlides.mockResolvedValue(okResponse(slidesData()))
+    api.regenerateDesignSlide.mockResolvedValue(okResponse({ started: true }))
+    renderPanel()
+    await screen.findByTestId('slide-controls')
+    fireEvent.click(screen.getByLabelText('Go to slide 2'))
+    fireEvent.click(screen.getByTestId('slide-regenerate'))
+    expect(await screen.findByText('What should slide 2 show?')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('slide-request-cancel'))
+    expect(screen.queryByTestId('slide-request')).toBeNull()
+    fireEvent.click(screen.getByTestId('slide-regenerate'))
+    fireEvent.change(await screen.findByTestId('slide-request-input'), { target: { value: ' A laptop on a bright desk with a browser showing a website ' } })
+    expect(screen.getByTestId('slide-request-send')).toHaveTextContent('Regenerate with my description')
+    fireEvent.click(screen.getByTestId('slide-request-send'))
+    await waitFor(() => expect(api.regenerateDesignSlide).toHaveBeenCalledTimes(1))
+    expect(api.regenerateDesignSlide.mock.calls[0][1].instruction).toBe('A laptop on a bright desk with a browser showing a website')
+  })
+
+  it('Regenerate this slide can take a reference image: a wrong file is refused in the box, a good one is previewed and sent as `referenceImage`', async () => {
+    api.getDesignSlides.mockResolvedValue(okResponse(slidesData()))
+    api.regenerateDesignSlide.mockResolvedValue(okResponse({ started: true }))
+    renderPanel()
+    await screen.findByTestId('slide-controls')
+    fireEvent.click(screen.getByLabelText('Go to slide 2'))
+    fireEvent.click(screen.getByTestId('slide-regenerate'))
+    const input = await screen.findByTestId('slide-reference-input')
+    fireEvent.change(input, { target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] } })
+    expect(await screen.findByTestId('slide-reference-error')).toHaveTextContent('Upload a JPG, PNG or WebP image.')
+    fireEvent.change(input, { target: { files: [new File([new Uint8Array([137, 80, 78, 71])], 'look.png', { type: 'image/png' })] } })
+    expect(await screen.findByTestId('slide-reference-preview')).toHaveTextContent('look.png')
+    expect(screen.getByTestId('slide-request-send')).toHaveTextContent('Regenerate from my reference')
+    fireEvent.click(screen.getByTestId('slide-request-send'))
+    await waitFor(() => expect(api.regenerateDesignSlide).toHaveBeenCalledTimes(1))
+    const sent = api.regenerateDesignSlide.mock.calls[0][1]
+    expect(sent.referenceImage).toMatch(/^data:image\/png;base64,/)
+    expect(sent).not.toHaveProperty('instruction')
+  })
+
+  it('removing the reference sends none', async () => {
+    api.getDesignSlides.mockResolvedValue(okResponse(slidesData()))
+    api.regenerateDesignSlide.mockResolvedValue(okResponse({ started: true }))
+    renderPanel()
+    await screen.findByTestId('slide-controls')
+    fireEvent.click(screen.getByTestId('slide-regenerate'))
+    fireEvent.change(await screen.findByTestId('slide-reference-input'), { target: { files: [new File([new Uint8Array([1])], 'look.webp', { type: 'image/webp' })] } })
+    fireEvent.click(await screen.findByTestId('slide-reference-remove'))
+    expect(screen.getByTestId('slide-request-send')).toHaveTextContent('Regenerate with a fresh picture')
+    fireEvent.click(screen.getByTestId('slide-request-send'))
+    await waitFor(() => expect(api.regenerateDesignSlide).toHaveBeenCalledTimes(1))
+    expect(api.regenerateDesignSlide.mock.calls[0][1]).not.toHaveProperty('referenceImage')
   })
 
   it('moves a slide (the whole new order is sent) and deletes one only after a confirmation; at 2 slides delete is disabled', async () => {
@@ -95,6 +146,7 @@ describe('CarouselSlidesPanel (Content Approvals + Studio)', () => {
     renderPanel({ approvalState: 'design_approved' })
     await screen.findByTestId('slide-controls')
     fireEvent.click(screen.getByTestId('slide-regenerate'))
+    fireEvent.click(await screen.findByTestId('slide-request-send'))
     expect(await screen.findByText(/goes back to design review and needs approval again/)).toBeInTheDocument()
     expect(api.regenerateDesignSlide).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -107,6 +159,35 @@ describe('CarouselSlidesPanel (Content Approvals + Studio)', () => {
     renderWithClient(<CarouselSlidesPanel projectId="proj-1" publicationId="pub-1" media={[{ url: url('hook'), type: 'image' }, { url: url('cta'), type: 'image' }]} versions={{ contentVersion: 1, designVersion: 3 }} approvalState="design_review" />)
     await screen.findByTestId('slide-controls')
     expect(screen.getByTestId('slide-delete')).toBeDisabled()
+  })
+
+  it('the post\'s images are from an older version than the slides (same count, other URLs): plain preview, no crash, no controls', async () => {
+    // the slides query refetches at once; the post list can still hold the previous design version's images for a moment
+    api.getDesignSlides.mockResolvedValue(okResponse(slidesData()))
+    const old = KEYS.map((k) => ({ url: `https://media.example/old-${k}.jpg`, type: 'image' }))
+    renderPanel({ media: old })
+    await waitFor(() => expect(api.getDesignSlides).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('carousel-count')).toHaveTextContent('1 / 5'))
+    expect(screen.queryByTestId('slide-controls')).toBeNull()
+  })
+
+  it('one image of the post has no matching slide: no controls (a slide key would be guessed), no crash', async () => {
+    api.getDesignSlides.mockResolvedValue(okResponse(slidesData()))
+    renderPanel({ media: media.map((m, i) => (i === 2 ? { url: 'https://media.example/other.jpg', type: 'image' } : m)) })
+    await waitFor(() => expect(api.getDesignSlides).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('carousel-count')).toHaveTextContent('1 / 5'))
+    expect(screen.queryByTestId('slide-controls')).toBeNull()
+  })
+})
+
+describe('SLIDE_LABEL', () => {
+  it('names hook, CTA and point slides, and never throws on a missing slide', () => {
+    expect(SLIDE_LABEL({ kind: 'hook' })).toBe('Hook')
+    expect(SLIDE_LABEL({ kind: 'cta' })).toBe('CTA')
+    expect(SLIDE_LABEL({ kind: 'point', number: 2 })).toBe('2')
+    expect(SLIDE_LABEL({ key: 'p3' })).toBe('3')
+    expect(SLIDE_LABEL(undefined)).toBe('')
+    expect(SLIDE_LABEL({})).toBe('')
   })
 })
 
@@ -132,71 +213,5 @@ describe('DesignProgress and the job helpers', () => {
     expect(pendingDesignJobs('p')).toHaveLength(1)
     settleDesignJob('p', 'a')
     expect(pendingDesignJobs('p')).toHaveLength(0)
-  })
-})
-
-describe('Concept Studio', () => {
-  const conceptState = (over = {}) => studioState({
-    pipeline: 'concept',
-    formats: { single: { allowed: true }, carousel: { allowed: true, points: 5, reason: null } },
-    costs: { currency: 'USD', post: { usd: 1.2147, generations: 2, calls: 31 }, month: { key: '2026-11', usd: 4.5, generations: 9, calls: 120 } },
-    generation: null, ...over,
-  })
-  const candidate = (i, over = {}) => ({ id: `c${i}`, slot: i, status: 'ready', label: ['Photo · full bleed bottom', '3D render · editorial cover', 'Photo · split image text'][i], concept: { headline: `Headline ${i}`, bigIdea: `Idea ${i}`, visualStyle: 'photo', layout: 'full_bleed_bottom' }, preview: { url: url(`prev${i}`), quality: 'low' }, picked: false, costUsd: 0.02, ...over })
-  const compared = (over = {}) => ({ id: 'g1', pipeline: 'concept', status: 'ready', active: false, phase: 'compare', format: 'carousel', stage: null, candidates: [0, 1, 2].map((i) => candidate(i)), slides: [], costUsd: 0.12, needsAttention: 0, ...over })
-
-  it('the studio switches to Concept Studio for a concept post: format, compare, costs', async () => {
-    api.getSocialStudio.mockResolvedValue(okResponse(conceptState({ generation: compared() })))
-    renderWithClient(<StudioWorkspace projectId="proj-1" publicationId="pub-1" />)
-    expect(await screen.findByTestId('concept-studio')).toBeInTheDocument()
-    expect(screen.getAllByTestId('concept-card')).toHaveLength(3)
-    expect(screen.getAllByText('Preview · low quality')).toHaveLength(3)
-    expect(screen.getByTestId('cost-post')).toHaveTextContent('$1.21')
-    expect(screen.getByTestId('cost-month')).toHaveTextContent('$4.50')
-  })
-
-  it('choosing the carousel format and creating concepts sends the format; picking a concept renders it (and is tracked for the done notification)', async () => {
-    const studio = conceptState({ generation: compared() })
-    api.generateSocialStudioDesigns.mockResolvedValue(okResponse({ status: 'generating', generation: { ...compared(), active: true, status: 'generating', stage: 'concept', candidates: [] } }))
-    api.selectSocialStudioDesign.mockResolvedValue(okResponse({ status: 'generating', rendering: true, generation: { ...compared(), active: true, phase: 'render', stage: 'concept' } }))
-    renderWithClient(<ConceptStudio projectId="proj-1" publicationId="pub-1" studio={studio} />)
-    fireEvent.click(screen.getByTestId('format-carousel'))
-    fireEvent.click(screen.getByTestId('create-concepts'))
-    await waitFor(() => expect(api.generateSocialStudioDesigns).toHaveBeenCalledWith('proj-1', { publicationId: 'pub-1', contentVersion: 1, format: 'carousel' }))
-    fireEvent.click(screen.getAllByTestId('use-concept')[1])
-    await waitFor(() => expect(api.selectSocialStudioDesign).toHaveBeenCalledWith('proj-1', expect.objectContaining({ publicationId: 'pub-1', generationId: 'g1', candidateId: 'c1', contentVersion: 1, designVersion: 1, format: 'carousel' })))
-    expect(pendingDesignJobs('proj-1')).toHaveLength(1)
-  })
-
-  it('a caption Odito will split into points: the carousel option is enabled and says so', () => {
-    renderWithClient(<ConceptStudio projectId="proj-1" publicationId="pub-1" studio={conceptState({ formats: { single: { allowed: true }, carousel: { allowed: true, points: null, source: 'outline', reason: null } } })} />)
-    expect(screen.getByTestId('format-carousel')).not.toBeDisabled()
-    expect(screen.getByTestId('format-carousel')).toHaveTextContent('3 to 8 slides with the main points of your caption')
-  })
-
-  it('the picker defaults from the server\'s rule: a post planned as a carousel opens on Carousel (not Single), and says it was planned', () => {
-    const recommended = { recommended: 'carousel', source: 'plan', plannedFormat: 'carousel', current: null, mismatch: false, needsChoice: false, message: null, carousel: { allowed: true, available: true, points: 3, source: 'caption' } }
-    renderWithClient(<ConceptStudio projectId="proj-1" publicationId="pub-1" studio={conceptState({ formats: { single: { allowed: true }, carousel: { allowed: true, points: 3, reason: null }, recommended } })} />)
-    expect(screen.getByTestId('format-carousel')).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByTestId('format-planned')).toHaveTextContent('Planned as a carousel in your content calendar.')
-  })
-
-  it('no plan and no list: the picker opens on Single image', () => {
-    const recommended = { recommended: 'single', source: 'caption', plannedFormat: null, current: null, mismatch: false, needsChoice: false, message: null, carousel: { allowed: true, available: true, points: null, source: 'outline' } }
-    renderWithClient(<ConceptStudio projectId="proj-1" publicationId="pub-1" studio={conceptState({ formats: { single: { allowed: true }, carousel: { allowed: true, points: null, source: 'outline', reason: null }, recommended } })} />)
-    expect(screen.getByTestId('format-single')).toHaveAttribute('aria-checked', 'true')
-  })
-
-  it('a caption too short for a carousel: the option says why and is disabled', () => {
-    renderWithClient(<ConceptStudio projectId="proj-1" publicationId="pub-1" studio={conceptState({ formats: { single: { allowed: true }, carousel: { allowed: false, points: 0, reason: 'This caption is too short to split into carousel slides.' } } })} />)
-    expect(screen.getByTestId('format-carousel')).toBeDisabled()
-    expect(screen.getByTestId('format-carousel')).toHaveTextContent('too short to split')
-  })
-
-  it('while the carousel is being made, the live progress shows the stages and the slides', () => {
-    const generation = { ...compared(), active: true, status: 'generating', phase: 'render', stage: 'hook', slides: KEYS.map((k, i) => ({ ...slide(k, i), status: i === 0 ? 'generating' : 'pending', stage: i === 0 ? 'image' : null })) }
-    renderWithClient(<ConceptStudio projectId="proj-1" publicationId="pub-1" studio={conceptState({ generation })} />)
-    expect(screen.getByTestId('design-step-hook')).toHaveAttribute('data-state', 'current')
-    expect(screen.getAllByTestId(/^slide-chip-/)).toHaveLength(5)
   })
 })

@@ -21,6 +21,13 @@ export function CarouselPreview({ slides, index: controlled = null, onIndexChang
 
   return (
     <div className="space-y-3" data-testid="carousel-preview" data-count={count} data-index={index}>
+      {/* the slide count and the attention mark sit ABOVE the slide, never on it (a poster's logo and counter are in its top corners) */}
+      <div className="flex min-h-[26px] items-center justify-between gap-2">
+        {slide.needsAttention
+          ? <span className="inline-flex items-center gap-1 rounded-full bg-fair px-2.5 py-1 text-xs font-bold text-foreground" data-testid="carousel-attention"><AlertTriangle className="h-3.5 w-3.5" aria-hidden />Needs attention</span>
+          : <span />}
+        <span className="rounded-full bg-track px-2.5 py-1 text-xs font-bold text-text-soft" data-testid="carousel-count">{index + 1} / {count}</span>
+      </div>
       <div
         className="relative flex items-center justify-center overflow-hidden rounded-tile bg-track"
         tabIndex={0}
@@ -34,10 +41,6 @@ export function CarouselPreview({ slides, index: controlled = null, onIndexChang
           <img src={slide.url} alt={`Slide ${index + 1}${slide.label ? `: ${slide.label}` : ''}`} data-testid="carousel-image" className={`block h-auto w-auto max-w-full object-contain ${maxHeightClass}`} />
           <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-ink/70 px-2 py-1 text-xs font-semibold text-white opacity-90"><Maximize2 className="h-3.5 w-3.5" aria-hidden />Enlarge</span>
         </button>
-        <span className="absolute right-3 top-3 rounded-full bg-ink/75 px-2.5 py-1 text-xs font-bold text-white" data-testid="carousel-count">{index + 1} / {count}</span>
-        {slide.needsAttention && (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-fair px-2.5 py-1 text-xs font-bold text-foreground" data-testid="carousel-attention"><AlertTriangle className="h-3.5 w-3.5" aria-hidden />Needs attention</span>
-        )}
         {count > 1 && (
           <>
             <button type="button" onClick={() => go(index - 1)} aria-label="Previous slide" data-testid="carousel-prev" className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-foreground shadow-md ring-1 ring-line hover:bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo/40">

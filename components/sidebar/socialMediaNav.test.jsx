@@ -43,7 +43,6 @@ describe('Social Media in the dashboard sidebar', () => {
     const at = (p) => social.items.find((i) => i.href === currentLinkHref(p, social.items))?.label
     expect(at('/app/social-media')).toBe('Overview')
     expect(at('/app/social-media/analytics')).toBe('Overview')
-    expect(at('/app/social-media/creative-studio')).toBe('Calendar')
     expect(at('/app/social-media/connect-accounts')).toBe('Settings')
     expect(at('/app/social-media/business-profile')).toBe('Settings')
     expect(at('/app/social-media/content-approvals')).toBe('Review')
@@ -54,7 +53,7 @@ describe('Social Media in the dashboard sidebar', () => {
     const group = getSidebarGroups().find((g) => g.id === 'social-media')
     for (const [path, label] of [
       ['/app/social-media', 'Overview'], ['/app/social-media/ai-strategy', 'Strategy'], ['/app/social-media/content-calendar', 'Calendar'],
-      ['/app/social-media/creative-studio', 'Calendar'], ['/app/social-media/business-profile', 'Settings'],
+      ['/app/social-media/business-profile', 'Settings'],
     ]) {
       pathname = path
       const { unmount } = render(<SidebarSection section={group.sections[0]} />)
@@ -80,7 +79,6 @@ describe('Social Media in the dashboard sidebar', () => {
       title: 'AI Strategy',
       breadcrumb: [{ label: 'Dashboard', href: '/app/dashboard' }, { label: 'Social Media', href: '/app/social-media' }],
     })
-    expect(getDefaultPageHeader('/app/social-media/creative-studio').title).toBe('Creative Studio')
     expect(getDefaultPageHeader('/app/social-media').title).toBe('Overview')
   })
 })

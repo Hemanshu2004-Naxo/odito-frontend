@@ -5,7 +5,7 @@ import { FileText, Search, Wrench, Accessibility, Gauge, TrendingUp, BarChart3, 
 import { useAuth } from "@/contexts/AuthContext"
 import { useProject } from "@/contexts/ProjectContext"
 import {
-  useProjectOverview, useIssueCounts, useAuditHistory,
+  useProjectOverview, useIssueCounts, useAuditHistory, useOnPageIssues,
   useAEOHub, useAISOHub, useGEOHub,
   useSearchConsoleStatus, useSearchConsoleData, useSearchConsoleBreakdown, useSearchConsoleTrends,
   useAnalyticsStatus, useAnalyticsTrends, useAnalyticsBreakdowns,
@@ -38,6 +38,7 @@ import {
   formatCompact, formatInt, halfOverHalf, isNum, longDate, mapAiBots, scoreOf, shortDate, startHereItems,
   sumKey, topChannels, deviceShares, trackedKeywordRows, weeklyBuckets,
 } from "@/components/dashboard/home/homeData"
+import { buildIssueRows, severityStats } from "@/components/dashboard/issues/onPageModel"
 import SEOSummaryPanel from "@/components/dashboard/overview/SEOSummaryPanel"
 import AuditTimeline from "@/components/dashboard/overview/AuditTimeline"
 
@@ -91,6 +92,14 @@ export default function DashboardPageContent() {
 
   // Issue counts keep the three explicit states of the previous Dashboard: live, cached (stale) or unavailable — never a silent 0.
   const issueCounts = issueCountsQ.data?.data || null
+  // The On-Page area card counts like the On-Page page (onPageModel.severityStats: one per issue type per page, Accessibility
+  // excluded), NOT like the whole-site total above (one stored row per issue instance, every category: one row per image for
+  // missing alt text, plus Accessibility). Same project, same audit, two units: the card must match the page it opens.
+  const onPageQ = useOnPageIssues(projectId)
+  const onPageStats = useMemo(() => {
+    const issues = onPageQ.data?.data?.issues
+    return Array.isArray(issues) ? severityStats(buildIssueRows(issues)) : null
+  }, [onPageQ.data])
   let totalIssuesState = "loading"
   let totalIssues = null
   if (issueCounts?.totalIssues != null) { totalIssuesState = "live"; totalIssues = issueCounts.totalIssues }
@@ -105,8 +114,10 @@ export default function DashboardPageContent() {
   const bots = aiso?.bots ? mapAiBots(aiso.bots) : null
   const geoScore = scoreOf(geo?.hero?.geo_score ?? geo?.geo_score)
   const aiCards = [
-    { name: "AI Visibility", desc: "Overall AI search readiness", href: "/app/google-ai-overview", score: aiVisibility,
-      subs: [{ label: "SEO health", value: seoHealth }, { label: "Performance", value: performance }, { label: "Technical", value: technical }] },
+    // overview.ai_visibility.score is ai_projects.overall_score = the plain average of the AISO, AEO and GEO hub scores
+    // (python_workers ai_v2/aggregation/project_aggregator.py), so those are its parts — not SEO health / Performance / Technical.
+    { name: "AI Visibility", desc: "Average of AEO, AISO and GEO", href: "/app/google-ai-overview", score: aiVisibility,
+      subs: [{ label: "AEO", value: scoreOf(aeo?.aeo_score) }, { label: "AISO", value: scoreOf(aiso?.hero?.aiso) }, { label: "GEO", value: scoreOf(geo?.hero?.geo_score ?? geo?.geo_score) }] },
     { name: "AEO", desc: "Ready to be the answer", href: "/app/aeo-hub", score: scoreOf(aeo?.aeo_score),
       subs: [{ label: "Answer readiness", value: scoreOf(aeo?.cards?.answer_readiness) }, { label: "Question coverage", value: scoreOf(aeo?.cards?.question_coverage) }, { label: "FAQ & voice", value: scoreOf(aeo?.cards?.faq_coverage) }] },
     { name: "AISO", desc: "Readable by AI systems", href: "/app/aiso", score: scoreOf(aiso?.hero?.aiso),
@@ -136,7 +147,7 @@ export default function DashboardPageContent() {
   const gbpOn = !!gbpStatus?.connected && !!gbpStatus?.serviceEnabled
   const gbpTrends = useBusinessProfileTrends(projectId, range, { enabled: gbpOn }).data?.data ?? null
   const rating = useBusinessProfileRating(projectId).data?.data ?? null
-  const reviewAnalytics = useBusinessProfileReviewAnalytics(projectId).data?.data ?? null
+  const reviewAnalytics = useBusinessProfileReviewAnalytics(projectId, { enabled: gbpOn }).data?.data ?? null
   const gbpSeries = gbpTrends?.series ?? []
   const gbpChanges = Object.fromEntries(["clicks", "directions", "calls", "search", "maps"].map((k) => [k, halfOverHalf(gbpSeries, k)]))
   const sentimentPeriod = reviewAnalytics?.sentiment?.period ?? null
@@ -211,15 +222,17 @@ export default function DashboardPageContent() {
   // ── the 12 area cards ──
   const pill = (score) => (isNum(score) ? String(Math.round(score)) : null)
   const areas = [
-    { name: "On-Page", href: "/app/onpage", icon: FileText, score: seoHealth, metric: pill(seoHealth), text: isNum(totalIssues) ? `${formatInt(totalIssues)} issues across all categories${issueCounts?.critical ? `, ${issueCounts.critical} critical` : ""}.` : "Open the On-Page report for page-level issues." },
+    { name: "On-Page", href: "/app/onpage", icon: FileText, score: seoHealth, metric: pill(seoHealth), text: onPageStats ? `${formatInt(onPageStats.all.issues)} On-Page issue${onPageStats.all.issues === 1 ? "" : "s"}${onPageStats.high.issues ? `, ${formatInt(onPageStats.high.issues)} high priority` : ""}.` : "Open the On-Page report for page-level issues." },
     { name: "Technical", href: "/app/technicalchecks", icon: Wrench, score: technical, metric: pill(technical), text: "Indexing, HTTPS, sitemap, canonicals and security headers." },
     { name: "Accessibility", href: "/app/accessibility", icon: Accessibility, score: null, metric: null, text: "Keyboard, focus and contrast checks for every page." },
     { name: "Performance", href: "/app/pagespeed", icon: Gauge, score: mobileScore ?? performance, metric: pill(mobileScore ?? performance), text: mobileLcpValue !== null ? `Mobile shows the main content in ${formatMetricValue("lcp", mobileLcpValue)}.` : "Lighthouse scores for mobile and desktop." },
-    { name: "Keyword Ranking", href: "/app/keywords", icon: TrendingUp, score: null, metric: kwRanked ? `${kwTop100}/${kwRanked}` : null, text: kwRanked ? `${kwTop100} of your ${kwRanked} tracked keyword${kwRanked === 1 ? " ranks" : "s rank"} in Google.` : "Track your service keywords to see progress." },
+    // "3/3" read like a score; it is "how many of the keywords you track rank in Google's top 100" (the Keywords page's
+    // "3 of 30" is slots used of the plan's 30). Say it in words.
+    { name: "Keyword Ranking", href: "/app/keywords", icon: TrendingUp, score: null, metric: kwRanked ? `${kwRanked} tracked` : null, text: kwRanked ? `${kwTop100} of the ${kwRanked} keyword${kwRanked === 1 ? "" : "s"} you track ${kwTop100 === 1 ? "ranks" : "rank"} in Google's top 100.` : "Track your service keywords to see progress." },
     { name: "Search Console", href: "/app/google-visibility/search-console", icon: Search, score: null, metric: gscOn ? formatCompact(clicks) : null, text: gscOn ? `${formatInt(clicks)} clicks from Google in the ${rangeLabel}.` : "Not connected." },
     { name: "Google Analytics", href: "/app/google-visibility/analytics", icon: BarChart3, score: null, metric: gaOn ? formatCompact(gaTrends?.totals?.sessions ?? null) : null, text: gaOn ? `${formatInt(gaTrends?.totals?.sessions ?? null)} sessions in the ${rangeLabel}.` : "Not connected." },
     { name: "Google Business Profile", href: "/app/google-visibility/business-profile", icon: MapPin, score: null, metric: avgRating !== null ? `${avgRating.toFixed(1)}★` : null, text: reviewsTotal !== null ? `${formatInt(reviewsTotal)} Google reviews.` : gbpOn ? "Connected." : "Not connected." },
-    { name: "AI Visibility", href: "/app/google-ai-overview", icon: Eye, score: aiVisibility, metric: pill(aiVisibility), text: "How ready the site is to be found and quoted by AI assistants." },
+    { name: "AI Visibility", href: "/app/google-ai-overview", icon: Eye, score: aiVisibility, metric: pill(aiVisibility), text: "Average of the AEO, AISO and GEO scores." },
     { name: "AEO", href: "/app/aeo-hub", icon: MessageSquare, score: aiCards[1].score, metric: pill(aiCards[1].score), text: "Whether your pages give direct, quotable answers." },
     { name: "AISO", href: "/app/aiso", icon: Sparkles, score: aiCards[2].score, metric: pill(aiCards[2].score), text: bots && bots.known ? `${bots.allowed} of ${bots.known} AI crawlers can read the site.` : "How readable the site is for AI systems." },
     { name: "GEO", href: "/app/geo-hub", icon: Globe, score: geoScore, metric: pill(geoScore), text: "Whether AI can confirm you as a real business." },

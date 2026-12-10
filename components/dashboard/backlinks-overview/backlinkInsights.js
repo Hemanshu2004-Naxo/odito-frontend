@@ -32,14 +32,17 @@ export function buildFixList(s, limit = 3) {
     })
   } else if (t.brokenBacklinks === 0) good.push({ id: "broken-backlinks", text: "No backlinks point to broken pages" })
 
+  // `broken_pages` (backlinks/summary) counts EVERY page of the site the provider crawled that answered 4xx/5xx, with or without
+  // backlinks (DataForSEO's own example: broken_backlinks 0 next to broken_pages 150,008). It is NOT "pages other sites link to":
+  // the linked ones are Top linked pages' Errors count (domain_pages, backlinks >= 1), a much smaller number.
   if (isNum(t.brokenPages) && t.brokenPages > 0) {
     fixes.push({
       id: "broken-pages", level: "problem", weight: 3,
-      title: `${formatExact(t.brokenPages)} linked page${t.brokenPages === 1 ? " returns" : "s return"} errors`,
-      body: "Pages on your site that other sites link to, but that no longer load. Add 301 redirects to the matching live pages.",
-      cta: { label: "Get redirect plan", href: LINKS.brokenPages },
+      title: `${formatExact(t.brokenPages)} crawled page${t.brokenPages === 1 ? " returns" : "s return"} errors`,
+      body: "Pages on your site that the backlink crawler found answering with an error (4xx/5xx), whether or not other sites link to them. Top linked pages lists the ones that have backlinks: redirect those first.",
+      cta: { label: "See linked error pages", href: LINKS.brokenPages },
     })
-  } else if (t.brokenPages === 0) good.push({ id: "broken-pages", text: "Every linked page loads" })
+  } else if (t.brokenPages === 0) good.push({ id: "broken-pages", text: "Every crawled page loads" })
 
   const band = s.spam?.band?.key
   if (band === "high" || band === "medium") {

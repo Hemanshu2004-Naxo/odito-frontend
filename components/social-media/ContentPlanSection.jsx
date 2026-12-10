@@ -6,7 +6,7 @@ import { DateTime } from 'luxon'
 import { CalendarDays, ChevronDown, History, List, MoreHorizontal, PenLine, Plus, RefreshCw, Sparkles, Wand2, XCircle } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ConfirmActionDialog } from './ConfirmActionDialog'
 import { CalendarPlanForm } from './CalendarPlanForm'
 import { CalendarPlanTable, CalendarPlanGrid, CalendarNav } from './CalendarPlanItems'
@@ -36,7 +36,7 @@ const PRIMARY = `inline-flex h-[42px] items-center justify-center gap-2 rounded-
 
 const PUBLICATION_TAB = { scheduled: 'scheduled', publishing: 'scheduled', published: 'published', failed: 'failed' }
 
-/** A real scheduled / published post that is not part of the plan (made in Creative Studio, say), shaped like a plan card. */
+/** A real scheduled / published post that is not part of the plan (made outside the plan, say), shaped like a plan card. */
 function publicationCard(post) {
   return {
     id: `pub:${post.id}`,
@@ -283,10 +283,6 @@ export function ContentPlanSection({ projectId }) {
                   <DropdownMenuItem onSelect={() => setGeneratorOpen(true)} data-testid="add-ai-post" className={`flex items-start gap-2 py-2 ${MENU_ITEM}`}>
                     <Wand2 className="mt-0.5 h-4 w-4 text-indigo" aria-hidden="true" />
                     <span><span className="block text-sm font-semibold text-foreground">Generate a post with AI</span><span className="block text-xs text-text-soft">One post from your strategy, sent for review</span></span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-track" />
-                  <DropdownMenuItem asChild>
-                    <Link href="/app/social-media/creative-studio" className={`flex items-center gap-2 py-2 text-sm font-semibold ${MENU_ITEM}`}><Sparkles className="h-4 w-4 text-text-soft" aria-hidden="true" />Open Creative Studio</Link>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

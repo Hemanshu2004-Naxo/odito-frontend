@@ -11,7 +11,7 @@ import { CALENDAR_PLATFORM_META } from '@/lib/socialMediaAIDummyData'
 import { SocialMediaImage } from './SocialMediaImage'
 
 /** One row of the Top-performing content table. */
-export function PerformanceRow({ post, onViewDetails, onOpenInStudio, onDuplicate }) {
+export function PerformanceRow({ post, onViewDetails, onDuplicate }) {
   const platform = CALENDAR_PLATFORM_META[post.platform]
   const PlatformIcon = platform.icon
 
@@ -49,9 +49,6 @@ export function PerformanceRow({ post, onViewDetails, onOpenInStudio, onDuplicat
         <DropdownMenuContent align="end" className="w-48 border-line bg-card text-text-soft shadow-lg">
           <DropdownMenuItem onClick={() => onViewDetails?.(post)} className="text-sm focus:bg-indigo-surface focus:text-indigo">
             View post details
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onOpenInStudio?.(post)} className="text-sm focus:bg-indigo-surface focus:text-indigo">
-            Open in Creative Studio
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onDuplicate?.(post)} className="text-sm focus:bg-indigo-surface focus:text-indigo">
             Duplicate for next month

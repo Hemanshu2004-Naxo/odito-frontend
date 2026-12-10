@@ -43,7 +43,7 @@ export function VisibilitySection({ domain, market, updatedAt, vm, issues, topPa
       ) : (
         <>
           <StatGrid min={140} label="Search and backlink numbers">
-            <StatBox label="Organic traffic" value={formatCompact(k.traffic)} unit="/mo" href="/app/traffic-history" accent="#0B1E4B"
+            <StatBox label="Organic traffic (est.)" value={formatCompact(k.traffic)} unit="/mo" href="/app/traffic-history" accent="#0B1E4B"
               delta={trafficDelta ?? "Estimated visits from Google"} />
             <StatBox label="Organic keywords" value={formatCompact(k.keywords)} href="/app/organic-keywords" accent="#0B1E4B"
               delta={keywordsDelta ?? "In Google's top 100"} />

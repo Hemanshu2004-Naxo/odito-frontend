@@ -8,12 +8,15 @@ import { formatDateTime } from '@/lib/socialMedia/aiStrategy'
 import { formatPlanDate, platformsLabel, platformBreakdown, pillarColorMap, mixOffTarget, MIX_TOLERANCE_POINTS, splitWarning } from '@/lib/socialMedia/contentCalendar'
 import { pluralize } from '@/lib/pluralize'
 
-/** "13 posts · 8 Facebook only · 5 Instagram only · 0 both": every post counted once (a cross-post is never counted twice). */
+/** "13 posts · 8 Facebook only · 5 Instagram only · 2 on both": every post counted once (a cross-post is never counted twice); zero counts are left out. */
 export function PlatformCounts({ items, platforms }) {
   const b = platformBreakdown(items)
   const parts = [pluralize(b.total, 'post')]
   if ((platforms || []).length > 1) {
-    parts.push(`${b.facebookOnly} Facebook only`, `${b.instagramOnly} Instagram only`, `${b.both} on both`)
+    // a zero count says nothing ("0 on both"), so it is left out
+    if (b.facebookOnly) parts.push(`${b.facebookOnly} Facebook only`)
+    if (b.instagramOnly) parts.push(`${b.instagramOnly} Instagram only`)
+    if (b.both) parts.push(`${b.both} on both`)
   }
   return <span data-testid="platform-counts">{parts.join(' · ')}</span>
 }
@@ -85,7 +88,7 @@ function PlanWarnings({ warnings }) {
   const shown = all ? warnings : warnings.slice(0, WARNINGS_SHOWN)
   return (
     <div className="mt-4 rounded-tile border border-line bg-surface-subtle p-3.5" data-testid="plan-warnings">
-      <h3 className="text-sm font-bold text-foreground">Odito adjusted {pluralize(warnings.length, 'thing')} in this plan</h3>
+      <h3 className="text-sm font-bold text-foreground">{pluralize(warnings.length, 'note')} on this plan</h3>
       <ul className="mt-1.5 flex flex-col gap-1.5">
         {shown.map((w) => {
           const { date, text } = splitWarning(w)

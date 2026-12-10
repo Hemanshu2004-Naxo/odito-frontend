@@ -18,6 +18,7 @@ import {
   useReschedulePost, useUnschedulePost, useCancelPost, useDeletePost, useRetryPost, useDuplicatePost, publishAttemptError,
 } from '@/hooks/useSocialMediaAI'
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
+import { scheduleAccountFor } from '@/lib/socialMedia/accountViewModel'
 import { SCHEDULE_TABS } from '@/lib/socialMediaAIDummyData'
 import { SocialPageHeader } from '@/components/social-media/SocialPageHeader'
 import { Button } from '@/components/ui/button'
@@ -137,7 +138,8 @@ function ScheduledPostsPageContent() {
     if (!selectedPost) return
     setPanelPending('confirm')
     setPanelError(null)
-    reschedule.mutate({ publicationId: selectedPost.id, scheduledAt, timezone }, {
+    const socialAccountId = scheduleAccountFor(selectedPost, accounts)
+    reschedule.mutate({ publicationId: selectedPost.id, scheduledAt, timezone, ...(socialAccountId ? { socialAccountId } : {}) }, {
       onSuccess: () => notify('Schedule updated.', 'success'),
       onError: (error) => setPanelError(describeApiError(error).message),
       onSettled: () => setPanelPending(null),

@@ -1,10 +1,9 @@
 "use client"
 
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { DateTime } from 'luxon'
-import { AlertTriangle, Loader2, Palette } from 'lucide-react'
+import { AlertTriangle, Loader2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { DateSelector } from './DateSelector'
 import { TimeSelector } from './TimeSelector'
@@ -91,11 +90,6 @@ export function PostDesignArea({ projectId, item, pub, onShortenSlide, onRegener
           <button type="button" onClick={() => onRegenerate(pub)} disabled={regenerating} data-testid={`design-regenerate-${pub.platform}`} className="inline-flex items-center gap-1.5 rounded-control border border-line bg-card px-3 py-1.5 text-xs font-semibold text-text-soft hover:bg-surface-subtle disabled:opacity-60">
             {regenerating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Regenerate design
           </button>
-        )}
-        {pub.approvalId && (
-          <Link href={`/app/social-media/creative-studio?publicationId=${encodeURIComponent(pub.id)}`} data-testid={`open-studio-${pub.platform}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo hover:text-indigo">
-            <Palette className="h-3.5 w-3.5" />Open in Creative Studio
-          </Link>
         )}
       </div>
     </div>

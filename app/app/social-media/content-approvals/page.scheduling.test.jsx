@@ -150,6 +150,16 @@ describe('Content Approvals - scheduling a design-approved post', () => {
     expect(typeof args[3]).toBe('string')
   })
 
+  it('a post with NO account yet (made before Instagram was connected) is scheduled to the connected account', async () => {
+    seed([managedPublication('design_approved', { id: 'r9', platform: 'instagram', socialAccountId: null, media: MEDIA })])
+    api.scheduleSocialPublication.mockImplementation(async (pid, id, scheduledAt, timezone) => scheduledResponse(id, scheduledAt, timezone))
+    renderPage()
+    await openSchedule('r9')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm schedule' }))
+    await waitFor(() => expect(api.scheduleSocialPublication).toHaveBeenCalledTimes(1))
+    expect(api.scheduleSocialPublication.mock.calls[0][4]).toBe('acc-ig-1')
+  })
+
   it('a fast double-click on Confirm sends ONE request', async () => {
     seed([managedPublication('design_approved', { id: 'r1' })])
     let resolve
