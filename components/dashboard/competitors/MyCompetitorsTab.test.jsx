@@ -1,4 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from "vitest"
+import { flushUndoWindows } from "@/lib/optimistic/undoWindow"
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
@@ -82,9 +83,14 @@ describe("My competitors tab", () => {
     renderTab()
     fireEvent.click(within(await screen.findByTestId("mc-table")).getByRole("button", { name: "Remove Sunrise Eye Clinic" }))
     expect(svc.remove).not.toHaveBeenCalled()
+    svc.list.mockResolvedValue(ok({ competitors: [], limit: 100 })) // what the server holds once the delete is done
     fireEvent.click(await screen.findByRole("button", { name: "Remove competitor" }))
-    await waitFor(() => expect(svc.remove).toHaveBeenCalledWith("p1", "c1"))
+    // Optimistic: the row goes at once; the delete waits behind the 5 s Undo toast until flushed.
     await waitFor(() => expect(screen.queryByTestId("mc-row")).toBeNull())
+    expect(svc.remove).not.toHaveBeenCalled()
+    flushUndoWindows()
+    await waitFor(() => expect(svc.remove).toHaveBeenCalledWith("p1", "c1"))
+    expect(screen.queryByTestId("mc-row")).toBeNull()
   })
 
   test("a failed load shows an error with Retry", async () => {

@@ -4,7 +4,9 @@ import { useState, useEffect, useMemo } from 'react'
 import { AlertTriangle, ChevronRight, Search, Sparkles } from 'lucide-react'
 import { useProject } from '@/contexts/ProjectContext'
 import { usePageHeader } from '@/components/layout/page-header-context'
+import Link from 'next/link'
 import { SEV, Chip, StatCard } from '@/components/dashboard/issues/OnPageIssuesView'
+import { askAgentHref } from '@/components/dashboard/agent/AskAgent'
 
 // Static lookup table for enriching checks with additional data
 const CHECKS_LOOKUP = {
@@ -333,13 +335,33 @@ export default function CheckList({ onSelectCheck, technicalData, error }) {
                     ) : <span className="text-[13px] text-text-faint">{ok ? "—" : "Site-wide"}</span>}
                   </span>
                   <span className="text-[12px] font-semibold text-text-faint">{ok ? "—" : check.difficulty}</span>
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); onSelectCheck(check) }}
-                    className={`h-9 rounded-[10px] text-[12px] font-bold ${ok ? "border border-line bg-card text-foreground hover:bg-track" : "bg-ink text-white hover:bg-ink-hover"}`}
-                  >
-                    {ok ? "View" : "Fix with AI"}
-                  </button>
+                  {ok ? (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); onSelectCheck(check) }}
+                      className="h-9 rounded-[10px] border border-line bg-card text-[12px] font-bold text-foreground hover:bg-track"
+                    >
+                      View
+                    </button>
+                  ) : (
+                    // "Fix with AI" asks the AI Agent how to fix this check; a click elsewhere on the row opens its details.
+                    <Link
+                      href={askAgentHref({
+                        source: "Technical",
+                        title: check.name,
+                        severity: st.label,
+                        pageCount: check.affected_pages > 0 ? check.affected_pages : undefined,
+                        description: check.message || check.what || check.description || "",
+                        recommendation: check.whatToDo || "",
+                      })}
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`Fix ${check.name} with the AI Agent`}
+                      data-testid="tech-check-agent"
+                      className="inline-flex h-9 items-center justify-center rounded-[10px] bg-ink text-[12px] font-bold text-white hover:bg-ink-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
+                    >
+                      Fix with AI
+                    </Link>
+                  )}
                 </div>
               )
             })}

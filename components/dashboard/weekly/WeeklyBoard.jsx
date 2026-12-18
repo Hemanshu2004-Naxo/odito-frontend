@@ -112,7 +112,7 @@ export default function WeeklyBoard() {
       {data && !data.plan && (
         <Panel className="flex flex-col items-start gap-3 p-5" data-testid="weekly-empty">
           <h2 className="m-0 text-[16px] font-extrabold">No plan for this week yet</h2>
-          <p className="m-0 text-[13px] text-text-soft">Odito picks a few high-value tasks from your site audit, rankings, Search Console and Business Profile data. Nothing changes on your site until you approve it.</p>
+          <p className="m-0 text-[13px] text-text-soft">Odito makes this plan for you as soon as your site audit finishes, picking a few high-value tasks from your audit, rankings, Search Console and Business Profile data. You can also create it now. Nothing changes on your site until you approve it.</p>
           {generate.isError && <Note tone="poor">{weeklyErrorMessage(generate.error)}</Note>}
           <Button onClick={() => generate.mutate()} disabled={generate.isPending}>{generate.isPending ? 'Creating…' : 'Generate now'}</Button>
         </Panel>

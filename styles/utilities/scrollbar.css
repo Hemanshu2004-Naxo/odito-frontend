@@ -20,3 +20,9 @@
   display: none;
 }
 
+/* A thin, quiet scrollbar for lists that run past the fold (the sidebar's links): enough to show there is more below. */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sidebar-label) 45%, transparent) transparent;
+}
+

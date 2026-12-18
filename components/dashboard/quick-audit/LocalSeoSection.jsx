@@ -5,7 +5,7 @@ import { MapPin, Phone, Globe, Star, Building2, CheckCircle2, XCircle, Loader2 }
 import LocalPresenceModal from "./LocalPresenceModal.jsx";
 import apiService from "@/lib/apiService.js";
 
-export default function LocalSeoSection({ data, businessContext, auditId }) {
+export default function LocalSeoSection({ data, businessContext, auditId, auditKey }) {
   const [showModal, setShowModal]         = useState(false);
   const [loading, setLoading]             = useState(false);
   const [error, setError]                 = useState("");
@@ -60,7 +60,7 @@ export default function LocalSeoSection({ data, businessContext, auditId }) {
   // video generation, reports, exports, and recommendations without re-calling
   // the Google Places API.
   const persistGBP = (result) => {
-    if (!auditId) return;
+    if (!auditId || !auditKey) return;
 
     const payload = result.found
       ? {
@@ -79,7 +79,7 @@ export default function LocalSeoSection({ data, businessContext, auditId }) {
       : { found: false, status: "not_found" };
 
     apiService
-      .updateHomepageAuditSnapshot(auditId, "local_seo", {
+      .updateHomepageAuditSnapshot(auditId, auditKey, "local_seo", {
         google_business_presence: payload,
       })
       .catch((err) =>

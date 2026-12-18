@@ -14,6 +14,7 @@ vi.mock('@/lib/apiService', () => ({ default: api }))
 vi.mock('next/link', async () => (await import('@/test-utils/socialMediaAI')).nextLinkMock())
 
 import { MonthPlanSection } from './MonthPlanSection'
+import ActionToaster from '@/components/ui/action-toaster'
 
 const FORMATS = ['static_post', 'carousel']
 const row = (slot, extra = {}) => ({
@@ -77,13 +78,14 @@ describe('MonthPlanSection', () => {
     expect(screen.getByTestId('mp-warnings')).toHaveTextContent('1 post is close to another topic')
   })
 
-  it('edits a topic and a format through the API; a refused change shows its message', async () => {
+  it('edits a topic and a format through the API; a refused change is put back and the toast says why, with Retry', async () => {
     api.getSocialMonthPlan.mockResolvedValue({ success: true, data: state() })
     const edited = plan(); edited.rows[2] = row(2, { topic: 'A new topic here' })
     api.updateSocialMonthPlanRow.mockResolvedValueOnce({ success: true, data: edited })
-    renderWithClient(<MonthPlanSection projectId="p1" />)
+    renderWithClient(<><MonthPlanSection projectId="p1" /><ActionToaster /></>)
     fireEvent.click(await screen.findByTestId('mp-edit-2'))
     fireEvent.change(screen.getByTestId('mp-topic-input-2'), { target: { value: 'A new topic here' } })
+    api.getSocialMonthPlan.mockResolvedValue({ success: true, data: state({ plan: edited }) }) // what the server holds after the save
     fireEvent.click(screen.getByTestId('mp-save-2'))
     await waitFor(() => expect(api.updateSocialMonthPlanRow).toHaveBeenCalledWith('p1', 'plan-1', 2, { topic: 'A new topic here' }))
     expect(await screen.findByTestId('mp-topic-2')).toHaveTextContent('A new topic here')
@@ -93,6 +95,8 @@ describe('MonthPlanSection', () => {
     fireEvent.change(screen.getByTestId('mp-format-1'), { target: { value: 'static_post' } })
     await waitFor(() => expect(api.updateSocialMonthPlanRow).toHaveBeenLastCalledWith('p1', 'plan-1', 1, { format: 'static_post' }))
     expect(await screen.findByText(/never to use/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.getByTestId('mp-format-1')).toHaveValue('carousel')
   })
 
   it('approve: calls the API and then offers "Write the posts"', async () => {

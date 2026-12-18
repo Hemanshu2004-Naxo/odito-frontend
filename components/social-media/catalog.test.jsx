@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
-import { screen, waitFor, fireEvent, within, act } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import {
   renderWithClient, businessProfileData, fact, apiError, productData, productImage, productList, productResponse,
 } from '@/test-utils/socialMediaAI'
@@ -23,6 +23,8 @@ vi.mock('next/link', async () => (await import('@/test-utils/socialMediaAI')).ne
 import { BusinessProfileScreen } from './BusinessProfileScreen'
 import { BrandKitSettings } from './BrandKitSettings'
 import { useProject } from '@/contexts/ProjectContext'
+import ActionToaster from '@/components/ui/action-toaster'
+import { flushUndoWindows } from '@/lib/optimistic/undoWindow'
 
 // The Brand Kit moved from Business Profile to Settings -> Brand kit; the combined view keeps the old page's surface.
 function BrandKitTab() { return <BrandKitSettings projectId={useProject().activeProjectId} /> }
@@ -405,22 +407,28 @@ describe('Product Catalog (product business)', () => {
     expect(await screen.findByText('Premium Face Serum 2')).toBeInTheDocument()
   })
 
-  it('DELETE: asks first, then deletes by id and the card disappears; a failure is shown in the dialog and the product stays', async () => {
+  it('DELETE: asks first, then the card goes at once behind Undo; a failure brings it back with a Retry toast, and Retry deletes it', async () => {
     await open([productData(), productData({ id: 'prod-2', name: 'Night Cream' })])
+    render(<ActionToaster />)
     api.deleteSocialProduct.mockRejectedValueOnce(apiError('The product request failed.', { status: 500 }))
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Night Cream' }))
     expect(api.deleteSocialProduct).not.toHaveBeenCalled()
-    let dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('"Night Cream" and its 0 images will be deleted')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete product' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The product request failed.')
-    expect(screen.getByText('Night Cream')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Night Cream')).not.toBeInTheDocument())
+    expect(api.deleteSocialProduct).not.toHaveBeenCalled() // held for 5 s; flushing sends it now
+    act(() => flushUndoWindows())
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't delete the product.")
+    expect(await screen.findByText('Night Cream')).toBeInTheDocument()
 
     api.deleteSocialProduct.mockResolvedValue({ success: true, data: { id: 'prod-2' } })
     api.listSocialProducts.mockResolvedValue(productList([productData()]))
-    dialog = screen.getByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete product' }))
-    await waitFor(() => expect(api.deleteSocialProduct).toHaveBeenLastCalledWith('proj-1', 'prod-2'))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByRole('button', { name: 'Undo' })
+    act(() => flushUndoWindows())
+    await waitFor(() => expect(api.deleteSocialProduct).toHaveBeenCalledTimes(2))
+    expect(api.deleteSocialProduct).toHaveBeenLastCalledWith('proj-1', 'prod-2')
     await waitFor(() => expect(screen.queryByText('Night Cream')).not.toBeInTheDocument())
     expect(screen.getByText('Premium Face Serum')).toBeInTheDocument()
   })
@@ -538,7 +546,9 @@ describe('Product images', () => {
     await waitFor(() => expect(api.updateSocialProductImage).toHaveBeenCalledWith('proj-1', 'prod-1', 'img-2', { isPrimary: true }))
     await waitFor(() => expect(within(within(manager).getByTestId('product-image-img-2')).getByTestId('primary-badge')).toBeInTheDocument())
 
-    api.reorderSocialProductImages.mockResolvedValue(productResponse(product([img(1, { isPrimary: false, sortOrder: 0 }), img(3, { sortOrder: 1 }), img(2, { isPrimary: true, sortOrder: 2 })])))
+    const reordered = productResponse(product([img(1, { isPrimary: false, sortOrder: 0 }), img(3, { sortOrder: 1 }), img(2, { isPrimary: true, sortOrder: 2 })]))
+    api.reorderSocialProductImages.mockResolvedValue(reordered)
+    api.getSocialProduct.mockResolvedValue(reordered) // what the server holds after the move
     fireEvent.click(within(manager).getByRole('button', { name: 'Move image 3 earlier' }))
     await waitFor(() => expect(api.reorderSocialProductImages).toHaveBeenCalledWith('proj-1', 'prod-1', { mediaIds: ['img-1', 'img-3', 'img-2'], primaryMediaId: undefined }))
     await waitFor(() => {

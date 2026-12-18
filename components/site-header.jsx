@@ -287,7 +287,10 @@ export function SiteHeader({ user }) {
 
             <DropdownMenuSeparator className="my-1.5" />
 
-            <DropdownMenuItem className="flex cursor-pointer items-center gap-3 rounded-[9px] px-3.5 py-2.5 text-[14px] font-semibold text-foreground focus:bg-nav-hover focus:text-foreground">
+            <DropdownMenuItem
+              onClick={() => router.push("/app/settings/profile")}
+              className="flex cursor-pointer items-center gap-3 rounded-[9px] px-3.5 py-2.5 text-[14px] font-semibold text-foreground focus:bg-nav-hover focus:text-foreground"
+            >
               <User size={18} className="text-text-faint" aria-hidden="true" />
               Profile
             </DropdownMenuItem>

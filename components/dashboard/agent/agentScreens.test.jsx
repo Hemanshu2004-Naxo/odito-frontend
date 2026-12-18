@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 // No network: the agent API module and the socket service are mocked; React Query is real.
 const api = vi.hoisted(() => ({
   approveChange: vi.fn(), rejectChange: vi.fn(), undoChange: vi.fn(), reapplyChange: vi.fn(), listRunSuggestions: vi.fn(), dislikeSuggestion: vi.fn(), chooseSuggestion: vi.fn(), getRun: vi.fn(), cancelRun: vi.fn(), startRun: vi.fn(),
-  getPolicies: vi.fn(), setPolicy: vi.fn(), listChanges: vi.fn(), listRuns: vi.fn(), getTools: vi.fn(), listReviewDrafts: vi.fn(),
+  getPolicies: vi.fn(), setPolicy: vi.fn(), listChanges: vi.fn(), countChanges: vi.fn(), listRuns: vi.fn(), getTools: vi.fn(), listReviewDrafts: vi.fn(),
   listConversations: vi.fn(), getConversation: vi.fn(),
 }))
 vi.mock('@/services/agentService', () => ({ default: api, agentService: api }))
@@ -58,7 +58,7 @@ const TOOLS = {
     { name: 'draft_review_reply', kind: 'draft', risk: 'medium', available: false, reason: 'NOT_CONNECTED', connection: 'business_profile', policy: 'ask' },
   ],
 }
-/** listChanges mock: by status filter; `limit=1` calls (counts) get the same totals. */
+/** listChanges mock: by status filter. countChanges (the status boxes) reads the same map's totals, see beforeEach. */
 const changesBy = (map) => (pid, { status } = {}) => {
   const items = map[status || 'all'] || []
   return Promise.resolve({ data: { items, total: map[`${status || 'all'}Total`] ?? items.length } })
@@ -71,6 +71,13 @@ beforeEach(() => {
   api.listRuns.mockResolvedValue({ data: { runs: [], total: 0 } })
   api.listConversations.mockResolvedValue({ data: { conversations: [], total: 0 } })
   api.listChanges.mockImplementation(changesBy({}))
+  // One counts call answers every status from whatever listChanges mock the test installed.
+  api.countChanges.mockImplementation(async (pid) => {
+    const totalOf = async (status) => (await api.listChanges(pid, { status, page: 1, limit: 1 }))?.data?.total
+    const byStatus = {}
+    for (const s of ['proposed', 'verified', 'rolled_back', 'failed', 'rejected']) byStatus[s] = await totalOf(s)
+    return { data: { total: await totalOf(undefined), byStatus } }
+  })
   api.listReviewDrafts.mockResolvedValue({ data: { drafts: [] } })
 })
 afterEach(cleanup)
@@ -99,13 +106,46 @@ describe('RunProposals (chat permission card)', () => {
     api.rejectChange.mockResolvedValue({ data: {} })
     wrap(<RunProposals projectId="p1" proposals={[CHANGE, { ...CHANGE, id: 'c2' }]} host="shop.example" />)
     const card = screen.getByTestId('permission-card')
-    expect(card.textContent).toContain('2 changes need your OK one by one')
+    expect(card.textContent).toContain('2 changes need your OK: press OK on each row')
     expect(within(card).queryByRole('button', { name: 'Allow and publish' })).toBe(null)
     expect(within(card).getByRole('link', { name: 'Review one by one' }).getAttribute('href')).toBe('/app/agent/approvals')
     fireEvent.click(within(card).getByRole('button', { name: "Don't allow" }))
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Reject all' }))
     await waitFor(() => expect(api.rejectChange).toHaveBeenCalledTimes(2))
     expect(await screen.findByText(/nothing was changed on your site/)).toBeTruthy()
+  })
+
+  it('every open row has its own OK: the same confirmation with the exact value, then only that change is approved', async () => {
+    api.approveChange.mockResolvedValue({ data: { ...CHANGE, status: 'verified' } })
+    wrap(<RunProposals projectId="p1" proposals={[CHANGE, { ...CHANGE, id: 'c2', target: { url: 'https://shop.example/team', field: 'title' }, after: 'Team | shop.example' }, { ...CHANGE, id: 'c3', status: 'verified' }]} host="shop.example" />)
+    const oks = screen.getAllByRole('button', { name: /^OK: approve/ })
+    expect(oks).toHaveLength(2) // the verified row has none
+    fireEvent.click(screen.getByRole('button', { name: 'OK: approve Meta title for /team' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain('Team | shop.example')
+    expect(api.approveChange).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and apply' }))
+    await waitFor(() => expect(api.approveChange).toHaveBeenCalledTimes(1))
+    expect(api.approveChange).toHaveBeenCalledWith('p1', 'c2')
+    expect(await screen.findByText(/Approved: Meta title for \/team/)).toBeTruthy()
+  })
+
+  it('a breadcrumb row shows the exact JSON-LD for every page, in the row and in its OK confirmation', async () => {
+    const trail = (name, path) => [{ name: 'Home', url: 'https://naxonify.com/' }, { name, url: `https://naxonify.com${path}` }]
+    const crumbs = { ...CHANGE, id: 'bc1', tool: 'breadcrumb_schema', target: { type: 'site', id: 'breadcrumbs', url: 'https://naxonify.com/', field: 'breadcrumb_schema' }, before: { enabled: false },
+      after: { enabled: true, pages: [{ url: 'https://naxonify.com/landing/', trail: trail('Landing Page', '/landing/') }, { url: 'https://naxonify.com/team/', trail: trail('Team', '/team/') }] } }
+    wrap(<RunProposals projectId="p1" proposals={[crumbs]} host="naxonify.com" />)
+    expect(screen.getByRole('cell', { name: 'Whole site' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show the schema for the whole site' }))
+    const details = screen.getByTestId('proposal-details-bc1')
+    const landing = JSON.parse(within(details).getByLabelText('JSON-LD for /landing/').textContent)
+    expect(landing).toEqual({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', '@id': 'https://naxonify.com/landing/#odito-breadcrumb',
+      itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: 'https://naxonify.com/' }, { '@type': 'ListItem', position: 2, name: 'Landing Page', item: 'https://naxonify.com/landing/' }] })
+    expect(within(details).getByLabelText('JSON-LD for /team/')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'OK: approve Breadcrumb schema (whole site) for the whole site' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain('Turn on breadcrumb schema for the whole site?')
+    expect(within(dialog).getByLabelText('JSON-LD for /team/').textContent).toContain('"name": "Team"')
   })
 
   it('after publishing: done summary and "Undo all" shows the values it restores', async () => {
@@ -311,6 +351,19 @@ describe('Chat page', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(FIX_TEXT) }))
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Message odito' }), { key: 'Enter' })
     await waitFor(() => expect(api.startRun).toHaveBeenLastCalledWith('p1', { kind: 'fix_issues', maxProposals: 3 }))
+  })
+
+  it('home: a short message like "Hi" can be sent (only a blank box cannot)', async () => {
+    api.startRun.mockResolvedValue({ data: { runId: 'r6' } })
+    wrap(<AgentChatPage />)
+    expect(await screen.findByText(/What should we work on\?/)).toBeTruthy()
+    const box = screen.getByRole('textbox', { name: 'Message odito' })
+    fireEvent.change(box, { target: { value: '   ' } })
+    expect(screen.getByRole('button', { name: 'Send' }).disabled).toBe(true)
+    fireEvent.change(box, { target: { value: 'Hi' } })
+    expect(screen.getByRole('button', { name: 'Send' }).disabled).toBe(false)
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await waitFor(() => expect(api.startRun).toHaveBeenCalledWith('p1', expect.objectContaining({ kind: 'custom', text: 'Hi' })))
   })
 
   it('rail: one row per chat, grouped by day with a status line; an open proposal in ANY message shows "Waiting for your OK"', async () => {
@@ -590,5 +643,42 @@ describe('Wix approval card for any page (wix_page_seo)', () => {
     const { default: ApprovalCard } = await import('./ApprovalCard')
     wrap(<ApprovalCard projectId="p1" change={wixChange({ status: 'verified', verification: { ok: true, live: { ok: true, state: 'live' } } })} />)
     expect(screen.getByText('Live and verified: the public page shows the new meta description.')).toBeTruthy()
+  })
+})
+
+describe('Organization schema: Person -> Company needs its own explicit yes', () => {
+  const PERSON_TO_COMPANY = {
+    ...CHANGE, id: 'org1', tool: 'organization_schema', target: { type: 'site', id: 'organization', url: 'https://naxonify.com/', field: 'organization_schema' },
+    before: { values: { kind: 'person', localSeo: 'off', name: 'Naxonify', logo: '', type: '', address: '' } },
+    after: { values: { kind: 'company', localSeo: 'on', name: 'Naxonify', logo: '', type: '', address: '{"streetAddress":"12 MG Road","addressLocality":"Ahmedabad"}' }, labels: { kind: 'Company', localSeo: 'On', address: '12 MG Road, Ahmedabad' }, identityChange: true, pages: ['https://naxonify.com/team'] },
+  }
+
+  it('the OK confirmation shows Person -> Company and stays disabled until "this site represents a company" is ticked', async () => {
+    api.approveChange.mockResolvedValue({ data: { ...PERSON_TO_COMPANY, status: 'verified' } })
+    wrap(<RunProposals projectId="p1" proposals={[PERSON_TO_COMPANY]} host="naxonify.com" />)
+    fireEvent.click(screen.getByRole('button', { name: /^OK: approve/ }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain('Site represents: Company')
+    expect(dialog.textContent).toContain('Rank Math Local SEO module: On')
+    expect(dialog.textContent).toContain('Business address: 12 MG Road, Ahmedabad')
+    expect(dialog.textContent).toContain('and 1 more page')
+    expect(within(dialog).getByTestId('identity-change').textContent).toContain('Google will identify the whole site as this organization')
+    const confirm = within(dialog).getByRole('button', { name: 'Approve and apply' })
+    expect(confirm.disabled).toBe(true)
+    fireEvent.click(confirm)
+    expect(api.approveChange).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /this site represents a company/ }))
+    expect(confirm.disabled).toBe(false)
+    fireEvent.click(confirm)
+    await waitFor(() => expect(api.approveChange).toHaveBeenCalledWith('p1', 'org1'))
+  })
+
+  it('an ordinary Organization change (no identity switch) needs no extra tick', async () => {
+    const plain = { ...PERSON_TO_COMPANY, id: 'org2', before: { values: { kind: 'company', name: 'N', address: '' } }, after: { values: { kind: 'company', name: 'N', address: '{"streetAddress":"12 MG Road","addressLocality":"Ahmedabad"}' } } }
+    wrap(<RunProposals projectId="p1" proposals={[plain]} host="naxonify.com" />)
+    fireEvent.click(screen.getByRole('button', { name: /^OK: approve/ }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).queryByTestId('identity-change')).toBe(null)
+    expect(within(dialog).getByRole('button', { name: 'Approve and apply' }).disabled).toBe(false)
   })
 })

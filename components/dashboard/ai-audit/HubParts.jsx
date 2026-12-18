@@ -5,6 +5,7 @@ import Link from "next/link"
 import { AlertTriangle, Check, ChevronRight, Info } from "lucide-react"
 import { StatBox } from "@/components/ui/stat-box"
 import { cn } from "@/lib/utils"
+import { AskAgentButton, HowToFixLink, askAgentHref } from "@/components/dashboard/agent/AskAgent"
 
 /**
  * Shared pieces of the GEO and AISO pages (design reference "AI search"): score boxes, the tone banner, result pills and the
@@ -76,7 +77,11 @@ export const pathOf = (url) => {
 }
 
 /** Numbered list of affected pages, at most five, with "and N more". */
-export function WhereList({ urls, total }) {
+/**
+ * The pages an issue was found on (first five). With `issue` (the AI Agent shape) each page has its own "See how", which asks
+ * the agent about this issue on that page only. Never put it inside a link (a link cannot hold another one).
+ */
+export function WhereList({ urls, total, issue = null }) {
   const list = (urls ?? []).slice(0, 5)
   if (!list.length) return <p className="m-0 text-[13px] text-text-soft">Applies to the whole site.</p>
   const more = (isNum(total) ? total : urls.length) - list.length
@@ -84,7 +89,17 @@ export function WhereList({ urls, total }) {
     <>
       <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
         {list.map((u, n) => (
-          <li key={u} className="flex items-start gap-2 text-[13px]"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-indigo-surface text-[11px] font-bold text-indigo">{n + 1}</span><span className="break-all text-text-soft" title={u}>{pathOf(u)}</span></li>
+          <li key={u} className="flex items-start gap-2 text-[13px]">
+            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-indigo-surface text-[11px] font-bold text-indigo">{n + 1}</span>
+            <span className="min-w-0 flex-1 break-all text-text-soft" title={u}>{pathOf(u)}</span>
+            {issue ? (
+              <Link href={askAgentHref({ ...issue, page: u })} data-testid="hub-page-seehow"
+                aria-label={`See how to fix ${issue.title ?? "this issue"} on ${pathOf(u)}: ask the AI Agent`}
+                className="shrink-0 rounded-[8px] border border-line bg-card px-2 py-0.5 text-[12px] font-bold text-indigo hover:border-indigo hover:bg-indigo-surface focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
+                See how
+              </Link>
+            ) : null}
+          </li>
         ))}
       </ol>
       {more > 0 ? <p className="m-0 mt-2 text-[12px] text-text-faint">and {more} more {more === 1 ? "page" : "pages"}</p> : null}
@@ -103,7 +118,7 @@ export const SEVERITY = {
  * Expandable rows of audit issues (title + rule id, pages, priority), each opening to why / how to fix / where and a link to the full
  * issue page. `indent` lines the rows up under a group heading.
  */
-export function IssueRows({ issues, issueHref, indent = false, defaultOpen = null, testId }) {
+export function IssueRows({ issues, issueHref, indent = false, defaultOpen = null, testId, source }) {
   const [open, setOpen] = useState(() => new Set(defaultOpen ? [defaultOpen] : []))
   const toggle = (id) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   return (
@@ -112,14 +127,16 @@ export function IssueRows({ issues, issueHref, indent = false, defaultOpen = nul
         const isOpen = open.has(i.rule_id)
         const sev = SEVERITY[i.severity] ?? SEVERITY.low
         const pages = isNum(i.pages_affected) ? `${i.pages_affected} ${i.pages_affected === 1 ? "page" : "pages"}${isNum(i.applicable_pages) ? ` of ${i.applicable_pages}` : ""}` : "Whole site"
+        const agentIssue = { source, title: i.issue_title, id: i.rule_id, severity: sev.label, pages: i.affected_urls, pageCount: i.pages_affected, description: i.issue_description, recommendation: i.recommendation }
         return (
           <Fragment key={i.rule_id}>
             <div className="border-t border-line-row">
+              <div className={cn("flex items-center transition-colors hover:bg-row-hover", isOpen && "bg-row-hover")}>
               <button
                 type="button"
                 onClick={() => toggle(i.rule_id)}
                 aria-expanded={isOpen}
-                className={cn("grid w-full items-center gap-3 py-[11px] pr-[18px] text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-indigo/40", indent ? "pl-[30px]" : "pl-[18px]", isOpen && "bg-row-hover")}
+                className={cn("grid min-w-0 flex-1 items-center gap-3 py-[11px] pr-3 text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-indigo/40", indent ? "pl-[30px]" : "pl-[18px]")}
                 style={{ gridTemplateColumns: "minmax(0, 1fr) 110px 120px" }}
                 data-testid="hub-issue-row"
               >
@@ -133,21 +150,22 @@ export function IssueRows({ issues, issueHref, indent = false, defaultOpen = nul
                 <span><ResultPill tone={sev.tone}>{sev.label}</ResultPill></span>
                 <span className="text-right text-[12px] font-bold tabular-nums text-text-soft">{pages}</span>
               </button>
+              <span className="flex w-[124px] shrink-0 justify-end pr-[18px]"><AskAgentButton issue={agentIssue} testId="hub-issue-fix" /></span>
+              </div>
               {isOpen ? (
                 <div className={cn("grid gap-3 bg-row-hover pb-4 pr-[18px] pt-1", indent ? "pl-[54px]" : "pl-[42px]")} style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))" }}>
-                  <div className="flex flex-col gap-2 rounded-[14px] border border-line bg-card p-3.5">
+                  {/* The whole box opens the AI Agent with this issue (what it is, where, what the audit recommends). */}
+                  <HowToFixLink issue={agentIssue} testId="hub-issue-howto">
                     <strong className="text-[13px]">Why it matters</strong>
                     <p className="m-0 text-[13px] leading-[1.55] text-text-soft">{i.issue_description || "No description in the audit."}</p>
-                    {i.recommendation ? (
-                      <>
-                        <strong className="mt-1 text-[13px]">How to fix</strong>
-                        <p className="m-0 rounded-[10px] border border-good-border bg-good-surface px-3 py-2.5 text-[13px] leading-[1.55]">{i.recommendation}</p>
-                      </>
-                    ) : null}
-                  </div>
+                    <strong className="mt-1 text-[13px]">How to fix</strong>
+                    {i.recommendation
+                      ? <p className="m-0 rounded-[10px] border border-good-border bg-good-surface px-3 py-2.5 text-[13px] leading-[1.55]">{i.recommendation}</p>
+                      : <p className="m-0 text-[13px] text-text-soft">Ask the AI Agent for the steps for your pages.</p>}
+                  </HowToFixLink>
                   <div className="flex flex-col gap-2 rounded-[14px] border border-line bg-card p-3.5">
                     <strong className="text-[13px]">Where</strong>
-                    <WhereList urls={i.affected_urls} total={i.pages_affected} />
+                    <WhereList urls={i.affected_urls} total={i.pages_affected} issue={agentIssue} />
                     {issueHref ? <Link href={issueHref(i.rule_id)} className="mt-auto self-start pt-1 text-[13px] font-bold text-indigo hover:text-indigo-hover">Open full issue →</Link> : null}
                   </div>
                 </div>

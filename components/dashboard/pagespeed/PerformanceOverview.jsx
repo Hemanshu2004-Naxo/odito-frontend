@@ -2,6 +2,7 @@
 
 import { StatBox, StatGrid } from "@/components/ui/stat-box"
 import { cn } from "@/lib/utils"
+import { AskAgentButton } from "@/components/dashboard/agent/AskAgent"
 import { METRIC_BY_KEY, formatMetricValue, formatThreshold, metricStatus, metricValue } from "@/lib/pagespeed/metrics"
 
 /**
@@ -30,6 +31,12 @@ export function cwvOf(device) {
     known: known.length === keys.length,
     failing: keys.filter((k, i) => statuses[i] !== "good" && statuses[i] !== "missing").map((k) => METRIC_BY_KEY[k].short),
   }
+}
+
+/** Scrolls to the Core Web Vitals meters (the details behind the load and Core Web Vitals boxes). */
+const showMeters = () => {
+  if (typeof document === "undefined") return
+  requestAnimationFrame(() => document.querySelector('[data-testid="ps-cwv"]')?.scrollIntoView?.({ behavior: "smooth", block: "start" }))
 }
 
 export function PerfKpis({ data, device, onDevice }) {
@@ -79,6 +86,8 @@ export function PerfKpis({ data, device, onDevice }) {
         deltaClassName={lm.tone?.delta}
         sub="Main content appears"
         accent={lm.tone?.accent ?? "var(--line-strong)"}
+        ariaLabel="Mobile load: show the mobile Core Web Vitals"
+        onClick={() => { onDevice("mobile"); showMeters() }}
       />
       <StatBox
         testId="ps-kpi-lcp-desktop"
@@ -89,6 +98,8 @@ export function PerfKpis({ data, device, onDevice }) {
         deltaClassName={ld.tone?.delta}
         sub="Main content appears"
         accent={ld.tone?.accent ?? "var(--line-strong)"}
+        ariaLabel="Desktop load: show the desktop Core Web Vitals"
+        onClick={() => { onDevice("desktop"); showMeters() }}
       />
       <StatBox
         testId="ps-kpi-cwv"
@@ -98,6 +109,8 @@ export function PerfKpis({ data, device, onDevice }) {
         delta={device === "mobile" ? "Mobile" : "Desktop"}
         sub={!cwv.known ? "Not enough lab data" : cwv.passed ? "All three are good" : `${cwv.failing.join(", ")} not good`}
         accent={cwv.known ? (cwv.passed ? "var(--good)" : "var(--poor)") : "var(--line-strong)"}
+        ariaLabel="Core Web Vitals: show the three meters"
+        onClick={showMeters}
       />
     </StatGrid>
   )
@@ -155,6 +168,19 @@ export function CwvMeters({ device, deviceName }) {
               </span>
               <span className="flex justify-between text-[11px] text-text-faint"><span>Good ≤ {formatThreshold(k, "good")}</span><span>Poor &gt; {formatThreshold(k, "poor")}</span></span>
               <span className="text-[12px] leading-[1.5] text-body-text">{st === "missing" ? "This scan has no value for this metric." : TIPS[k][st]}</span>
+              {st === "poor" || st === "needs_improvement" ? (
+                <AskAgentButton
+                  className="self-start"
+                  testId={`ps-cwv-${k}-fix`}
+                  issue={{
+                    source: `page speed (${deviceName || "mobile"})`,
+                    title: `${m.label} is ${STATUS_WORD[st].toLowerCase()} (${formatMetricValue(k, v)})`,
+                    severity: STATUS_WORD[st],
+                    area: "Core Web Vitals",
+                    description: `${m.label} is ${formatMetricValue(k, v)} on the home page; good is ${formatThreshold(k, "good")} or less. ${TIPS[k][st]}`,
+                  }}
+                />
+              ) : null}
             </div>
           )
         })}

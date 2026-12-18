@@ -1,3 +1,4 @@
+import Image from "next/image"
 import { ArrowRight } from "lucide-react"
 
 export default function UseCases() {
@@ -28,10 +29,14 @@ export default function UseCases() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
           {useCases.map((useCase, index) => (
             <div key={index} className="flex flex-col h-full">
-              <img
+              <Image
                 className="w-full h-48 object-cover rounded-2xl mb-8 grayscale hover:grayscale-0 transition-all duration-500 shadow-lg"
                 alt={useCase.title}
                 src={useCase.image}
+                width={512}
+                height={512}
+                sizes="(min-width: 1024px) 30vw, 90vw"
+                loading="lazy"
               />
               <h3 className="text-2xl font-black mb-4 text-white">{useCase.title}</h3>
               <p className="text-on-surface-variant mb-6 leading-relaxed">{useCase.description}</p>

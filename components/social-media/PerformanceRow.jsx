@@ -18,7 +18,7 @@ export function PerformanceRow({ post, onViewDetails, onDuplicate }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] items-center gap-4 border-b border-line-row py-3 last:border-0">
       <div className="flex min-w-0 items-center gap-3">
-        <SocialMediaImage imageId={post.imageId} className="h-11 w-11 shrink-0 rounded-control" />
+        <SocialMediaImage imageId={post.imageId} sizes="44px" className="h-11 w-11 shrink-0 rounded-control" />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">{post.title}</p>
           <p className="text-xs text-text-faint">{post.date}</p>

@@ -1,6 +1,7 @@
 "use client"
 import { useId } from "react"
 import { METRIC_BY_KEY } from "@/lib/pagespeed/metrics"
+import { AskAgentButton } from "@/components/dashboard/agent/AskAgent"
 
 const GROUPS = [
   { key: 'high', title: 'Fix first — biggest score impact' },
@@ -36,7 +37,18 @@ function Evidence({ evidence }) {
   )
 }
 
-function PlanItem({ item, open, onToggle, platformName }) {
+/** One speed issue as the AI Agent receives it from "Fix with AI Agent". */
+const agentIssue = (item, device) => ({
+  source: `page speed (${device || 'mobile'})`,
+  title: item.title,
+  severity: PRIORITY_TEXT[item.priority],
+  area: item.metrics.map((k) => METRIC_BY_KEY[k]?.short || k.toUpperCase()).join(', ') || undefined,
+  pages: (item.evidence?.rows || []).slice(0, 3).map((r) => r.cells?.[0]?.title || r.cells?.[0]?.text).filter(Boolean),
+  description: [item.summary, item.savings].filter(Boolean).join(' '),
+  recommendation: item.steps.join(' '),
+})
+
+function PlanItem({ item, open, onToggle, platformName, device }) {
   const id = useId()
   return (
     <div className={`psx-item ${item.priority}`} id={`psx-item-${item.id}`}>
@@ -59,6 +71,10 @@ function PlanItem({ item, open, onToggle, platformName }) {
       </button>
       {open && (
         <div className="psx-item-body" id={id}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[13px] text-text-soft">Want it explained for your site, step by step?</span>
+            <AskAgentButton issue={agentIssue(item, device)} label="Fix with AI Agent" testId="psx-item-agent" />
+          </div>
           {item.steps.length > 0 && (
             <div>
               <div className="psx-sec-h">How to fix it</div>
@@ -92,7 +108,7 @@ function PlanItem({ item, open, onToggle, platformName }) {
   )
 }
 
-export default function FixPlan({ plan, openIds, onToggle }) {
+export default function FixPlan({ plan, openIds, onToggle, device }) {
   if (!plan) return null
   const platformName = plan.platform?.elementor ? 'WordPress + Elementor' : 'WordPress'
   return (
@@ -114,7 +130,7 @@ export default function FixPlan({ plan, openIds, onToggle }) {
           <div key={g.key}>
             <div className="psx-group-title">{g.title}</div>
             {its.map(it => (
-              <PlanItem key={it.id} item={it} platformName={platformName} open={openIds.has(it.id)} onToggle={() => onToggle(it.id)} />
+              <PlanItem key={it.id} item={it} platformName={platformName} device={device} open={openIds.has(it.id)} onToggle={() => onToggle(it.id)} />
             ))}
           </div>
         )

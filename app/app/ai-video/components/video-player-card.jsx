@@ -12,6 +12,8 @@ import {
 
 export default function VideoPlayerCard({ 
   videoUrl, 
+  shareUrl,
+  onLinkExpired,
   videoFileName, 
   downloadLoading, 
   onDownloadVideo 
@@ -19,8 +21,8 @@ export default function VideoPlayerCard({
   const [copySuccess, setCopySuccess] = useState(false);
 
   const handleCopyLink = () => {
-    if (videoUrl) {
-      navigator.clipboard.writeText(videoUrl).then(() => {
+    if (shareUrl) {
+      navigator.clipboard.writeText(shareUrl).then(() => {
         setCopySuccess(true);
         setTimeout(() => setCopySuccess(false), 2000);
       }).catch((err) => {
@@ -60,6 +62,8 @@ export default function VideoPlayerCard({
             controls 
             className="w-full h-full object-contain"
             src={videoUrl}
+            onError={onLinkExpired}
+            preload="metadata"
           >
             Your browser does not support the video tag.
           </video>
@@ -91,6 +95,7 @@ export default function VideoPlayerCard({
             variant="outline" 
             size="sm"
             onClick={handleCopyLink}
+            title="Anyone with this link can watch the video for 7 days"
             className="bg-[rgba(255,255,255,0.03)] border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.08)] text-white text-sm font-medium h-9 px-4"
           >
             {copySuccess ? (

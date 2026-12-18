@@ -30,7 +30,9 @@ export default function HomepageAuditReportPage({ params: paramsPromise }) {
     async function fetchData() {
       try {
         console.log('[HA_REPORT] Fetching PDF data for:', auditId);
-        const res = await apiService.getHomepageAuditPdfData(auditId);
+        // The PDF renderer opens this page with the audit's key after '#', which never reaches a server log.
+        const auditKey = new URLSearchParams(window.location.hash.slice(1)).get('key');
+        const res = await apiService.getHomepageAuditPdfData(auditId, auditKey);
         if (!res?.success || !res?.data) {
           throw new Error(res?.message || 'Failed to load Homepage Audit PDF data');
         }

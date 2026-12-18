@@ -27,6 +27,14 @@ export const agentService = {
     // A follow-up message in an open chat (the server checks it is a chat of this project and not busy).
     ...(conversationId ? { conversationId } : {}),
   }),
+  /**
+   * "Fix with AI" on an author & schema issue: the server checks which pages Odito can fix, creates their fix tasks and
+   * opens a chat about them -> { runId, pages, totalPages }.
+   */
+  startAuthorFix: (projectId, { issueCode, pageUrls }) => apiService.post(`${base(projectId)}/author-fix`, {
+    issueCode,
+    ...(Array.isArray(pageUrls) && pageUrls.length ? { pageUrls } : {}),
+  }),
   /** Chats: one item per conversation (title = first request, latestRun = status). */
   listConversations: (projectId, { page = 1, limit = 30 } = {}) => apiService.get(`${base(projectId)}/conversations${qs({ page, limit })}`),
   /** One chat's runs, oldest first. Accepts the id of any run in the chat. */
@@ -36,6 +44,8 @@ export const agentService = {
   cancelRun: (projectId, runId) => apiService.post(`${base(projectId)}/runs/${encodeURIComponent(runId)}/cancel`, {}),
 
   listChanges: (projectId, { status, page = 1, limit = 20 } = {}) => apiService.get(`${base(projectId)}/changes${qs({ status, page, limit })}`),
+  /** { total, byStatus: { [status]: n } } in one request (one server-side $group). */
+  countChanges: (projectId) => apiService.get(`${base(projectId)}/changes/counts`),
   getChange: (projectId, changeId) => apiService.get(`${base(projectId)}/changes/${encodeURIComponent(changeId)}`),
   approveChange: (projectId, changeId) => apiService.post(`${base(projectId)}/changes/${encodeURIComponent(changeId)}/approve`, {}),
   rejectChange: (projectId, changeId) => apiService.post(`${base(projectId)}/changes/${encodeURIComponent(changeId)}/reject`, {}),
@@ -49,6 +59,8 @@ export const agentService = {
   reapplyChange: (projectId, changeId) => apiService.post(`${base(projectId)}/changes/${encodeURIComponent(changeId)}/reapply`, {}),
 
   getTools: (projectId) => apiService.get(`${base(projectId)}/tools`),
+  /** What the agent can fix (the server's capability registry): issue codes, page or site scope, manual steps. */
+  getCapabilities: (projectId) => apiService.get(`${base(projectId)}/capabilities`),
   getPolicies: (projectId) => apiService.get(`${base(projectId)}/policies`),
   /** mode is "ask" or "never" only; the server refuses anything else ("auto" included). */
   setPolicy: (projectId, tool, mode) => apiService.request(`${base(projectId)}/policies`, { method: 'PUT', body: JSON.stringify({ tool, mode }) }),

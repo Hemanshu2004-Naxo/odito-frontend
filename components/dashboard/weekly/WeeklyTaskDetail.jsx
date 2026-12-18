@@ -116,7 +116,6 @@ function DiyPanel({ projectId, task }) {
   const actions = useWeeklyAction(projectId, task.id)
   const [error, setError] = useState(null)
   const [copied, setCopied] = useState(false)
-  const run = async (fn) => { setError(null); try { await fn() } catch (e) { setError(weeklyErrorMessage(e)) } }
   const marked = task.status === 'in_progress'
   const closed = ['verified', 'done', 'skipped', 'snoozed'].includes(task.status)
   const copy = async () => {
@@ -128,8 +127,9 @@ function DiyPanel({ projectId, task }) {
       <div className="flex flex-wrap gap-2">
         {task.type === 'dev' && <Button variant="outline" onClick={copy}>{copied ? 'Copied' : 'Copy for developer'}</Button>}
         {task.catalogId === 'DIY-REVIEW-REPLY' && <Button asChild variant="outline"><Link href="/app/google-visibility/business-profile/reviews">Open reviews</Link></Button>}
-        {!closed && !marked && <Button onClick={() => run(() => actions.markDone.mutateAsync())} disabled={actions.markDone.isPending}>Mark done</Button>}
-        {!closed && marked && <Button variant="outline" onClick={() => run(() => actions.unmark.mutateAsync())} disabled={actions.unmark.isPending}>Not done yet</Button>}
+        {/* Optimistic (useWeeklyAction): the card moves at once; a refusal moves it back and the app-wide toast offers Retry. */}
+        {!closed && !marked && <Button onClick={() => actions.markDone.mutate()}>Mark done</Button>}
+        {!closed && marked && <Button variant="outline" onClick={() => actions.unmark.mutate()}>Not done yet</Button>}
       </div>
     </div>
   )
@@ -165,7 +165,6 @@ function LaterBox({ projectId, task }) {
   const [weeks, setWeeks] = useState(1)
   const [error, setError] = useState(null)
   if (!canSkip && !canSnooze) return null
-  const run = async (fn) => { setError(null); try { await fn(); setMode(null) } catch (e) { setError(weeklyErrorMessage(e)) } }
   return (
     <section aria-label="Not now" className="flex flex-col gap-2 border-t border-line pt-3">
       <div className="flex flex-wrap gap-2">
@@ -178,7 +177,7 @@ function LaterBox({ projectId, task }) {
           <select id="snooze-weeks" className="h-8 rounded-[8px] border border-line bg-background px-2 text-[13px]" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
             {[1, 2, 3, 4].map((w) => <option key={w} value={w}>{w} week{w > 1 ? 's' : ''}</option>)}
           </select>
-          <Button size="sm" onClick={() => run(() => actions.snooze.mutateAsync(weeks))} disabled={actions.snooze.isPending}>Snooze</Button>
+          <Button size="sm" onClick={() => { actions.snooze.mutate(weeks); setMode(null) }}>Snooze</Button>
         </div>
       )}
       {mode === 'skip' && (
@@ -188,7 +187,7 @@ function LaterBox({ projectId, task }) {
             {SKIP_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
           <input aria-label="Note (optional)" placeholder="Note (optional)" maxLength={200} className="h-8 rounded-[8px] border border-line bg-background px-2 text-[13px]" value={note} onChange={(e) => setNote(e.target.value)} />
-          <div><Button size="sm" onClick={() => run(() => actions.skip.mutateAsync({ reason, note: note.trim() || undefined }))} disabled={actions.skip.isPending}>Skip this task</Button></div>
+          <div><Button size="sm" onClick={() => { actions.skip.mutate({ reason, note: note.trim() || undefined }); setMode(null) }}>Skip this task</Button></div>
         </div>
       )}
       {error && <Note tone="poor">{error}</Note>}

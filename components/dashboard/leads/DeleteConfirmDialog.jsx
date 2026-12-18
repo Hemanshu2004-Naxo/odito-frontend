@@ -12,8 +12,8 @@ export default function DeleteConfirmDialog({ open, onOpenChange, count = 1, lea
           <DialogTitle>Delete {count > 1 ? `${count} Leads` : 'Lead'}?</DialogTitle>
           <DialogDescription>
             {count > 1
-              ? `This will permanently remove ${count} selected leads. This can't be undone.`
-              : `This will permanently remove ${leadName || 'this lead'}. This can't be undone.`}
+              ? `This will permanently remove ${count} selected leads. You'll have 5 seconds to undo.`
+              : `This will permanently remove ${leadName || 'this lead'}. You'll have 5 seconds to undo.`}
           </DialogDescription>
         </DialogHeader>
 

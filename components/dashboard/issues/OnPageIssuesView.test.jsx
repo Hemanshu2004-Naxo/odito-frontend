@@ -75,13 +75,15 @@ describe('OnPageIssuesView', () => {
     const open = setup()
     fireEvent.click(screen.getByText('Images missing alt text'))
     expect(screen.getByText('12 images without alt text')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Fix' }))
+    // The row's own "Fix" comes first, the page's "Fix" after it (no Agent handoff on this screen).
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fix' }).at(-1))
     expect(open).toHaveBeenCalledWith('images_missing_alt_text', 'https://a.com/')
   })
 
-  it('Fix with AI opens the issue; By page lists pages worst first', () => {
+  it('without an Agent handoff an auto-fix issue says "Fix" and opens the issue; By page lists pages worst first', () => {
     const open = setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Fix with AI' }))
+    expect(screen.queryByRole('button', { name: 'Fix with AI' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Fix' }))
     expect(open).toHaveBeenCalledWith('images_missing_alt_text')
     fireEvent.click(screen.getByRole('tab', { name: 'By page' }))
     expect(screen.getByText('2 of 2 pages shown')).toBeInTheDocument()

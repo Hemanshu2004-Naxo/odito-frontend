@@ -97,9 +97,10 @@ export function UpdateCustomPlanRequestDialog({ target, open, onOpenChange, onSu
                 </SelectContent>
               </Select>
             </div>
-            <MutationFeedback mutation={updateStatus} successLabel="Status updated." />
-            <Button onClick={handleUpdateStatus} disabled={updateStatus.isPending || !status} className="w-full">
-              {updateStatus.isPending ? "Updating..." : "Update Status"}
+            {/* Optimistic (useUpdateCustomPlanRequest): the badge changes at once; a failure is rolled back and shown in the app-wide toast with Retry. */}
+            {updateStatus.isSuccess && <MutationFeedback mutation={updateStatus} successLabel="Status updated." />}
+            <Button onClick={handleUpdateStatus} disabled={!status} className="w-full">
+              Update Status
             </Button>
           </TabsContent>
 

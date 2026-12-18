@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { signIn } from "next-auth/react";
 import { PublicGuard } from "@/components/guards/AuthGuard";
+import { useTurnstile } from "@/components/security/useTurnstile";
 import { User, Mail, Lock, Eye, EyeOff, ArrowRight, Sparkles, Brain, Zap } from "lucide-react";
 
 // Reusable Input Field Component
@@ -58,11 +60,16 @@ function SignupHero() {
       {/* Logo Top Left */}
       <div className="absolute top-10 left-10 z-30 flex items-center">
         <Link href="/">
-          <img 
-            src="/logo/odito-logo-on-dark.png" 
-            alt="Odito AI" 
-            className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
-          />
+          <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="182px"
+              priority
+              fetchPriority="high"
+              className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
+            />
         </Link>
       </div>
 
@@ -107,6 +114,7 @@ function SignupHero() {
 // Right Panel Form Component
 function SignupForm({ formData, setFormData, error, setError, isLoading, setIsLoading }) {
   const { register } = useAuth();
+  const turnstile = useTurnstile("register");
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -152,20 +160,21 @@ function SignupForm({ formData, setFormData, error, setError, isLoading, setIsLo
       const firstName = nameParts[0] || "";
       const lastName = nameParts.slice(1).join(" ") || "";
 
+      const turnstileToken = await turnstile.getToken();
       const result = await register({
         firstName,
         lastName,
         email: formData.email,
         password: formData.password,
         termsAccepted: formData.termsAccepted,
-      });
+      }, turnstileToken);
 
       console.log("✅ Registration successful!", result.user);
 
       // Continue with verification flow
-      // Store email and password for verification flow
+      // Only the email is kept for the verification page; the password is never stored in the browser.
       localStorage.setItem("verificationEmail", formData.email);
-      localStorage.setItem("tempPassword", formData.password);
+      localStorage.removeItem("tempPassword");
 
       alert("Registration successful! Please check your email to verify your account.");
       if (typeof window !== "undefined") {
@@ -174,6 +183,7 @@ function SignupForm({ formData, setFormData, error, setError, isLoading, setIsLo
     } catch (error) {
       console.error("❌ Signup failed:", error.message);
       setError(error.message || "Registration failed. Please try again.");
+      turnstile.reset();
     }
 
     setIsLoading(false);
@@ -196,11 +206,16 @@ function SignupForm({ formData, setFormData, error, setError, isLoading, setIsLo
       <div className="w-full max-w-md">
         {/* Mobile Logo */}
         <div className="lg:hidden flex justify-center mb-8">
-          <img 
-            src="/logo/odito-logo-on-dark.png" 
-            alt="Odito AI" 
-            className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
-          />
+          <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="182px"
+              priority
+              fetchPriority="high"
+              className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
+            />
         </div>
 
         <div className="mb-8 text-center lg:text-left">
@@ -290,6 +305,8 @@ function SignupForm({ formData, setFormData, error, setError, isLoading, setIsLo
                 {error}
               </div>
             )}
+
+            {turnstile.widget}
 
             {/* Submit Button */}
             <button

@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import aiVisibilityQuestionService from '@/services/aiVisibilityQuestionService'
 import { queryKeys } from '@/lib/query/keys'
 import { staleTimes } from '@/lib/query/stale-times'
+import { useOptimisticMutation } from '@/lib/optimistic/optimistic'
 
 /**
  * Question-set queries and mutations. Approval state lives ONLY on the server: every mutation writes the document the server returned
@@ -103,14 +104,40 @@ export function useGenerateDraft(projectId, { maxQuestions } = {}) {
   return singleFlight(m, inFlight)
 }
 
-/** changes: { enabled?, text? }. The server returns the whole updated set; that is what is cached. */
+/**
+ * changes: { enabled?, text? }. Optimistic (lib/optimistic): the switch / text shows at once, then the whole set the server
+ * returns replaces the guess (approval state is never guessed: only the question's own fields). Changes go out in order and the
+ * last one per question wins. A refused toggle rolls back with a Retry toast; a refused text edit rolls back and the row shows
+ * the server's validation message itself (no toast).
+ */
 export function useUpdateQuestion(projectId, setId) {
   const qc = useQueryClient()
-  const m = useMutation({
+  const setKey = queryKeys.aiVisibilityQuestions.set(projectId, setId)
+  return useOptimisticMutation({
     mutationFn: ({ questionId, changes }) => aiVisibilityQuestionService.updateQuestion(projectId, setId, questionId, changes),
-    onSuccess: (response) => { storeSet(qc, projectId, response); qc.invalidateQueries({ queryKey: [...queryKeys.aiVisibilityQuestions.all(projectId), 'list'] }) },
+    scope: { id: `ai-visibility-questions:${projectId}:${setId}` },
+    optimistic: {
+      group: () => `ai-visibility-set:${projectId}:${setId}`,
+      entity: ({ questionId, changes }) => `ai-visibility-question:${setId}:${questionId}:${Object.keys(changes).sort()}`,
+      patches: ({ questionId, changes }) => [{
+        queryKey: setKey,
+        exact: true,
+        update: (old) => {
+          const set = old?.data
+          if (!Array.isArray(set?.questions)) return old
+          const before = set.questions.find((q) => q.id === questionId)
+          const questions = set.questions.map((q) => (q.id === questionId ? { ...q, ...changes } : q))
+          const delta = before && typeof changes.enabled === 'boolean' && changes.enabled !== before.enabled ? (changes.enabled ? 1 : -1) : 0
+          const counts = set.counts && delta ? { ...set.counts, enabled: Math.max(0, (set.counts.enabled ?? 0) + delta) } : set.counts
+          return { ...old, data: { ...set, questions, counts } }
+        },
+      }],
+      reconcile: (response) => storeSet(qc, projectId, response),
+      invalidate: () => [setKey, [...queryKeys.aiVisibilityQuestions.all(projectId), 'list']],
+      errorMessage: ({ changes }) => (changes?.enabled === false ? "Couldn't turn the question off." : "Couldn't turn the question on."),
+      toast: ({ changes }) => changes?.text === undefined,
+    },
   })
-  return m
 }
 
 export function useApproveQuestionSet(projectId, setId) {

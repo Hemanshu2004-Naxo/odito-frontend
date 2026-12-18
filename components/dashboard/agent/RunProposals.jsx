@@ -2,12 +2,13 @@
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { Check, Loader2 } from 'lucide-react'
+import { Check, ChevronDown, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useApproveChange, useRejectChange, useUndoChange } from '@/hooks/useAgent'
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
-import { changeMeta, changeStatusView, changeRisk, isOpenProposal, canUndo, changeValueText, pagePath, writeVia } from '@/lib/agent/agentView'
-import { Pill, ConfirmDialog, ValueBox } from './parts'
+import { changeMeta, changeStatusView, changeRisk, isOpenProposal, canUndo, changeValueText, changeSchemaBlocks, pagePath, writeVia } from '@/lib/agent/agentView'
+import { Pill, ConfirmDialog, ValueBox, SchemaBlocks } from './parts'
+import { ApproveChangeDialog } from './ApprovalCard'
 
 const SHOWN = 6
 
@@ -25,7 +26,8 @@ async function runEach(ids, fn, onProgress) {
  * The proposals of one run inside the chat (design 1b "fixing with approval"): a short table of page -> new value,
  * then the permission card. "Allow and publish" approves (= approves and applies) only LOW-risk changes without a
  * human review, after a confirmation listing every exact value; medium-risk and human-review changes are approved
- * one by one in Approvals. "Don't allow" rejects every open proposal of this run. After publishing: the result and
+ * one by one: each open row has its own "OK" (the same confirmation as the approval card, with the exact value and any
+ * schema), and "Show" opens the full value and the JSON-LD in the row. "Don't allow" rejects every open proposal of this run. After publishing: the result and
  * "Undo all". Every state below is derived from the stored change statuses, so it survives a reload.
  */
 export default function RunProposals({ projectId, proposals, host }) {
@@ -36,7 +38,20 @@ export default function RunProposals({ projectId, proposals, host }) {
   const [progress, setProgress] = useState(null) // { verb, n, total }
   const [result, setResult] = useState(null)
   const allowRef = useRef(null); const denyRef = useRef(null); const undoRef = useRef(null)
+  const [expanded, setExpanded] = useState(() => new Set())
+  const [okFor, setOkFor] = useState(null) // the change whose "OK" confirmation is open
+  const okRef = useRef(null)
   if (!proposals.length) return null
+
+  const toggle = (id) => setExpanded((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next })
+  const approveOne = () => {
+    const c = okFor
+    setResult(null)
+    approve.mutate(c.id, {
+      onSuccess: () => { setOkFor(null); setResult({ tone: 'good', text: `Approved: ${changeMeta(c).label}${c.target?.type === 'site' ? '' : ` for ${pagePath(c.target?.url)}`}. It is applied and checked on the live page.` }) },
+      onError: (e) => { setOkFor(null); setResult({ tone: 'poor', text: agentErrorMessage(e) }) },
+    })
+  }
 
   const open = proposals.filter(isOpenProposal)
   const quick = open.filter((c) => changeRisk(c) === 'low' && c.review?.humanRequired !== true)
@@ -72,12 +87,39 @@ export default function RunProposals({ projectId, proposals, host }) {
         </div>
         {proposals.slice(0, SHOWN).map((c) => {
           const s = changeStatusView(c.status)
+          const site = c.target?.type === 'site'
+          const isOpen = isOpenProposal(c)
+          const shown = expanded.has(c.id)
+          const schema = changeSchemaBlocks(c)
+          const where = site ? 'the whole site' : pagePath(c.target?.url)
           return (
-            <div role="row" key={c.id} className="grid gap-1 border-t border-line-subtle px-3.5 py-2.5 text-[13px] leading-[1.4] first:border-t-0 sm:grid-cols-[minmax(0,.9fr)_minmax(0,.7fr)_minmax(0,1.6fr)_auto] sm:items-center sm:gap-3 sm:first:border-t">
-              <span role="cell" className="truncate text-indigo" title={c.target?.url}>{pagePath(c.target?.url)}</span>
-              <span role="cell" className="font-bold">{changeMeta(c).label}</span>
-              <span role="cell" className="line-clamp-3 whitespace-pre-wrap break-words font-semibold text-good-ink">{changeValueText(c, c.after) || '(empty)'}</span>
-              <span role="cell"><Pill tone={s.tone}>{s.label}</Pill></span>
+            <div role="row" key={c.id} className="border-t border-line-subtle px-3.5 py-2.5 text-[13px] leading-[1.4] first:border-t-0 sm:first:border-t">
+              <div className="grid gap-1 sm:grid-cols-[minmax(0,.9fr)_minmax(0,.7fr)_minmax(0,1.6fr)_auto] sm:items-center sm:gap-3">
+                <span role="cell" className="truncate text-indigo" title={c.target?.url}>{site ? 'Whole site' : pagePath(c.target?.url)}</span>
+                <span role="cell" className="font-bold">{changeMeta(c).label}</span>
+                <span role="cell" className={`whitespace-pre-wrap break-words font-semibold text-good-ink ${shown ? '' : 'line-clamp-3'}`}>{changeValueText(c, c.after) || '(empty)'}</span>
+                <span role="cell" className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                  <Pill tone={s.tone}>{s.label}</Pill>
+                  {isOpen && !busy && (
+                    <Button size="sm" className="bg-good text-white hover:brightness-95" disabled={approve.isPending}
+                      aria-label={`OK: approve ${changeMeta(c).label} for ${where}`}
+                      onClick={(e) => { okRef.current = e.currentTarget; setOkFor(c) }}>OK</Button>
+                  )}
+                  <Button size="sm" variant="ghost" aria-expanded={shown} aria-label={`${shown ? 'Hide' : 'Show'} ${schema.length ? 'the schema' : 'the full value'} for ${where}`} onClick={() => toggle(c.id)}>
+                    {shown ? 'Hide' : schema.length ? 'Show schema' : 'Show'}<ChevronDown className={`size-3.5 transition-transform motion-reduce:transition-none ${shown ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  </Button>
+                </span>
+              </div>
+              {shown && (
+                <div className="mt-2.5 flex flex-col gap-2.5" data-testid={`proposal-details-${c.id}`}>
+                  {c.reason && <p className="m-0 text-[13px] leading-[1.55]"><strong>Why: </strong>{c.reason}</p>}
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <ValueBox label="Now" value={changeValueText(c, c.before)} />
+                    <ValueBox label="Proposed" value={changeValueText(c, c.after)} tone="new" />
+                  </div>
+                  <SchemaBlocks blocks={schema} />
+                </div>
+              )}
             </div>
           )
         })}
@@ -106,12 +148,12 @@ export default function RunProposals({ projectId, proposals, host }) {
               <strong className="text-[15px]">
                 {quick.length
                   ? `Allow odito to publish ${quick.length} low-risk change${quick.length === 1 ? '' : 's'}?`
-                  : `${oneByOne.length} change${oneByOne.length === 1 ? ' needs' : 's need'} your OK one by one`}
+                  : `${oneByOne.length} change${oneByOne.length === 1 ? ' needs' : 's need'} your OK: press OK on ${oneByOne.length === 1 ? 'its row' : 'each row'}`}
               </strong>
               <span className="text-[13px] text-text-strong">
                 {host || 'Your site'} · {writeVia([...quick, ...oneByOne])} · {quick.length ? <span className="font-bold text-good-ink">low risk</span> : 'medium risk or human review'} · every change can be undone
               </span>
-              {quick.length > 0 && oneByOne.length > 0 && <span className="text-[12.5px] font-bold text-fair-ink">{oneByOne.length} other change{oneByOne.length === 1 ? ' is' : 's are'} not included: medium risk or human-review changes are approved one by one in Approvals.</span>}
+              {quick.length > 0 && oneByOne.length > 0 && <span className="text-[12.5px] font-bold text-fair-ink">{oneByOne.length} other change{oneByOne.length === 1 ? ' is' : 's are'} not included: medium risk or human-review changes need their own OK on their row.</span>}
             </span>
           </span>
           <span className="flex flex-wrap gap-2">
@@ -151,6 +193,9 @@ export default function RunProposals({ projectId, proposals, host }) {
           {quick.map((c) => <li key={c.id}><ValueBox label={`${changeMeta(c).label} · ${pagePath(c.target?.url)}`} value={changeValueText(c, c.after)} tone="new" /></li>)}
         </ul>
       </ConfirmDialog>
+      {okFor && (
+        <ApproveChangeDialog change={okFor} approve={approve} open onOpenChange={(v) => { if (!v) setOkFor(null) }} onConfirm={approveOne} returnFocusRef={okRef} />
+      )}
       <ConfirmDialog
         open={dialog === 'deny'} onOpenChange={(v) => !v && setDialog(null)} returnFocusRef={denyRef}
         title={`Reject ${open.length} proposal${open.length === 1 ? '' : 's'}?`}

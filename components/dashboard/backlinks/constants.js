@@ -30,6 +30,8 @@ export const TABS = Object.freeze([
   { id: "new", label: "New", status: "live", filter: [FIELD.isNew, "=", true] },
   { id: "lost", label: "Lost", status: "lost", filter: null },
   { id: "broken", label: "Broken", status: "live", filter: [FIELD.isBroken, "=", true], defaultSort: [{ field: "domain_from_rank", dir: "desc" }] },
+  // The "Working" key-number box: live links whose target page is not an error page (they pass value to the site).
+  { id: "working", label: "Working", status: "live", filter: [FIELD.isBroken, "=", false] },
 ])
 export const DEFAULT_TAB = "all"
 

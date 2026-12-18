@@ -69,7 +69,7 @@ export function CarouselPreview({ slides, index: controlled = null, onIndexChang
               <button type="button" onClick={() => go(i)} aria-label={`Slide ${i + 1}${s.label ? `, ${s.label}` : ''}`}
                 className={`relative block overflow-hidden rounded-control border-2 ${i === index ? 'border-indigo' : s.needsAttention ? 'border-fair' : 'border-transparent'} focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo/40`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={s.url} alt="" className="h-[60px] w-12 object-cover" />
+                <img src={s.url} alt="" width={48} height={60} loading="lazy" decoding="async" className="h-[60px] w-12 object-cover" />
                 <span className="absolute bottom-0.5 left-0.5 rounded bg-ink/80 px-1 text-[10px] font-bold text-white">{i + 1}</span>
               </button>
             </li>

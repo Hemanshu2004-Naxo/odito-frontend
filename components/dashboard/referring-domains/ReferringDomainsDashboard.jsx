@@ -75,7 +75,8 @@ function ProjectReferringDomains({ projectId, project }) {
 
   const act = async (kind, domains) => {
     const res = await lists[kind](domains)
-    if (!res.ok) { notify(res.message, "error"); return false }
+    // A refused save was already rolled back and shown in the app-wide toast (with Retry); only a local refusal is shown here.
+    if (!res.ok) { if (!res.toasted) notify(res.message, "error"); return false }
     if (res.unchanged) return true
     notify(domains.length === 1 ? ACTION_TEXT[kind].one(domains[0]) : ACTION_TEXT[kind].many(domains.length), "success")
     return true
@@ -105,6 +106,13 @@ function ProjectReferringDomains({ projectId, project }) {
     if (!applied) scrollToTable()
   }
   const reviewToxic = () => { update({ ...EMPTY_FILTERS, quality: [], tab: "toxic" }); scrollToTable() }
+  // A key-number box: the whole list, or the list filtered to what the box counts, then down to the table.
+  const showFromSummary = (kind) => {
+    if (kind === "dofollow") update({ ...EMPTY_FILTERS, quality: [], tab: "all", dofollow: !(state.dofollow && state.tab === "all") })
+    else if (kind === "broken") update({ ...EMPTY_FILTERS, quality: [], tab: "all", hasBroken: !(state.hasBroken && state.tab === "all") })
+    else update({ ...EMPTY_FILTERS, quality: [], tab: "all" })
+    scrollToTable()
+  }
 
   const openExportAll = useCallback(() => setExportOpen(true), [])
   const openDisavow = useCallback(() => setDisavowOpen(true), [])
@@ -129,7 +137,7 @@ function ProjectReferringDomains({ projectId, project }) {
         <ErrorNote>This project&apos;s website URL does not have a public domain name, so its referring domains cannot be loaded. Update the project URL in Settings.</ErrorNote>
       ) : (
         <>
-          <SummaryStrip summary={rd.summary} comparison={comparison} />
+          <SummaryStrip summary={rd.summary} comparison={comparison} state={state} onShow={showFromSummary} />
 
           <div className="grid grid-cols-1 gap-[18px] @min-[1000px]/main:grid-cols-2">
             <RankDistribution buckets={rd.buckets} state={state} onSelect={selectBucket} />

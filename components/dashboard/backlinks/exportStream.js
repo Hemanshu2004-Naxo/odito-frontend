@@ -50,10 +50,9 @@ export function exportQuery(request, maxRows) {
 export async function downloadStreamedExport(projectId, endpoint, qs, { signal, onStart, onProgress } = {}) {
   // Loaded here, not at the top: the API client needs the app's environment, which a unit test of the helpers above does not have.
   const { default: apiService } = await import("@/lib/apiService")
-  const token = typeof window !== "undefined" ? window.localStorage.getItem("token") : null
   const res = await fetch(`${apiService.baseURL}/projects/${encodeURIComponent(projectId)}/${endpoint}${qs ? `?${qs}` : ""}`, {
+    credentials: "include",
     method: "GET",
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
     signal,
   })
   if (!res.ok) {

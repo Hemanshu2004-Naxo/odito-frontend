@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from 'react'
+import Image from 'next/image'
 import { ImageIcon } from 'lucide-react'
 import { getSocialMediaImage } from '@/lib/socialMediaImages'
 
@@ -19,20 +20,36 @@ import { getSocialMediaImage } from '@/lib/socialMediaImages'
  * on top of the image/fallback (platform-icon badges, overlaid headlines) -
  * same layering every one of these cards already had with the old gradient.
  */
-export function SocialMediaImage({ imageId, src = null, alt = '', className = '', imgClassName = '', priority = false, children }) {
+export function SocialMediaImage({ imageId, src = null, alt = '', className = '', imgClassName = '', priority = false, sizes = '(min-width: 768px) 33vw, 100vw', children }) {
   const [errored, setErrored] = useState(false)
   // `src` is a REAL media URL (a post's uploaded image) and takes precedence
   // over the registry lookup, which only serves the module's sample imagery.
   const asset = src ? { src, alt } : getSocialMediaImage(imageId)
   const showFallback = !asset || errored
+  // The registry's sample files in /public/social-media are 1080px PNGs of
+  // 1-3 MB; next/image serves them resized to `sizes` as AVIF/WebP. Real post
+  // media (`src`) can come from any host, so it stays a plain <img>.
+  const optimizable = !src && typeof asset?.src === 'string' && asset.src.startsWith('/')
 
   return (
     <div className={`relative overflow-hidden bg-track ${className}`}>
-      {!showFallback && (
+      {!showFallback && optimizable && (
+        <Image
+          src={asset.src}
+          alt={asset.alt}
+          fill
+          sizes={sizes}
+          priority={priority}
+          onError={() => setErrored(true)}
+          className={`object-cover ${imgClassName}`}
+        />
+      )}
+      {!showFallback && !optimizable && (
         <img
           src={asset.src}
           alt={asset.alt}
           loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
           onError={() => setErrored(true)}
           className={`absolute inset-0 h-full w-full object-cover ${imgClassName}`}
         />

@@ -109,7 +109,8 @@ export default function PagePreviewCard({ url, issues, projectId }) {
                   height: "166.67%",
                 }}
                 title="Page Preview"
-                sandbox="allow-same-origin allow-scripts allow-forms"
+                loading="lazy"
+                sandbox=""
                 scrolling="no"
               />
             )}

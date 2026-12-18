@@ -1,3 +1,4 @@
+import Image from "next/image"
 import { Rocket, Eye, Code, Bolt, BarChart3 } from "lucide-react"
 
 export default function AboutStory() {
@@ -16,10 +17,14 @@ export default function AboutStory() {
         </div>
         <div className="relative group">
           <div className="absolute -inset-4 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-2xl blur-2xl group-hover:blur-3xl transition-all"></div>
-          <img
+          <Image
             alt="Dashboard visualization"
-            className="relative rounded-2xl border border-outline-variant/20 shadow-2xl grayscale hover:grayscale-0 transition-all duration-700"
+            className="relative rounded-2xl border border-outline-variant/20 shadow-2xl grayscale hover:grayscale-0 transition-all duration-700 h-auto"
             src="https://lh3.googleusercontent.com/aida-public/AB6AXuDUG41xk115glfo0C0JtBzaF65-VtthJ_sS6GlZ4GqJBlb9vEq_V58wB-PPpA8MNmeyHvuNp87mvyjvGSpHqDTHVefQU2zSOpgfa0G_jvYex-h2OpbZGlxO4b2kP1KupjaSsBtE2p-dI3eoFOG4uq1hoQIgb4Ot6FBmfb8ItRy-XVnMzLpXsHBLee05nQltpYrQv9gyyUoCx02CgX4bP-f8zioUHSEt0Szt3QnZ6umAvutLM4Gvl0QVGiL13QoUY3ZN1Gq88c2NzI4"
+            width={512}
+            height={512}
+            sizes="(min-width: 768px) 512px, 90vw"
+            loading="lazy"
           />
         </div>
       </section>

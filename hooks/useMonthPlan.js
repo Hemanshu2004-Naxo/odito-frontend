@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import apiService from '@/lib/apiService'
+import { useOptimisticMutation } from '@/lib/optimistic/optimistic'
 
 /**
  * Calendar v5 month plan (stage B). The server decides every slot (date, time, format, pillar, key date) and the AI plans the rows;
@@ -47,11 +48,29 @@ export function useStartMonthPlan(projectId) {
   })
 }
 
+/**
+ * `{ planId, slot, fields }`. Optimistic (lib/optimistic): the row shows the edit at once; edits go out in order and the
+ * server's plan (with its recomputed similarity flags and mix) replaces the guess; a refusal puts the row back with Retry.
+ */
 export function useUpdateMonthPlanRow(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
+  return useOptimisticMutation({
     mutationFn: async ({ planId, slot, fields }) => (await apiService.updateSocialMonthPlanRow(projectId, planId, slot, fields))?.data,
-    onSuccess: setPlan(queryClient, projectId),
+    scope: { id: `month-plan-rows:${projectId}` },
+    optimistic: {
+      group: () => `month-plan:${projectId}`,
+      entity: ({ slot, fields }) => `month-plan-row:${projectId}:${slot}:${Object.keys(fields).sort()}`,
+      patches: ({ slot, fields }) => [{
+        queryKey: monthPlanKey(projectId),
+        exact: true,
+        update: (old) => (Array.isArray(old?.plan?.rows)
+          ? { ...old, plan: { ...old.plan, rows: old.plan.rows.map((r) => (r.slot === slot ? { ...r, ...fields } : r)) } }
+          : old),
+      }],
+      reconcile: (plan) => setPlan(queryClient, projectId)(plan),
+      invalidate: () => [monthPlanKey(projectId)],
+      errorMessage: (vars) => `Couldn't save post ${vars.slot + 1}.`,
+    },
   })
 }
 
@@ -59,6 +78,8 @@ export function useApproveMonthPlan(projectId) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (planId) => (await apiService.approveSocialMonthPlan(projectId, planId))?.data,
+    // Same scope as row edits: an approval clicked right after an edit reaches the server after that edit.
+    scope: { id: `month-plan-rows:${projectId}` },
     onSuccess: setPlan(queryClient, projectId),
   })
 }

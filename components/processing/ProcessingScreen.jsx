@@ -50,6 +50,14 @@ function isStageFullyFailed(jobData) {
   return failed > 0 && completed === 0;
 }
 
+// Side jobs whose failure must NOT stop the audit screen. DOMAIN_PERFORMANCE
+// is a standalone seed job (homepage PageSpeed scan): nothing is chained after
+// it and the backend's completion check (SEO_SCORING + AI_VISIBILITY) never
+// waits on it, so the audit keeps running and completes without it. Treating
+// its failure as fatal showed "Something went wrong" while the pipeline was
+// still working — e.g. when Google rejects an expired PSI_API_KEY.
+const NON_BLOCKING_BUCKETS = new Set(['domain_performance']);
+
 const ProcessingScreen = ({ projectId, onDone }) => {
   const router = useRouter();
 
@@ -94,7 +102,9 @@ const ProcessingScreen = ({ projectId, onDone }) => {
 
           setJobStatus(response.data);
 
-          const hasFailedJobs = Object.values(response.data).some(isStageFullyFailed);
+          const hasFailedJobs = Object.entries(response.data).some(
+            ([bucket, jobData]) => !NON_BLOCKING_BUCKETS.has(bucket) && isStageFullyFailed(jobData)
+          );
 
           // Audit completion is a single, canonical signal owned by the
           // backend: SeoProject.crawl_status only becomes 'completed' once

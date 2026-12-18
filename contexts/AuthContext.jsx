@@ -40,6 +40,15 @@ export function AuthProvider({ children }) {
 
         if (apiService.isAuthenticated()) {
 
+          // A token saved in localStorage by a version before the cookie change: move it into the
+          // HttpOnly cookie once, then delete it (security step 6).
+          const legacyToken = apiService.getLegacyToken();
+          if (legacyToken) {
+            await apiService.setToken(legacyToken);
+            apiService.removeToken({ clearCookie: false });
+            apiService.markSignedIn();
+          }
+
           const response = await apiService.getProfile();
 
           
@@ -104,7 +113,7 @@ export function AuthProvider({ children }) {
       // connect() rejects on a failed first attempt; socketService has already
       // logged the cause and socket.io keeps retrying with bounded backoff, so
       // this only stops it surfacing as an unhandled promise rejection.
-      Promise.resolve(socketService.connect(apiService.getToken())).catch(() => {});
+      Promise.resolve(socketService.connect()).catch(() => {});
 
     } else {
 
@@ -122,7 +131,8 @@ export function AuthProvider({ children }) {
 
       const result = await apiService.login(email, password, rememberMe);
 
-      apiService.setToken(result.data.token);
+      // The backend set the HttpOnly session cookie; only the non-secret "signed in" hint is stored here.
+      apiService.markSignedIn();
 
       setUser(result.data.user);
 
@@ -144,11 +154,11 @@ export function AuthProvider({ children }) {
 
 
 
-  const register = async (userData) => {
+  const register = async (userData, turnstileToken = null) => {
 
     try {
 
-      const result = await apiService.register(userData);
+      const result = await apiService.register(userData, turnstileToken);
 
       
 
@@ -158,7 +168,7 @@ export function AuthProvider({ children }) {
 
       if (result.data.token && result.data.user.isEmailVerified) {
 
-        apiService.setToken(result.data.token);
+        apiService.markSignedIn();
 
         setUser(result.data.user);
 
@@ -358,9 +368,8 @@ function AuthContextInner({ value, children }) {
 
     if (session && session?.backendToken && session?.backendUser) {
 
-      // Store backend JWT in localStorage
-
-      apiService.setToken(session.backendToken);
+      // Turn the backend JWT into the HttpOnly session cookie (never stored in the page).
+      apiService.setToken(session.backendToken).catch(() => {});
 
       
 

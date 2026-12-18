@@ -1,3 +1,4 @@
+import Image from "next/image"
 import { Check } from "lucide-react"
 
 export default function FeatureDeepDive() {
@@ -83,10 +84,14 @@ export default function FeatureDeepDive() {
             <div className="absolute -inset-4 radial-glow from-primary/10 blur-3xl opacity-30"></div>
             {dive.image ? (
               <>
-                <img
+                <Image
                   className="rounded-2xl w-full h-80 object-cover opacity-80 mb-4"
                   alt="Technical infrastructure visualization"
                   src={dive.image}
+                  width={512}
+                  height={512}
+                  sizes="(min-width: 1024px) 45vw, 90vw"
+                  loading="lazy"
                 />
                 <div className="glass-card p-6 rounded-xl">
                   <div className="flex justify-between items-center mb-4">

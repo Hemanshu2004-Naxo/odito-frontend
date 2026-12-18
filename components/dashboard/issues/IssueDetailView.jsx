@@ -35,6 +35,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useProject } from "@/contexts/ProjectContext"
 import apiService from "@/lib/apiService"
 import { queryKeys } from "@/lib/query/keys"
+import { useOptimisticMutation } from "@/lib/optimistic/optimistic"
+import { taskImplementedOptimistic, savedTask } from "@/lib/optimistic/taskImplemented"
 import { IssueRecommendationPanel } from "@/components/recommendations"
 import DIYRenderer from "@/components/diy/DIYRenderer"
 import CurrentStateRenderer from "@/components/issue-context/CurrentStateRenderer"
@@ -53,6 +55,8 @@ import H1ApplyDialog from "./H1ApplyDialog"
 import { FAQ_ISSUE_ID, getFaqDetection } from "@/components/issue-context/faqDetection"
 import { RATING_ISSUE_ID, getRatingDetection } from "@/components/issue-context/ratingDetection"
 import OrganizationFixPanel from "./OrganizationFixPanel"
+import AuthorSchemaFixPanel from "./AuthorSchemaFixPanel"
+import { AUTHOR_FIX_ISSUE_IDS } from "./authorSchemaFix"
 import { ORGANIZATION_FIX_ISSUE_ID } from "./organizationFix"
 import ImageAltFixPanel from "./ImageAltFixPanel"
 import { IMAGE_ALT_ISSUE_ID, ALT_DIY_POINTER, ALT_NOT_APPLICABLE_MESSAGE, ALT_NOT_APPLICABLE_TITLE, getAltPanelAvailability, isAltFindingNotApplicable } from "./imageAltFix"
@@ -310,11 +314,13 @@ export default function IssueDetailView({
     },
   })
 
-  // Transitions an existing task to IMPLEMENTED (DIY Guide "Mark as Implemented" button)
-  const markImplementedMutation = useMutation({
+  // Transitions an existing task to IMPLEMENTED (DIY Guide "Mark as Implemented" button). Optimistic: the page's badge
+  // flips at once; a failure puts it back and the app-wide toast offers Retry (lib/optimistic/taskImplemented.js).
+  const markImplementedMutation = useOptimisticMutation({
+    optimistic: taskImplementedOptimistic(activeProject?._id, issueId),
     mutationFn: async (url) => {
-      const existingTask = taskMap[url]
-      if (existingTask?._id) {
+      const existingTask = savedTask(taskMap[url])
+      if (existingTask) {
         return apiService.updateTaskStatus(existingTask._id, 'implemented')
       }
       return apiService.createTask({
@@ -328,13 +334,7 @@ export default function IssueDetailView({
       })
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.activeUrls(activeProject._id, issueId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all(activeProject._id) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.summary(activeProject._id) })
       setToast({ message: 'Task marked as implemented — pending verification on next recrawl', type: 'success' })
-    },
-    onError: (err) => {
-      setToast({ message: err?.message || 'Failed to mark as implemented.', type: 'error' })
     },
   })
 
@@ -471,7 +471,7 @@ export default function IssueDetailView({
   // Enabled regardless of scope — site-scoped fields don't use its
   // per-field write flags (see wpFieldSupported below), but its
   // connected/providerLabel data is shared display info both dialogs use.
-  const { data: wpCapabilitiesResponse, isError: wpCapabilitiesError } = useWordPressCapabilities(activeProject?._id, { enabled: !!wordPressFieldType || issueId === ORGANIZATION_FIX_ISSUE_ID || issueId === IMAGE_ALT_ISSUE_ID })
+  const { data: wpCapabilitiesResponse, isError: wpCapabilitiesError } = useWordPressCapabilities(activeProject?._id, { enabled: !!wordPressFieldType || issueId === ORGANIZATION_FIX_ISSUE_ID || issueId === IMAGE_ALT_ISSUE_ID || AUTHOR_FIX_ISSUE_IDS.includes(issueId) })
   const wpCapabilities = wpCapabilitiesResponse?.data
   const wpCapabilityKey = wordPressFieldType ? WORDPRESS_CAPABILITY_KEY[wordPressFieldType] : null
   // Site-scoped fields (same_as, breadcrumb) have no per-post capability
@@ -1405,6 +1405,11 @@ export default function IssueDetailView({
                     task exists with a linked recommendation and WordPress is connected; the panel itself explains anything unsupported. */}
                 {issueId === ORGANIZATION_FIX_ISSUE_ID && selectedTask?._id && linkedRecommendationId && wpCapabilities?.connected && (
                   <OrganizationFixPanel projectId={activeProject?._id} task={selectedTask} />
+                )}
+                {/* Author & schema (7 issue types): fresh-crawl preview -> approve the exact plan -> apply -> live check -> per-issue
+                    rollback. Needs a task and a connected WordPress site; the panel explains anything it cannot fix. */}
+                {AUTHOR_FIX_ISSUE_IDS.includes(issueId) && selectedTask?._id && wpCapabilities?.connected && (
+                  <AuthorSchemaFixPanel projectId={activeProject?._id} task={selectedTask} />
                 )}
                 {/* Breadcrumbs: once the owner has confirmed a trail, the exact change WordPress can make for it (or the manual steps), approval,
                     apply, and verification of the live pages. The card renders nothing until there is a task and a confirmed trail. */}

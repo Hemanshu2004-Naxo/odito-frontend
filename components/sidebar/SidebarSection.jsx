@@ -26,7 +26,7 @@ export function SidebarSection({ section }) {
   const current = currentLinkHref(pathname, links)
 
   return (
-    <div className="flex flex-col gap-px">
+    <div className="flex flex-col gap-px" data-sidebar-section={section.id}>
       {section.label && (
         <span className="flex items-center gap-1.5 px-2.5 pt-2.5 pb-1 text-[11px] font-extrabold uppercase tracking-[0.07em] text-sidebar-label">
           {section.label}

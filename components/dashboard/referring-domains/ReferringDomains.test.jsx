@@ -39,6 +39,7 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
 }))
 
 import ReferringDomainsDashboard from "./ReferringDomainsDashboard"
+import ActionToaster from "@/components/ui/action-toaster"
 import { withPageHeader } from "@/test-utils/pageHeader"
 import { REAL_RD, REAL_RD_DOFOLLOW, REAL_RD_LOST, REAL_RD_SPAMMY } from "./testFixtures"
 import { REAL_LIVE as SUMMARY } from "../backlinks-overview/testFixtures"
@@ -685,10 +686,12 @@ describe("Referring Domains: Disavow and Mark as OK — saved on the project, NO
 
   test("a failed save changes nothing on screen and says why", async () => {
     listsSvc.change.mockRejectedValueOnce(Object.assign(new Error("A list can hold at most 10,000 domains. Remove some first."), { status: 409 }))
+    render(createElement(ActionToaster)) // the change is optimistic: its refusal is rolled back and shown in the app-wide toast
     renderPage()
     await loaded()
     fireEvent.click(within(rowFor("vasaneye.com")).getByTestId("rd-action-disavow"))
-    expect(await screen.findByText("A list can hold at most 10,000 domains. Remove some first.")).toBeTruthy()
+    expect(await screen.findByText(/A list can hold at most 10,000 domains\. Remove some first\./)).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
     expect(within(rowFor("vasaneye.com")).queryByTestId("rd-disavowed")).toBeNull()
   })
 

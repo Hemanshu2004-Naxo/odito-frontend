@@ -41,6 +41,8 @@ export function KeyNumbers({ state, summary: s, extras, comparison }) {
         <StatBox
           label="Domain rank"
           accent="var(--blue)"
+          href={LINKS.referringDomains}
+          ariaLabel="Domain rank: open the linking sites, strongest first"
           value={loading ? sk : <span title={formatExact(s?.rank)} data-testid="bo-rank-value">{formatCompact(s?.rank)}</span>}
           unit={`/ ${(s?.rankMax ?? 1000).toLocaleString("en-US")}`}
           delta={loading ? null : <ReportDelta comparison={comparison} part="backlinks" field="rank" current={s?.rank} percent={false} testId="bo-rank-delta" />}

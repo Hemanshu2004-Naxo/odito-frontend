@@ -156,8 +156,9 @@ function ProjectMyCompetitors({ projectId }) {
               onClick={async () => {
                 const target = removing
                 setRemoving(null)
+                // Optimistic: the row goes at once behind an Undo toast; a refusal is rolled back and shown in the app-wide toast.
                 const res = await mc.remove(target.id)
-                notify(res.ok ? `${target.name} removed.` : res.message, res.ok ? "success" : "danger")
+                if (!res.ok && !res.toasted) notify(res.message, "danger")
               }}
             >
               Remove competitor

@@ -9,6 +9,7 @@ import { agentErrorMessage, codeMessage } from '@/lib/agent/agentErrors'
 import { runStatusView, isActiveRun, runTitle, runMeta, isOpenProposal, agentPhase, agentStepDone, thoughtLabel, followUpsFor, NEXT_ONE } from '@/lib/agent/agentView'
 import RunProposals from './RunProposals'
 import RunSuggestions from './SuggestionCards'
+import AuthorFixCards from './AuthorFixCards'
 import { AgentAvatar, AgentMarkdown, LoadingRows, ErrorNote, StateCard } from './parts'
 
 /** Merge stored steps with live socket steps; keep tool results, errors and the tool call still running. */
@@ -147,6 +148,8 @@ export function RunTurn({ projectId, runId, live, host, onRetry, retrying, isLat
           {answer && <AgentMarkdown text={answer} />}
           {run.status === 'completed' && !answer && proposals.length === 0 && <p className="m-0">I finished without proposing any change.</p>}
           <RunProposals projectId={projectId} proposals={proposals} host={host} />
+          {/* "Fix with AI" (author & schema): the fix cards under the newest answer of the chat, once the agent has answered. */}
+          {isLatest && !active && run.authorFix?.pages?.length > 0 && <AuthorFixCards projectId={projectId} fix={run.authorFix} />}
           {/* "Do the next one" only on the newest answer, and only when it asked about the next item. */}
           <RunSuggestions projectId={projectId} runId={run.id} steps={steps} nextBusy={nextBusy}
             onNext={isLatest && !active && onNext && followUpsFor([run])[0] === NEXT_ONE ? onNext : undefined} />

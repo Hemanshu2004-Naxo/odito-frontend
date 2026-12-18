@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import Link from "next/link";
+import { askAgentHref } from "@/components/dashboard/agent/AskAgent";
 
 function Toast({ message, type = 'success', onClose }) {
   useEffect(() => {
@@ -28,6 +30,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useProject } from "@/contexts/ProjectContext";
 import apiService from "@/lib/apiService";
 import { queryKeys } from "@/lib/query/keys";
+import { useOptimisticMutation } from "@/lib/optimistic/optimistic";
+import { taskImplementedOptimistic, savedTask } from "@/lib/optimistic/taskImplemented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IssueRecommendationPanel } from "@/components/recommendations";
 import DIYRenderer from "@/components/diy/DIYRenderer";
@@ -173,10 +177,12 @@ export default function TechCheckDetailView({ check, onBack, onOpenUrl }) {
     setToast({ message, type });
   }, []);
 
-  const fixMutation = useMutation({
+  // Optimistic: the page's badge flips to Implemented at once; a failure puts it back with a Retry toast (lib/optimistic/taskImplemented.js).
+  const fixMutation = useOptimisticMutation({
+    optimistic: taskImplementedOptimistic(activeProject?._id, check.id),
     mutationFn: async (url) => {
-      const existingTask = taskMap[url];
-      if (existingTask?._id) {
+      const existingTask = savedTask(taskMap[url]);
+      if (existingTask) {
         return apiService.updateTaskStatus(existingTask._id, 'implemented');
       } else {
         return apiService.createTask({
@@ -197,15 +203,9 @@ export default function TechCheckDetailView({ check, onBack, onOpenUrl }) {
         });
       }
     },
+    onMutate: () => setSelUrl(null),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.activeUrls(activeProject._id, check.id) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all(activeProject._id) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.summary(activeProject._id) });
-      setSelUrl(null);
       showToast('Task marked as implemented — pending verification');
-    },
-    onError: (err) => {
-      showToast(err?.message || 'Failed to update task status.', 'error');
     },
   });
 
@@ -863,6 +863,21 @@ export default function TechCheckDetailView({ check, onBack, onOpenUrl }) {
                     {page.issue || "Issue detected on this page"}
                   </div>
                 </div>
+                <Link
+                  href={askAgentHref({
+                    source: "Technical",
+                    title: check?.name || "Technical check",
+                    page: page.url,
+                    description: page.issue || check?.message || check?.what || "",
+                    recommendation: check?.whatToDo || "",
+                  })}
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label={`See how to fix ${check?.name || "this check"} on ${page.url}: ask the AI Agent`}
+                  data-testid="tech-page-seehow"
+                  className="tap-target inline-flex items-center rounded-md border border-line bg-card px-2.5 py-1 text-[10px] font-bold text-indigo flex-shrink-0 mr-1.5 hover:bg-indigo-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo/40"
+                >
+                  See how
+                </Link>
                 <button
                   className="tap-target bg-[rgba(255,56,96,0.11)] text-[#ff3860] border border-[rgba(255,56,96,0.2)]
                            text-[10px] font-medium px-2.5 py-1 rounded-md flex-shrink-0 mr-1.5

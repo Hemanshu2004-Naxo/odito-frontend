@@ -318,7 +318,7 @@ describe('QuickAuditHero - a failed location search does not block the SEO audit
     await reachSearchStep()
     fireEvent.click(screen.getByRole('button', { name: /skip business setup/i }))
     await advance(0)
-    expect(api.performHomepageAudit).toHaveBeenCalledWith('https://www.sapphiredigitalagency.com/')
+    expect(api.performHomepageAudit).toHaveBeenCalledWith('https://www.sapphiredigitalagency.com/', null)
   })
 
   it('manual entry after a search failure still runs the audit for the URL', async () => {
@@ -326,6 +326,6 @@ describe('QuickAuditHero - a failed location search does not block the SEO audit
     fireEvent.click(screen.getByRole('button', { name: /add manually/i }))
     fireEvent.click(screen.getByRole('button', { name: /continue audit/i }))
     await advance(0)
-    expect(api.performHomepageAudit).toHaveBeenCalledWith('https://www.sapphiredigitalagency.com/')
+    expect(api.performHomepageAudit).toHaveBeenCalledWith('https://www.sapphiredigitalagency.com/', null)
   })
 })

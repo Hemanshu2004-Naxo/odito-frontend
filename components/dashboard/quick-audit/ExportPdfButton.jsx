@@ -4,13 +4,13 @@ import { useExportHomepageAuditPDF } from "../../../hooks/useExportHomepageAudit
 // Visual language matches the Performance category card (HeroSection):
 // dark dashboard background, orange (#f59e0b family) accent border/icon,
 // white text, same rounded-2xl radius as the dashboard's other cards.
-export default function ExportPdfButton({ auditId }) {
+export default function ExportPdfButton({ auditId, auditKey }) {
   const { exportPDF, loading, error, progress } = useExportHomepageAuditPDF();
 
   const handleClick = async () => {
-    if (!auditId) return;
+    if (!auditId || !auditKey) return;
     try {
-      await exportPDF(auditId);
+      await exportPDF(auditId, auditKey);
     } catch {
       // error state is already surfaced via `error`; nothing else to do here
     }
@@ -21,7 +21,7 @@ export default function ExportPdfButton({ auditId }) {
       <button
         type="button"
         onClick={handleClick}
-        disabled={loading || !auditId}
+        disabled={loading || !auditId || !auditKey}
         className="px-5 py-2.5 rounded-2xl bg-white dark:bg-[#111827] border border-orange-400/60 dark:border-orange-400/40 text-slate-900 dark:text-white font-semibold text-sm flex items-center gap-2 hover:border-orange-400/70 hover:bg-orange-400/5 transition disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {loading ? (

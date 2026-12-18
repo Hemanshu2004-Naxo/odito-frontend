@@ -1,11 +1,12 @@
 "use client"
 
 import { useEffect, useRef, useState } from 'react'
-import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import agentService from '@/services/agentService'
 import socketService, { ConnectionState } from '@/lib/socketService'
 import { staleTimes } from '@/lib/query/stale-times'
 import { ACTIVE_RUN } from '@/lib/agent/agentView'
+import { useOptimisticMutation } from '@/lib/optimistic/optimistic'
 
 /** Query keys (own namespace; nothing else shares them). */
 export const agentKeys = Object.freeze({
@@ -17,6 +18,7 @@ export const agentKeys = Object.freeze({
   changes: (projectId, params) => ['agent', projectId, 'changes', params],
   change: (projectId, changeId) => ['agent', projectId, 'change', changeId],
   tools: (projectId) => ['agent', projectId, 'tools'],
+  capabilities: (projectId) => ['agent', projectId, 'capabilities'],
   policies: (projectId) => ['agent', projectId, 'policies'],
   drafts: (projectId, status) => ['agent', projectId, 'drafts', status],
   suggestions: (projectId, runId) => ['agent', projectId, 'suggestions', runId],
@@ -96,17 +98,28 @@ export function useAgentChange(projectId, changeId) {
  * returns `total`). `statuses` may include 'all' (no filter). Returns { counts: {status: n|null}, isLoading }.
  */
 export function useAgentChangeCounts(projectId, statuses = []) {
-  const results = useQueries({
-    queries: statuses.map((s) => ({
-      queryKey: agentKeys.changes(projectId, { status: s === 'all' ? undefined : s, page: 1, limit: 1 }),
-      queryFn: () => agentService.listChanges(projectId, { status: s === 'all' ? undefined : s, page: 1, limit: 1 }),
-      enabled: !!projectId,
-      staleTime: staleTimes.DYNAMIC,
-    })),
+  // ONE request for every status (was one `limit=1` list call per status). Keyed under 'changes', so every
+  // invalidation of the change lists refreshes it too.
+  const q = useQuery({
+    queryKey: agentKeys.changes(projectId, { counts: true }),
+    queryFn: () => agentService.countChanges(projectId),
+    enabled: !!projectId && statuses.length > 0,
+    staleTime: staleTimes.DYNAMIC,
   })
+  const data = q.data?.data
   const counts = {}
-  statuses.forEach((s, i) => { const t = results[i]?.data?.data?.total; counts[s] = Number.isFinite(t) ? t : null })
-  return { counts, isLoading: results.some((r) => r.isLoading) }
+  statuses.forEach((s) => { const t = s === 'all' ? data?.total : data?.byStatus?.[s]; counts[s] = Number.isFinite(t) ? t : null })
+  return { counts, isLoading: q.isLoading }
+}
+
+/** The agent's capability registry: { capabilities: [{ key, label, scope, issueCodes, manual, ... }] }. */
+export function useAgentCapabilities(projectId) {
+  return useQuery({
+    queryKey: agentKeys.capabilities(projectId),
+    queryFn: () => agentService.getCapabilities(projectId),
+    enabled: !!projectId,
+    staleTime: staleTimes.STANDARD,
+  })
 }
 
 export function useAgentTools(projectId) {
@@ -190,19 +203,45 @@ export function useReapplyChange(projectId) {
   const qc = useQueryClient()
   return useMutation({ mutationFn: (changeId) => agentService.reapplyChange(projectId, changeId), onSettled: () => invalidateAgent(qc, projectId) })
 }
+/**
+ * Ask / Never per tool. Optimistic (lib/optimistic): the choice shows at once; clicks go out in order and the last one
+ * per tool wins; a refusal puts the saved mode back with a Retry toast.
+ */
 export function useSetAgentPolicy(projectId) {
-  const qc = useQueryClient()
-  return useMutation({
+  return useOptimisticMutation({
     mutationFn: ({ tool, mode }) => agentService.setPolicy(projectId, tool, mode),
-    onSuccess: (res) => {
-      if (res?.data) qc.setQueryData(agentKeys.policies(projectId), res)
-      qc.invalidateQueries({ queryKey: agentKeys.tools(projectId) })
+    scope: { id: `agent-policy:${projectId}` },
+    optimistic: {
+      group: () => `agent-policies:${projectId}`,
+      entity: ({ tool }) => `agent-policy:${projectId}:${tool}`,
+      patches: ({ tool, mode }) => [{
+        queryKey: agentKeys.policies(projectId),
+        exact: true,
+        update: (old) => (Array.isArray(old?.data?.policies) ? { ...old, data: { ...old.data, policies: old.data.policies.map((p) => (p.tool === tool ? { ...p, mode } : p)) } } : old),
+      }],
+      // The server answers with every tool's mode; only written when no newer click is waiting (reconcile runs for the latest only).
+      reconcile: (res, _vars, qc) => { if (res?.data?.policies) qc.setQueryData(agentKeys.policies(projectId), res) },
+      invalidate: () => [agentKeys.policies(projectId), agentKeys.tools(projectId)],
+      errorMessage: "Couldn't change what the agent may do.",
     },
   })
 }
+/** Discard a review reply draft: gone from the list at once, sent after the 5 s Undo toast (there is no un-discard on the server). */
 export function useDiscardReviewDraft(projectId) {
-  const qc = useQueryClient()
-  return useMutation({ mutationFn: (draftId) => agentService.discardReviewDraft(projectId, draftId), onSettled: () => qc.invalidateQueries({ queryKey: [...agentKeys.all(projectId), 'drafts'] }) })
+  return useOptimisticMutation({
+    mutationFn: (draftId) => agentService.discardReviewDraft(projectId, draftId),
+    optimistic: {
+      group: () => `agent-drafts:${projectId}`,
+      entity: (draftId) => `agent-draft:${draftId}`,
+      patches: (draftId) => [{
+        queryKey: [...agentKeys.all(projectId), 'drafts'],
+        update: (old) => (Array.isArray(old?.data?.drafts) ? { ...old, data: { ...old.data, drafts: old.data.drafts.filter((d) => d.id !== draftId) } } : old),
+      }],
+      undo: { group: () => `agent-drafts-discard:${projectId}`, message: (n) => (n === 1 ? 'Draft discarded' : `${n} drafts discarded`) },
+      invalidate: () => [[...agentKeys.all(projectId), 'drafts']],
+      errorMessage: "Couldn't discard the draft.",
+    },
+  })
 }
 
 export const AGENT_EVENTS = Object.freeze({ status: 'agent:run:status', step: 'agent:run:step', proposal: 'agent:run:proposal' })

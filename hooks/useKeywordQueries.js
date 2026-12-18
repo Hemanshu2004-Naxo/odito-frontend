@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiService from '@/lib/apiService'
 import { queryKeys } from '@/lib/query/keys'
+import { useOptimisticMutation } from '@/lib/optimistic/optimistic'
 import { staleTimes, gcTimes } from '@/lib/query/stale-times'
 
 /**
@@ -75,124 +76,85 @@ export function useTrackedKeywordDetails({ projectId, keywordId, enabled }) {
  * (data.keyword), which is already the complete, authoritative result — a
  * direct cache write, not a second GET round-trip, since invalidating here
  * would just re-fetch data we already have. On error the placeholder is
- * rolled back, same pattern as useDeleteKeyword below.
+ * rolled back (lib/optimistic). No app-wide toast: the add dialog stays open
+ * and the Organic Keywords page shows its own message, and adding again there
+ * is the retry.
  */
 export function useAddKeyword(projectId) {
   const queryClient = useQueryClient()
   const queryKey = queryKeys.keywords.list(projectId)
 
-  return useMutation({
+  const norm = (k) => String(k ?? '').toLowerCase().trim()
+
+  return useOptimisticMutation({
     mutationFn: (keyword) => apiService.addKeyword(projectId, keyword),
-
-    onMutate: async (keyword) => {
-      await queryClient.cancelQueries({ queryKey })
-      const previous = queryClient.getQueryData(queryKey)
-
-      queryClient.setQueryData(queryKey, (old) => {
-        if (!old?.data?.[0]) return old
-        const placeholder = {
-          keyword: keyword.trim(),
-          current_rank: null, rank: null, best_rank: null, benchmark_rank: null,
-          prev_scan_rank: null, prev_week_rank: null, prev_month_rank: null,
-          maps_rank: null, maps_listing: null, ranking_urls: [],
-          scan_count: 0, last_scan_status: 'pending', last_scan_error: null,
-          last_rescanned_at: null, status: 'pending',
-        }
-        return {
-          ...old,
-          data: [{ ...old.data[0], keywords: [...(old.data[0].keywords || []), placeholder] }],
-        }
-      })
-
-      // Marks the query stale WITHOUT triggering a duplicate fetch right
-      // now (refetchType: 'none') — purely so that if the user navigates
-      // away/refreshes before this mutation's own onSuccess/onError below
-      // ever runs (abandoning the placeholder mid-flight), the next mount
-      // refetches instead of rehydrating a "Scanning…" row that can no
-      // longer resolve on its own. No polling, no extra request in the
-      // normal (un-abandoned) path.
-      queryClient.invalidateQueries({ queryKey, refetchType: 'none' })
-
-      return { previous }
-    },
-
-    onSuccess: (response, keyword) => {
-      const newKw = response?.data?.keyword
-      const normalized = keyword.toLowerCase().trim()
-
+    optimistic: {
+      group: () => `keywords:${projectId}`,
+      entity: (keyword) => `keyword:${projectId}:${norm(keyword)}`,
+      patches: (keyword) => [{
+        queryKey,
+        exact: true,
+        update: (old) => {
+          if (!old?.data?.[0]) return old
+          const placeholder = {
+            keyword: keyword.trim(),
+            current_rank: null, rank: null, best_rank: null, benchmark_rank: null,
+            prev_scan_rank: null, prev_week_rank: null, prev_month_rank: null,
+            maps_rank: null, maps_listing: null, ranking_urls: [],
+            scan_count: 0, last_scan_status: 'pending', last_scan_error: null,
+            last_rescanned_at: null, status: 'pending',
+          }
+          return { ...old, data: [{ ...old.data[0], keywords: [...(old.data[0].keywords || []), placeholder] }] }
+        },
+      }],
+      reconcile: (response, keyword) => {
+        const newKw = response?.data?.keyword
+        if (!newKw) return
+        queryClient.setQueryData(queryKey, (old) => {
+          if (!old?.data?.[0]) return old
+          const keywords = (old.data[0].keywords || []).map((k) => (norm(k.keyword) === norm(keyword) ? newKw : k))
+          return { ...old, data: [{ ...old.data[0], keywords, usage: response.data.usage ?? old.data[0].usage }] }
+        })
+      },
       // A project with no ranking document yet has nothing in the cache to
       // patch (data: []). The backend just created that document while adding
       // the keyword, so the only correct move is to refetch — patching a
       // missing document silently did nothing and left the table empty
       // ("No tracked keywords yet") even though the keyword was saved.
-      let needsRefetch = !newKw
-      queryClient.setQueryData(queryKey, (old) => {
-        if (!old?.data?.[0]) { needsRefetch = true; return old }
-        if (!newKw) return old
-        const keywords = (old.data[0].keywords || []).map((k) =>
-          k.keyword.toLowerCase().trim() === normalized ? newKw : k
-        )
-        return {
-          ...old,
-          data: [{ ...old.data[0], keywords, usage: response.data.usage ?? old.data[0].usage }],
-        }
-      })
-      if (needsRefetch) queryClient.invalidateQueries({ queryKey })
-    },
-
-    onError: (_err, _keyword, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(queryKey, context.previous)
-      }
+      invalidate: (_keyword, response) => (response?.data?.keyword && queryClient.getQueryData(queryKey)?.data?.[0] ? [] : [queryKey]),
+      toast: false,
     },
   })
 }
 
 /**
- * Optimistic: removes the row and decrements usage immediately, rolls back
- * on error. Safe because delete has no external side effect to undo — the
- * worst case is a brief visual flicker if the request fails, not stale data
- * pretending to be authoritative (onSettled always reconciles with the
- * server's real state regardless of the optimistic guess).
+ * Optimistic (lib/optimistic): the row goes at once; the delete is sent after the 5 s Undo toast (several deletes share
+ * one toast); a refusal brings the row back with a Retry toast. The list is refetched once nothing else is in flight,
+ * and the keyword details cache is dropped after a real delete.
  */
 export function useDeleteKeyword(projectId) {
   const queryClient = useQueryClient()
   const queryKey = queryKeys.keywords.list(projectId)
+  const norm = (k) => String(k ?? '').toLowerCase().trim()
 
-  return useMutation({
+  return useOptimisticMutation({
     mutationFn: (keyword) => apiService.deleteKeyword(projectId, keyword),
-
-    onMutate: async (keyword) => {
-      await queryClient.cancelQueries({ queryKey })
-      const previous = queryClient.getQueryData(queryKey)
-
-      queryClient.setQueryData(queryKey, (old) => {
-        if (!old?.data?.[0]?.keywords) return old
-        const normalized = keyword.toLowerCase().trim()
-        return {
-          ...old,
-          data: [{
-            ...old.data[0],
-            keywords: old.data[0].keywords.filter(
-              (k) => k.keyword.toLowerCase().trim() !== normalized
-            ),
-          }],
-        }
-      })
-
-      return { previous }
+    optimistic: {
+      group: () => `keywords:${projectId}`,
+      entity: (keyword) => `keyword:${projectId}:${norm(keyword)}`,
+      patches: (keyword) => [{
+        queryKey,
+        exact: true,
+        update: (old) => {
+          if (!old?.data?.[0]?.keywords) return old
+          return { ...old, data: [{ ...old.data[0], keywords: old.data[0].keywords.filter((k) => norm(k.keyword) !== norm(keyword)) }] }
+        },
+      }],
+      undo: { group: () => `keywords-delete:${projectId}`, message: (n) => (n === 1 ? 'Keyword removed' : `${n} keywords removed`) },
+      invalidate: () => [queryKey],
+      errorMessage: "Couldn't remove the keyword.",
     },
-
-    onError: (_err, _keyword, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(queryKey, context.previous)
-      }
-    },
-
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey })
-      queryClient.removeQueries({ queryKey: queryKeys.keywords.details(projectId) })
-    },
+    onSuccess: () => queryClient.removeQueries({ queryKey: queryKeys.keywords.details(projectId) }),
   })
 }
 

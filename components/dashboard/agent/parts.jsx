@@ -50,7 +50,7 @@ export function SourceTag({ children }) {
 export function OditoMarkTile({ size = 34, radius = 11, mark = 20, className = '' }) {
   return (
     <span aria-hidden="true" className={`flex flex-none items-center justify-center bg-ink dark:border dark:border-line dark:bg-surface-subtle ${className}`} style={{ width: size, height: size, borderRadius: radius }}>
-      <Image src="/logo/odito-mark-on-dark.png" alt="" width={512} height={512} className="block object-contain" style={{ width: mark, height: mark }} />
+      <Image src="/logo/odito-mark-on-dark.png" alt="" width={512} height={512} sizes={`${mark}px`} className="block object-contain" style={{ width: mark, height: mark }} />
     </span>
   )
 }
@@ -108,7 +108,7 @@ export function Notice({ tone: t = 'info', title, children, action, busy = false
  * `children` shows exactly what will happen (e.g. the new value). It is opened from state (not a Radix trigger), so
  * `returnFocusRef` names the button focus goes back to on close.
  */
-export function ConfirmDialog({ open, onOpenChange, title, description, children, confirmLabel, confirmTone = 'default', onConfirm, busy = false, returnFocusRef = null }) {
+export function ConfirmDialog({ open, onOpenChange, title, description, children, confirmLabel, confirmTone = 'default', onConfirm, busy = false, returnFocusRef = null, confirmDisabled = false }) {
   return (
     <AlertDialog open={open} onOpenChange={(v) => { if (!busy) onOpenChange(v) }}>
       <AlertDialogContent
@@ -123,7 +123,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, children
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             onClick={(e) => { e.preventDefault(); onConfirm() }}
             className={confirmTone === 'danger' ? 'bg-poor text-white hover:brightness-95' : confirmTone === 'good' ? 'bg-good text-white hover:brightness-95' : ''}
           >
@@ -271,6 +271,27 @@ export function ValueBox({ label, value, tone: t }) {
       {value
         ? <span className={`whitespace-pre-wrap break-words rounded-[10px] border border-line px-3 py-2 text-[13px] leading-[1.5] ${t === 'new' ? 'bg-good-surface font-semibold text-good-ink' : 'bg-surface-subtle text-foreground'}`}>{value}</span>
         : <span className="rounded-[10px] border border-line bg-surface-subtle px-3 py-2 text-[13px] font-bold text-poor-ink">(empty)</span>}
+    </div>
+  )
+}
+
+/**
+ * The JSON-LD a change publishes, one labelled code block per page (changeSchemaBlocks). Read-only: the code is exactly
+ * what Odito outputs, so people approve the schema itself, not a summary of it. `compact` caps the height for dialogs.
+ */
+export function SchemaBlocks({ blocks, compact = false }) {
+  if (!blocks?.length) return null
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5" data-testid="schema-blocks">
+      <span className="text-[11px] font-extrabold uppercase tracking-[0.05em] text-text-faint">Schema Odito will add (JSON-LD)</span>
+      <div className={`flex flex-col gap-2 ${compact ? 'max-h-[34vh] overflow-y-auto' : ''}`}>
+        {blocks.map((b) => (
+          <figure key={b.label} className="m-0 flex min-w-0 flex-col gap-1">
+            <figcaption className="text-[12px] font-bold text-text-strong">{b.label}</figcaption>
+            <pre tabIndex={0} aria-label={`JSON-LD for ${b.label}`} className="m-0 max-w-full overflow-x-auto rounded-[10px] border border-line bg-surface-subtle px-3 py-2 font-mono text-[12px] leading-[1.5] text-foreground">{b.code}</pre>
+          </figure>
+        ))}
+      </div>
     </div>
   )
 }

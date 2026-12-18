@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -19,11 +20,15 @@ function ResetPasswordHero() {
 
       {/* Brand Logo */}
       <div className="z-10">
-        <img
-          src="/logo/odito-logo-on-dark.png"
-          alt="Odito AI"
-          className="h-12 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
-        />
+        <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="136px"
+              loading="eager"
+              className="h-12 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
+            />
       </div>
 
       {/* Main Content */}
@@ -233,11 +238,15 @@ function ResetPasswordForm() {
     <section className="flex flex-1 items-center justify-center p-6 sm:p-8 lg:p-10 bg-black">
       {/* Mobile Logo (Visible only on mobile) */}
       <div className="absolute top-8 left-8 md:hidden">
-        <img
-          src="/logo/odito-logo-on-dark.png"
-          alt="Odito AI"
-          className="h-10 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
-        />
+        <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="114px"
+              loading="eager"
+              className="h-10 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
+            />
       </div>
 
       <div className="w-full max-w-[420px]">

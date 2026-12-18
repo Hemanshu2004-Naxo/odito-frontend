@@ -59,7 +59,7 @@ export function PostDesignArea({ projectId, item, pub, onShortenSlide, onRegener
                 {media.map((m, i) => (
                   <li key={`${m.url}-${i}`} className={`relative shrink-0 overflow-hidden rounded-control border border-line bg-surface-subtle ${carousel ? 'w-36' : 'w-full max-w-xs'} ${pub.designOutOfDate ? 'opacity-70' : ''}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={m.url} alt={carousel ? `${PLATFORM_LABEL[pub.platform]} slide ${i + 1}` : `${PLATFORM_LABEL[pub.platform]} design`} className="h-auto w-full object-cover" />
+                    <img src={m.url} alt={carousel ? `${PLATFORM_LABEL[pub.platform]} slide ${i + 1}` : `${PLATFORM_LABEL[pub.platform]} design`} loading={i < 2 ? 'eager' : 'lazy'} decoding="async" className="h-auto w-full object-cover" />
                     {carousel && <span className="absolute left-1 top-1 rounded bg-ink/70 px-1.5 text-[10px] font-semibold text-white">{i + 1}</span>}
                   </li>
                 ))}

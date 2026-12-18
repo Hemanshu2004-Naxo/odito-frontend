@@ -33,14 +33,11 @@ export default function AiCampaignDraftsPage() {
 
   const drafts = useMemo(() => data?.data || [], [data])
 
-  async function confirmDelete() {
+  // Optimistic (useDeleteAiCampaignDraft): the row goes at once and the app-wide toast offers Undo for 5 s; a refusal
+  // brings the row back with Retry.
+  function confirmDelete() {
     if (!pendingDelete) return
-    try {
-      await deleteMutation.mutateAsync(pendingDelete._id || pendingDelete.id)
-      notify('Draft deleted', 'success')
-    } catch (err) {
-      notify(friendlyErrorMessage(err, 'Could not delete this draft'), 'danger')
-    }
+    deleteMutation.mutate(pendingDelete._id || pendingDelete.id)
     setPendingDelete(null)
   }
 
@@ -150,17 +147,16 @@ export default function AiCampaignDraftsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this campaign draft?</AlertDialogTitle>
             <AlertDialogDescription>
-              “{pendingDelete?.campaign?.name || 'Untitled campaign'}” will be removed. This can't be undone.
+              “{pendingDelete?.campaign?.name || 'Untitled campaign'}” will be removed. You&apos;ll have 5 seconds to undo.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => { e.preventDefault(); confirmDelete() }}
-              disabled={deleteMutation.isPending}
               className="bg-destructive text-white hover:bg-destructive/90"
             >
-              {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

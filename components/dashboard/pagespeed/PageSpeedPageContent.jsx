@@ -365,7 +365,7 @@ export default function PageSpeedPageContent() {
         <FieldDataCard field={field} labText={describeLab(currentDeviceData, device)} />
       </div>
 
-      <FixPlan plan={plan} openIds={openIds} onToggle={toggleItem} />
+      <FixPlan plan={plan} openIds={openIds} onToggle={toggleItem} device={deviceLabel} />
 
       {weight && <div style={{ marginTop: 24 }}><PageWeightCard weight={weight} /></div>}
 

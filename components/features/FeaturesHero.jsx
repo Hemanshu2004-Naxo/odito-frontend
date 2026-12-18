@@ -1,3 +1,4 @@
+import Image from "next/image"
 export default function FeaturesHero() {
   return (
     <section className="relative px-8 pt-24 pb-32 overflow-hidden bg-surface">
@@ -26,10 +27,15 @@ export default function FeaturesHero() {
         <div className="relative group">
           <div className="absolute -inset-1 bg-gradient-to-r from-primary/30 to-secondary/30 rounded-2xl blur-2xl opacity-20 group-hover:opacity-40 transition-opacity duration-700"></div>
           <div className="glass-card rounded-2xl overflow-hidden border-outline-variant/20 shadow-2xl">
-            <img
+            <Image
               className="w-full h-auto opacity-90 group-hover:scale-[1.02] transition-transform duration-700"
               alt="A futuristic dark mode software interface showing colorful SEO data visualizations"
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuAJu5eZYs3QGfVHFas--PqFhrU7kRiCvUhKbI92upsMta6Dca2BQGEHePqLHQlfjB0QP7Up3qwwPke1PI-lAZ8R9jDRk9n7qtMdbV8DGn8AJMZXPDTP1hrV-jFahmToCi1tHHcfYu2heezgjsIMa3_uB2MH4U4LefwVJJqu5qgjS-PajzFg5CJZ5MAELh5lkEOEe_yYVm0kVip_8n1NIAelNZmjwDPpy0Ib7jftuUQ3XkuplpU0u7yKW2nPX__qpji1KhPEFHB12iA"
+              width={512}
+              height={512}
+              sizes="(min-width: 1280px) 600px, (min-width: 1024px) 45vw, 90vw"
+              priority
+              fetchPriority="high"
             />
           </div>
           <div className="absolute -bottom-6 -left-6 glass-card p-6 rounded-xl shadow-2xl">

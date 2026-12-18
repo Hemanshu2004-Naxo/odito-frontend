@@ -48,10 +48,13 @@ describe("Technical checks (design reference)", () => {
     expect(screen.getByTestId("tc-alert").className).toMatch(/border-good-border/)
   })
 
-  test("a check opens through its button (the fix view)", () => {
+  test("Fix with AI asks the AI Agent about that check; a click on the row opens its details", () => {
     const onSelect = vi.fn()
     render(withPageHeader(<CheckList onSelectCheck={onSelect} technicalData={data} />))
-    fireEvent.click(screen.getAllByRole("button", { name: "Fix with AI" })[0])
+    const link = screen.getAllByRole("link", { name: /with the AI Agent/ })[0]
+    const ask = decodeURIComponent(link.getAttribute("href").split("?ask=")[1])
+    expect(ask).toContain('Help me fix this Technical issue: "Security Headers"')
+    fireEvent.click(link.parentElement) // the row
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect(onSelect.mock.calls[0][0].name).toBe("Security Headers")
   })

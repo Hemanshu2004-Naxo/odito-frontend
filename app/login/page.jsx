@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
@@ -62,9 +63,14 @@ function LoginHero() {
         {/* Top Left Logo */}
         <div>
           <Link href="/">
-            <img 
-              src="/logo/odito-logo-on-dark.png" 
-              alt="Odito AI" 
+            <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="182px"
+              priority
+              fetchPriority="high"
               className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
             />
           </Link>
@@ -181,9 +187,14 @@ function LoginForm({ formData, setFormData, error, setError, isLoading, setIsLoa
         {/* Mobile Branding */}
         <div className="lg:hidden mb-12 flex justify-center">
           <Link href="/">
-            <img 
-              src="/logo/odito-logo-on-dark.png" 
-              alt="Odito AI" 
+            <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="182px"
+              priority
+              fetchPriority="high"
               className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
             />
           </Link>

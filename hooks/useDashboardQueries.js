@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import apiService from '@/lib/apiService'
 import { queryKeys } from '@/lib/query/keys'
 import { staleTimes, gcTimes } from '@/lib/query/stale-times'
+import { useOptimisticMutation, makeTempId } from '@/lib/optimistic/optimistic'
 
 // ==================== OVERVIEW QUERIES ====================
 
@@ -257,13 +258,25 @@ export function usePermanentlyDeleteProject() {
  * pick up the change on their next refetch.
  */
 export function useUpdateScrapeFrequency(projectId) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
+  const setFrequency = (project, scrape_frequency) => (project?._id === projectId ? { ...project, scrape_frequency } : project)
+  // Optimistic (lib/optimistic): the cached project list shows the new value at once; requests go out in click order
+  // and a failure of the last click puts the old value back with a Retry toast.
+  return useOptimisticMutation({
     mutationFn: (scrape_frequency) => apiService.updateProject(projectId, { scrape_frequency }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.projects.detail(projectId) })
-      queryClient.invalidateQueries({ queryKey: ['projects', 'list'] })
+    scope: { id: `scrape-frequency:${projectId}` },
+    optimistic: {
+      group: () => `project:${projectId}`,
+      entity: () => `scrape-frequency:${projectId}`,
+      patches: (value) => [{
+        queryKey: ['projects', 'list'],
+        update: (old) => {
+          if (Array.isArray(old?.data?.projects)) return { ...old, data: { ...old.data, projects: old.data.projects.map((p) => setFrequency(p, value)) } }
+          if (Array.isArray(old?.data)) return { ...old, data: old.data.map((p) => setFrequency(p, value)) }
+          return old
+        },
+      }],
+      invalidate: () => [queryKeys.projects.detail(projectId), ['projects', 'list']],
+      errorMessage: "Couldn't change Weekly Recheck.",
     },
   })
 }
@@ -615,24 +628,17 @@ export function useTaskHistory(taskId, { enabled = false, limit, before } = {}) 
  * @param {string} projectId - needed for targeted cache invalidation
  */
 export function useDeleteTask(projectId) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
+  // Optimistic (lib/optimistic): the row goes from every cached list page at once and the delete is sent after the 5 s
+  // Undo toast; a refusal brings it back with a Retry toast; lists + summary are refetched once nothing else is in flight.
+  return useOptimisticMutation({
     mutationFn: (taskId) => apiService.deleteTask(taskId),
-
-    onMutate: async (taskId) => {
-      // Cancel any in-flight refetches so they don't overwrite our optimistic update
-      await queryClient.cancelQueries({ queryKey: queryKeys.tasks.all(projectId) })
-
-      // Snapshot for rollback
-      const previousLists = queryClient.getQueriesData({ queryKey: ['tasks', projectId, 'list'] })
-      const previousSummary = queryClient.getQueryData(queryKeys.tasks.summary(projectId))
-
-      // Optimistically remove row from every cached list page
-      queryClient.setQueriesData(
-        { queryKey: ['tasks', projectId, 'list'] },
-        (old) => {
-          if (!old?.data?.tasks) return old
+    optimistic: {
+      group: () => `tasks:${projectId}`,
+      entity: (taskId) => `task:${taskId}`,
+      patches: (taskId) => [{
+        queryKey: ['tasks', projectId, 'list'],
+        update: (old) => {
+          if (!old?.data?.tasks || !old.data.tasks.some((t) => t._id === taskId)) return old
           return {
             ...old,
             data: {
@@ -643,28 +649,11 @@ export function useDeleteTask(projectId) {
                 : old.data.pagination,
             },
           }
-        }
-      )
-
-      return { previousLists, previousSummary }
-    },
-
-    onError: (_err, _taskId, context) => {
-      // Roll back optimistic update on error
-      if (context?.previousLists) {
-        for (const [key, data] of context.previousLists) {
-          queryClient.setQueryData(key, data)
-        }
-      }
-      if (context?.previousSummary) {
-        queryClient.setQueryData(queryKeys.tasks.summary(projectId), context.previousSummary)
-      }
-    },
-
-    onSettled: () => {
-      // Always resync from server — summary counts + lists
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all(projectId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.summary(projectId) })
+        },
+      }],
+      undo: { group: () => `tasks-delete:${projectId}`, message: (n) => (n === 1 ? 'Task deleted' : `${n} tasks deleted`) },
+      invalidate: () => [queryKeys.tasks.all(projectId), queryKeys.tasks.summary(projectId)],
+      errorMessage: "Couldn't delete the task.",
     },
   })
 }
@@ -2532,36 +2521,147 @@ export function useLead(leadId, { enabled = true } = {}) {
   })
 }
 
-export function useCreateLead(projectId) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (payload) => apiService.createLead(projectId, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.leads.all(projectId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.leads.stats(projectId) })
-    },
-  })
+// ── Optimistic lead changes (lib/optimistic): the list, the stats board and the open lead show the change at once and
+// roll back with a Retry toast if the server refuses. `note` is appended to the lead's history by the server, so it is
+// not guessed here; the refetch brings it.
+const leadIdOf = (lead) => lead?._id || lead?.id
+const leadListsKey = (projectId) => ['leads', projectId, 'list']
+const LEAD_STAT_STATUSES = new Set(['new', 'contacted', 'qualified', 'follow_up', 'won', 'lost'])
+
+function patchLeadStats(old, from, to, totalDelta = 0) {
+  if (!old?.data) return old
+  const next = { ...old.data }
+  if (totalDelta && typeof next.total === 'number') next.total = Math.max(0, next.total + totalDelta)
+  if (from && LEAD_STAT_STATUSES.has(from) && typeof next[from] === 'number') next[from] = Math.max(0, next[from] - 1)
+  if (to && LEAD_STAT_STATUSES.has(to) && typeof next[to] === 'number') next[to] += 1
+  return { ...old, data: next }
 }
 
+function findCachedLead(queryClient, projectId, leadId) {
+  for (const [, data] of queryClient.getQueriesData({ queryKey: leadListsKey(projectId) })) {
+    const hit = data?.data?.find?.((l) => leadIdOf(l) === leadId)
+    if (hit) return hit
+  }
+  return queryClient.getQueryData(queryKeys.leads.detail(leadId))?.data ?? null
+}
+
+const leadInvalidations = (projectId, leadId) => [
+  queryKeys.leads.all(projectId),
+  queryKeys.leads.stats(projectId),
+  ...(leadId ? [queryKeys.leads.detail(leadId)] : []),
+]
+
+/** mutate(payload): the row shows at once (faded, with a temp_ id) and becomes the saved lead when the server answers. */
+export function useCreateLead(projectId) {
+  const mutation = useOptimisticMutation({
+    mutationFn: ({ _tempId, ...payload }) => apiService.createLead(projectId, payload),
+    optimistic: {
+      group: () => `leads:${projectId}`,
+      entity: (vars) => `lead:${vars._tempId}`,
+      patches: (vars) => {
+        const now = new Date().toISOString()
+        const temp = { status: 'new', priority: 'medium', ...vars, _id: vars._tempId, id: vars._tempId, createdAt: now, updatedAt: now, _pending: true }
+        delete temp._tempId
+        return [
+          {
+            // Only first pages get the new row (that is where a new lead shows by default); other pages just refetch.
+            queryKey: leadListsKey(projectId),
+            update: (old) => {
+              if (!Array.isArray(old?.data)) return old
+              return {
+                ...old,
+                data: (old?.pagination?.page ?? 1) === 1 ? [temp, ...old.data] : old.data,
+                pagination: old.pagination ? { ...old.pagination, total: (old.pagination.total ?? 0) + 1 } : old.pagination,
+              }
+            },
+          },
+          { queryKey: queryKeys.leads.stats(projectId), exact: true, update: (old) => patchLeadStats(old, null, temp.status, 1) },
+        ]
+      },
+      reconcile: (res, vars, queryClient) => {
+        const lead = res?.data
+        if (!lead) return
+        queryClient.setQueriesData({ queryKey: leadListsKey(projectId) }, (old) => (
+          Array.isArray(old?.data) ? { ...old, data: old.data.map((l) => (leadIdOf(l) === vars._tempId ? lead : l)) } : old
+        ))
+      },
+      invalidate: () => leadInvalidations(projectId),
+      errorMessage: (vars) => `Couldn't add ${vars.name || 'the lead'}.`,
+    },
+  })
+  return {
+    ...mutation,
+    mutate: (payload, opts) => mutation.mutate({ ...payload, _tempId: makeTempId() }, opts),
+    mutateAsync: (payload, opts) => mutation.mutateAsync({ ...payload, _tempId: makeTempId() }, opts),
+  }
+}
+
+/** mutate({ leadId, updates }) */
 export function useUpdateLead(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
+  return useOptimisticMutation({
     mutationFn: ({ leadId, updates }) => apiService.updateLead(leadId, updates),
-    onSuccess: (_data, { leadId }) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.leads.all(projectId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.leads.stats(projectId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.leads.detail(leadId) })
+    // Last click wins per lead: two quick status changes are sent in order.
+    scope: { id: `lead-update:${projectId}` },
+    optimistic: {
+      group: () => `leads:${projectId}`,
+      // Per field set: a failed rename still says so when a note was added right after it.
+      entity: ({ leadId, updates }) => `lead:${leadId}:${Object.keys(updates || {}).sort()}`,
+      patches: ({ leadId, updates }) => {
+        const { note, ...fields } = updates || {}
+        const before = findCachedLead(queryClient, projectId, leadId)
+        const merge = (lead) => (leadIdOf(lead) === leadId ? { ...lead, ...fields } : lead)
+        const patches = [
+          { queryKey: leadListsKey(projectId), update: (old) => (Array.isArray(old?.data) ? { ...old, data: old.data.map(merge) } : old) },
+          { queryKey: queryKeys.leads.detail(leadId), exact: true, update: (old) => (old?.data ? { ...old, data: merge(old.data) } : old) },
+        ]
+        if (fields.status && before?.status && fields.status !== before.status) {
+          patches.push({ queryKey: queryKeys.leads.stats(projectId), exact: true, update: (old) => patchLeadStats(old, before.status, fields.status) })
+        }
+        return patches
+      },
+      reconcile: (res, { leadId }, qc) => {
+        const lead = res?.data
+        if (!lead || leadIdOf(lead) !== leadId) return
+        qc.setQueriesData({ queryKey: leadListsKey(projectId) }, (old) => (
+          Array.isArray(old?.data) ? { ...old, data: old.data.map((l) => (leadIdOf(l) === leadId ? { ...l, ...lead } : l)) } : old
+        ))
+        qc.setQueryData(queryKeys.leads.detail(leadId), (old) => (old?.data ? { ...old, data: { ...old.data, ...lead } } : old))
+      },
+      invalidate: ({ leadId }) => leadInvalidations(projectId, leadId),
+      errorMessage: "Couldn't update the lead.",
     },
   })
 }
 
+/** Removed at once; the request is held for 5 s behind an Undo toast (several deletes share one toast). */
 export function useDeleteLead(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
+  return useOptimisticMutation({
     mutationFn: (leadId) => apiService.deleteLead(leadId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.leads.all(projectId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.leads.stats(projectId) })
+    optimistic: {
+      group: () => `leads:${projectId}`,
+      entity: (leadId) => `lead:${leadId}`,
+      patches: (leadId) => {
+        const before = findCachedLead(queryClient, projectId, leadId)
+        return [
+          {
+            queryKey: leadListsKey(projectId),
+            update: (old) => {
+              if (!Array.isArray(old?.data) || !old.data.some((l) => leadIdOf(l) === leadId)) return old
+              return {
+                ...old,
+                data: old.data.filter((l) => leadIdOf(l) !== leadId),
+                pagination: old.pagination ? { ...old.pagination, total: Math.max(0, (old.pagination.total ?? 1) - 1) } : old.pagination,
+              }
+            },
+          },
+          { queryKey: queryKeys.leads.stats(projectId), exact: true, update: (old) => patchLeadStats(old, before?.status, null, -1) },
+        ]
+      },
+      undo: { group: () => `leads-delete:${projectId}`, message: (n) => (n === 1 ? 'Lead deleted' : `${n} leads deleted`) },
+      invalidate: () => leadInvalidations(projectId),
+      errorMessage: "Couldn't delete the lead.",
     },
   })
 }

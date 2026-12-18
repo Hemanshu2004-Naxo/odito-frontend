@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { Check, FileWarning, Sparkles, TrendingUp, Users, MousePointer2, Files, Link2, Star } from "lucide-react"
+import { Check, FileWarning, Sparkles, TrendingUp, Users, MousePointer2, Files, Link2, Star, Loader2, RotateCw } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { StatBox, StatGrid } from "@/components/ui/stat-box"
 import { TONE_CLASSES, TONE_LABEL, changeTextClass, scoreTone } from "@/lib/score-tone"
 import { cn } from "@/lib/utils"
@@ -14,7 +15,8 @@ import { formatCompact, formatInt, toneVar } from "./homeData"
 function linkingDelta(last30) {
   if (!last30 || (last30.new === null && last30.lost === null)) return "Referring domains"
   if (!last30.new && !last30.lost) return "No change in 30 days"
-  return `+${formatInt(last30.new ?? 0)} new · −${formatInt(last30.lost ?? 0)} lost`
+  // Always the last 30 days (the only window saved for it), whatever range the page shows: said so, so it never looks like a 7- or 90-day count.
+  return `+${formatInt(last30.new ?? 0)} new · −${formatInt(last30.lost ?? 0)} lost in 30 days`
 }
 
 /**
@@ -27,9 +29,22 @@ function linkingDelta(last30) {
 export function KeyHighlights(p) {
   return (
     <section aria-labelledby="kh" className="flex flex-col gap-3">
-      <h2 id="kh" className="m-0 text-[13px] font-bold uppercase text-text-faint" style={{ letterSpacing: "0.08em" }}>
-        Key highlights · {p.rangeLabel}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="kh" className="m-0 text-[13px] font-bold uppercase text-text-faint" style={{ letterSpacing: "0.08em" }}>
+          Key highlights · {p.rangeLabel}
+        </h2>
+        {p.recheck && (
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {p.recheck.error && <span role="alert" className="max-w-72 text-right text-xs text-poor-ink">{p.recheck.error}</span>}
+            <Button variant="outline" onClick={p.recheck.onClick} disabled={p.recheck.disabled} data-testid="highlights-quick-recheck"
+              title="Refresh SEO, Accessibility and AI Visibility without running a full audit. Does not use a manual recrawl credit.">
+              {p.recheck.busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCw aria-hidden="true" />}
+              {p.recheck.busy ? "Rechecking…" : "Quick recheck"}
+            </Button>
+          </span>
+        )}
+      </div>
+      {p.rangeNote ? <p className="-mt-1.5 m-0 text-[12px] text-text-faint" data-testid="highlights-range-note">{p.rangeNote}</p> : null}
       <StatGrid min={130} label="Key highlights">
         <StatBox label="Keywords in top 10" value={formatInt(p.top10)} icon={TrendingUp} accent="#0B1E4B" href="/app/organic-keywords"
           delta={p.keywords !== null ? `of ${formatInt(p.keywords)} ranking` : "No ranking data yet"} />

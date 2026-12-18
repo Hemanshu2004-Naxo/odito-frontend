@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import Link from "next/link"
 import { ChevronRight, Search, Sparkles } from "lucide-react"
 import { useIssueUrls } from "@/hooks/useDashboardQueries"
 import { usePageHeader } from "@/components/layout/page-header-context"
@@ -8,10 +9,11 @@ import { StatBox } from "@/components/ui/stat-box"
 import { ChoiceChip } from "@/components/ui/choice-chip"
 import { cn } from "@/lib/utils"
 import {
-  buildIssueRows, buildPageRows, categoriesOf, filterIssueRows, filterPageRows, pageNameFromUrl, pathOf, percentOf,
+  buildIssueRows, buildPageRows, categoriesOf, filterIssueRows, filterPageRows, pageIsAutoFixable, pageNameFromUrl, pathOf, percentOf,
   quickWin, severityStats,
 } from "./onPageModel"
 import RulesUpdatedNote from "./RulesUpdatedNote"
+import { askAgentHref } from "@/components/dashboard/agent/AskAgent"
 
 // Severity / who-fixes styles from the design reference ("SEO — On-Page issues"), on the shared tokens.
 export const SEV = {
@@ -22,10 +24,13 @@ export const SEV = {
 const WHO = {
   auto: { label: "Auto-fix", pill: "bg-indigo-surface text-indigo" },
   you: { label: "You", pill: "bg-teal-surface text-[#07657A] dark:text-teal-ink" },
+  update: { label: "Update plugin", pill: "bg-fair-surface text-fair-ink" },
 }
+// Where the owner downloads the newest Odito SEO Bridge (Settings -> Connected accounts -> WordPress).
+export const BRIDGE_UPDATE_HREF = "/app/settings/profile"
 const PAGE_STEP = 5
 const PAGES_SHOWN = 50
-const ISSUE_COLS = { gridTemplateColumns: "minmax(0,1fr) 110px 170px 110px 120px" }
+const ISSUE_COLS = { gridTemplateColumns: "minmax(0,1fr) 110px 170px 130px 120px" }
 const PAGE_COLS = { gridTemplateColumns: "minmax(0,1fr) 70px 70px 70px 90px" }
 
 /** Kept for existing imports: the reference's round filter chip. */
@@ -46,12 +51,54 @@ function SevPill({ severity }) {
   return <span className={cn("w-16 shrink-0 rounded-full py-1 text-center text-[11px] font-extrabold", s.pill)}>{s.label}</span>
 }
 
-function WhoPill({ who }) {
-  const w = WHO[who]
-  return <span className={cn("rounded-full px-[9px] py-1 text-[12px] font-bold", w.pill)}>{w.label}</span>
+function WhoPill({ who, label }) {
+  const w = WHO[who] || WHO.you
+  return <span className={cn("inline-block rounded-full px-[9px] py-1 text-[12px] font-bold leading-tight", w.pill)}>{label || w.label}</span>
 }
 
-function AffectedPages({ projectId, row, onOpen }) {
+/**
+ * One issue as the AI Agent receives it from "See how": the issue, its priority, type and pages. With `page` (one URL, and
+ * what the audit found there) the agent is asked about that page only.
+ */
+export function agentIssueOf(row, source, page = null) {
+  const found = page && (page.detected_value || page.issue_message) ? String(page.detected_value || page.issue_message) : ""
+  return {
+    source,
+    title: row.title,
+    id: row.code,
+    severity: SEV[row.severity]?.label,
+    area: row.category,
+    pages: row.urls,
+    pageCount: row.pages,
+    page: page?.url || undefined,
+    description: found || row.detail || row.raw?.description || "",
+    recommendation: row.raw?.recommendation || row.raw?.how_to_fix || "",
+  }
+}
+
+const SEE_HOW_PAGE = "inline-flex h-8 items-center rounded-[9px] border border-line-hover bg-card px-3 text-[12px] font-bold text-indigo hover:bg-indigo-surface focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40"
+
+/** "See how" for one page: opens the AI Agent about this issue on this page only. */
+function SeeHowPage({ row, page, source, className = SEE_HOW_PAGE }) {
+  return (
+    <Link href={askAgentHref(agentIssueOf(row, source, page))} className={className} data-testid="onpage-page-seehow"
+      aria-label={`See how to fix ${row.title} on ${pathOf(page.url)}: ask the AI Agent`}>
+      See how
+    </Link>
+  )
+}
+
+/** "Update Odito plugin to fix automatically": a link to where the newest Bridge is downloaded. */
+function UpdatePluginLink({ className, reason }) {
+  return (
+    <Link href={BRIDGE_UPDATE_HREF} title={reason || undefined} aria-label="Update Odito plugin to fix automatically"
+      className={cn("inline-flex h-9 items-center justify-center rounded-md border border-line bg-card px-2 text-[12px] font-bold text-foreground hover:border-line-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40", className)}>
+      Update plugin
+    </Link>
+  )
+}
+
+function AffectedPages({ projectId, row, onOpen, onFixWithAgent, agentBusy, toAgent = false, source }) {
   const { data, isLoading } = useIssueUrls(projectId, row.code)
   const [shown, setShown] = useState(PAGE_STEP)
   const list = useMemo(() => {
@@ -64,6 +111,11 @@ function AffectedPages({ projectId, row, onOpen }) {
     <div className="border-t border-line-row bg-row-hover pt-1.5 pr-[18px] pb-5 pl-[46px]">
       <div className="flex flex-col gap-2 pt-3.5">
         <span className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-text-faint">Affected pages</span>
+        {row.agentFix && row.whoReason && (
+          <p className="text-[13px] text-text-soft">
+            {row.whoReason}{row.who === "update" && <> <Link href={BRIDGE_UPDATE_HREF} className="font-bold text-indigo hover:text-indigo-hover">Get the update</Link></>}
+          </p>
+        )}
         {isLoading && list.length === 0 && <span className="text-[13px] text-text-faint">Loading pages…</span>}
         {list.slice(0, shown).map((p) => (
           <div key={p.url} className="flex flex-wrap items-center gap-2.5 rounded-control border border-line bg-card px-3 py-2.5">
@@ -73,10 +125,31 @@ function AffectedPages({ projectId, row, onOpen }) {
                 <span className="truncate text-[12px] text-text-soft">{String(p.detected_value || p.issue_message)}</span>
               )}
             </span>
-            <button type="button" onClick={() => onOpen(row.code, p.url)}
-              className="h-8 rounded-[9px] border border-line-hover bg-card px-3 text-[12px] font-bold text-indigo hover:bg-indigo-surface focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
-              {row.who === "auto" ? "Fix" : "View"}
-            </button>
+            {row.agentFix ? (
+              pageIsAutoFixable(row, p.url) ? (
+                <button type="button" onClick={() => onFixWithAgent?.(row.code, [p.url])} disabled={agentBusy}
+                  className="h-8 rounded-[9px] bg-indigo px-3 text-[12px] font-bold text-white hover:bg-indigo-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
+                  Fix with AI
+                </button>
+              ) : (
+                <span className="flex items-center gap-2">
+                  {row.pageVerdicts?.[p.url]?.reason && <span className="max-w-[260px] text-[12px] text-text-soft">{row.pageVerdicts[p.url].reason}</span>}
+                  <SeeHowPage row={row} page={p} source={source} />
+                </span>
+              )
+            ) : row.who === "auto" && toAgent ? (
+              <button type="button" onClick={() => onFixWithAgent(row.code, [p.url])} disabled={agentBusy}
+                className="h-8 rounded-[9px] bg-indigo px-3 text-[12px] font-bold text-white hover:bg-indigo-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
+                Fix with AI
+              </button>
+            ) : row.who === "auto" ? (
+              <button type="button" onClick={() => onOpen(row.code, p.url)}
+                className="h-8 rounded-[9px] border border-line-hover bg-card px-3 text-[12px] font-bold text-indigo hover:bg-indigo-surface focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
+                Fix
+              </button>
+            ) : (
+              <SeeHowPage row={row} page={p} source={source} />
+            )}
           </div>
         ))}
         {list.length > shown && (
@@ -89,9 +162,30 @@ function AffectedPages({ projectId, row, onOpen }) {
   )
 }
 
-function IssueRow({ row, totalPages, projectId, expanded, onToggle, onOpen }) {
+/** Steps for an issue Odito cannot fix on this site (e.g. the entity is printed by the theme): shown instead of a fix button. */
+function ManualSteps({ condition }) {
+  return (
+    <div className="mx-[18px] mb-3 rounded-control border border-line-subtle bg-card px-4 py-3" data-testid="manual-steps">
+      <p className="text-[13px] font-bold text-foreground">{condition.reason || "Odito cannot change this on your site."}</p>
+      {condition.manual?.length > 0 && (
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] text-text-soft">
+          {condition.manual.map((step, i) => <li key={i}>{step}</li>)}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+function IssueRow({ row, totalPages, projectId, expanded, onToggle, onOpen, onFixWithAgent, agentState, toAgent = false, condition = null, source }) {
   const pct = percentOf(row.pages, totalPages)
-  const auto = row.who === "auto"
+  // Not fixable by Odito on this site: the row is a manual one (its steps open in place), never "Fix".
+  const manualOnly = condition?.fixable === false
+  const auto = row.who === "auto" && !manualOnly
+  const opening = agentState?.pending && agentState.code === row.code
+  // "Fix with AI" opens the AI Agent only for an issue the agent can fix (its capability list); another auto-fix issue
+  // keeps its "Fix" on the issue page. "See how" (an issue the owner fixes) asks the AI Agent how, for this issue's pages.
+  const onPrimary = () => (toAgent ? onFixWithAgent(row.code) : onOpen(row.code))
+  const needsDetails = auto && toAgent && condition?.needsInput
   return (
     <div className="border-t border-line-row">
       <div className={cn("grid items-center gap-3 px-[18px] py-3 transition-colors hover:bg-row-hover", expanded && "bg-row-hover")} style={ISSUE_COLS}>
@@ -108,24 +202,39 @@ function IssueRow({ row, totalPages, projectId, expanded, onToggle, onOpen }) {
           <span className="text-[13px]"><strong>{row.pages.toLocaleString("en-US")}</strong> <span className="text-text-faint">of {totalPages.toLocaleString("en-US")} · {pct}%</span></span>
           <span className="block h-[5px] rounded-[3px] bg-meter-track"><span className={cn("block h-[5px] rounded-[3px]", SEV[row.severity].bar)} style={{ width: `${pct}%` }} /></span>
         </span>
-        <span><WhoPill who={row.who} /></span>
-        <button
-          type="button"
-          onClick={() => (auto ? onOpen(row.code) : onToggle())}
-          className={cn(
-            "h-9 rounded-md text-[12px] font-bold focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40",
-            auto ? "bg-indigo text-white hover:bg-indigo-hover" : "border border-line bg-card text-foreground hover:border-line-hover"
-          )}
-        >
-          {auto ? "Fix with AI" : expanded ? "Close" : "See how"}
-        </button>
+        <span title={(manualOnly ? condition.reason : row.whoReason) || undefined}><WhoPill who={manualOnly ? "you" : row.who} label={manualOnly ? undefined : row.whoLabel} /></span>
+        {row.who === "update" ? (
+          <UpdatePluginLink reason={row.whoReason} />
+        ) : !auto ? (
+          <Link href={askAgentHref(agentIssueOf(row, source))} data-testid="onpage-issue-seehow"
+            aria-label={`See how to fix ${row.title}: ask the AI Agent`}
+            className="inline-flex min-h-9 items-center justify-center rounded-md border border-line bg-card text-[12px] font-bold leading-tight text-foreground hover:border-line-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
+            See how
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={onPrimary}
+            disabled={opening}
+            aria-busy={opening || undefined}
+            aria-label={needsDetails ? "Fix with AI (needs your business details)" : undefined}
+            className={cn(
+              "min-h-9 rounded-md text-[12px] font-bold leading-tight focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40",
+              needsDetails && "py-1",
+              "bg-indigo text-white hover:bg-indigo-hover"
+            )}
+          >
+            {opening ? "Opening…" : toAgent ? (needsDetails ? <span className="flex flex-col items-center"><span>Fix with AI</span><span className="text-[10px] font-semibold opacity-90">needs your details</span></span> : "Fix with AI") : "Fix"}
+          </button>
+        )}
       </div>
-      {expanded && <AffectedPages projectId={projectId} row={row} onOpen={onOpen} />}
+      {expanded && manualOnly && <ManualSteps condition={condition} />}
+      {expanded && <AffectedPages projectId={projectId} row={row} onOpen={onOpen} onFixWithAgent={onFixWithAgent} agentBusy={!!agentState?.pending} toAgent={toAgent} source={source} />}
     </div>
   )
 }
 
-function PageRow({ page, expanded, onToggle, onOpen }) {
+function PageRow({ page, expanded, onToggle, onOpen, onFixWithAgent, agentBusy, canAgent = () => false, conditionOf = () => null, source }) {
   return (
     <div className="border-t border-line-row">
       <button type="button" onClick={onToggle} aria-expanded={expanded}
@@ -151,11 +260,24 @@ function PageRow({ page, expanded, onToggle, onOpen }) {
                 <span className="text-[14px] font-bold">{q.title}</span>
                 {q.detail && <span className="text-[12px] text-text-soft">{q.detail}</span>}
               </span>
-              <WhoPill who={q.who} />
-              <button type="button" onClick={() => onOpen(q.code, page.url)}
-                className="h-8 rounded-[9px] bg-ink px-3 text-[12px] font-bold text-white hover:bg-ink-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
-                {q.who === "auto" ? "Fix with AI" : "See how"}
-              </button>
+              {(() => {
+                // Author & schema rows answer per page: this page may be on an editor Odito does not fix.
+                const pageWho = (q.agentFix && q.who === "auto" && !pageIsAutoFixable(q, page.url)) || conditionOf(q.code)?.fixable === false ? "you" : q.who
+                if (pageWho === "update") return <><WhoPill who="update" /><UpdatePluginLink className="h-8" reason={q.whoReason} /></>
+                const toAgent = pageWho === "auto" && canAgent(q)
+                if (pageWho !== "auto") {
+                  return <><WhoPill who={pageWho} /><SeeHowPage row={q} page={{ url: page.url }} source={source} className="inline-flex h-8 items-center rounded-[9px] bg-ink px-3 text-[12px] font-bold text-white hover:bg-ink-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40" /></>
+                }
+                return (
+                  <>
+                    <WhoPill who={pageWho} />
+                    <button type="button" onClick={() => (toAgent ? onFixWithAgent?.(q.code, [page.url]) : onOpen(q.code, page.url))} disabled={toAgent && agentBusy}
+                      className="h-8 rounded-[9px] bg-ink px-3 text-[12px] font-bold text-white hover:bg-ink-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
+                      {toAgent ? "Fix with AI" : "Fix"}
+                    </button>
+                  </>
+                )
+              })()}
             </div>
           ))}
         </div>
@@ -175,10 +297,19 @@ const TABS = [["issue", "By issue"], ["page", "By page"]]
  *
  * @param {{ issues: any[], summary: any, projectId: string, autoFixIds: Set<string>, onOpenIssue: (code: string, url?: string) => void,
  *   error?: any, title?: string, crumb?: string, crumbHref?: string, emptyMessage?: string, auditLabel?: string|null, headerActions?: React.ReactNode,
- *   rulesNotice?: { version: string, date: string, summary: string, pagesNeedingRecrawl: number, pagesTotal: number }|null }} props
+ *   rulesNotice?: { version: string, date: string, summary: string, pagesNeedingRecrawl: number, pagesTotal: number }|null,
+ *   whoOverrides?: Record<string, object>|null, agentFixIds?: Set<string>|null, onFixWithAgent?: (code: string, urls?: string[]) => void,
+ *   agentFixState?: { code: string|null, pending: boolean, error: string|null }|null, onDismissRulesNotice?: () => void }} props
+ * `whoOverrides` / `agentFixIds`: the author & schema issues, whose "Who fixes" depends on the site (server answer);
+ * `onFixWithAgent` + `agentIssueCodes`: "Fix with AI" (the whole issue or one page) opens the AI Agent ONLY for an issue the
+ * agent can fix (`agentIssueCodes`, from GET /agent/capabilities) or an author & schema issue. Every other auto-fix issue
+ * shows "Fix" and opens the issue page (its own fix there); nothing is sent to an agent that could only refuse it.
  * `crumbHref`: the last breadcrumb is a link to a parent (Accessibility: "Site audit") instead of the bold current page.
  */
-export default function OnPageIssuesView({ issues, summary, projectId, autoFixIds, onOpenIssue, error, title = "On-Page issues", crumb = "On-Page", crumbHref = null, emptyMessage = "No on-page issues found. Your site looks great!", auditLabel = null, headerActions = null, rulesNotice = null }) {
+export default function OnPageIssuesView({ issues, summary, projectId, autoFixIds, onOpenIssue, error, title = "On-Page issues", crumb = "On-Page", crumbHref = null, emptyMessage = "No on-page issues found. Your site looks great!", auditLabel = null, headerActions = null, rulesNotice = null, whoOverrides = null, agentFixIds = null, agentIssueCodes = null, agentConditions = null, onFixWithAgent = null, agentFixState = null, onDismissRulesNotice = null }) {
+  // An issue goes to the agent only when the agent can fix it (its capability list) or it is an author & schema issue.
+  const canAgent = (row) => !!onFixWithAgent && (row?.agentFix === true || !!agentIssueCodes?.has(row?.code))
+  const source = title.replace(/ issues$/i, "") // "On-Page", "Accessibility": named in the AI Agent message
   const [view, setView] = useState("issue")
   const [severity, setSeverity] = useState("all")
   const [category, setCategory] = useState("all")
@@ -188,7 +319,7 @@ export default function OnPageIssuesView({ issues, summary, projectId, autoFixId
   const [pagesShown, setPagesShown] = useState(PAGES_SHOWN)
 
   const totalPages = summary?.total_pages_analyzed ?? 0
-  const rows = useMemo(() => buildIssueRows(issues, autoFixIds), [issues, autoFixIds])
+  const rows = useMemo(() => buildIssueRows(issues, autoFixIds, { overrides: whoOverrides, agentFixIds }), [issues, autoFixIds, whoOverrides, agentFixIds])
   const stats = useMemo(() => severityStats(rows, totalPages), [rows, totalPages])
   const win = useMemo(() => quickWin(rows), [rows])
   const cats = useMemo(() => categoriesOf(rows), [rows])
@@ -232,7 +363,11 @@ export default function OnPageIssuesView({ issues, summary, projectId, autoFixId
         ))}
       </div>
 
-      <RulesUpdatedNote notice={rulesNotice} />
+      <RulesUpdatedNote notice={rulesNotice} onDismiss={onDismissRulesNotice} />
+
+      {agentFixState?.error && (
+        <div role="alert" className="rounded-tile border border-poor-border bg-poor-surface px-4 py-3 text-[13px] text-poor-ink">{agentFixState.error}</div>
+      )}
 
       {win.count > 0 && (
         <div className="flex flex-wrap items-center gap-3.5 rounded-tile border border-info-border bg-info-surface px-4 py-3.5">
@@ -293,7 +428,7 @@ export default function OnPageIssuesView({ issues, summary, projectId, autoFixId
                 <span>Issue</span><span>Type</span><span>Pages affected</span><span>Who fixes</span><span />
               </div>
               {visibleRows.map((row) => (
-                <IssueRow key={row.key} row={row} totalPages={totalPages} projectId={projectId} expanded={expanded === row.key} onToggle={() => setExpanded((cur) => (cur === row.key ? null : row.key))} onOpen={onOpenIssue} />
+                <IssueRow key={row.key} row={row} totalPages={totalPages} projectId={projectId} expanded={expanded === row.key} onToggle={() => setExpanded((cur) => (cur === row.key ? null : row.key))} onOpen={onOpenIssue} onFixWithAgent={onFixWithAgent} agentState={agentFixState} toAgent={canAgent(row)} condition={agentConditions?.get(row.code) || null} source={source} />
               ))}
               {visibleRows.length === 0 && (
                 <div className="flex flex-col items-center gap-2 border-t border-line-row px-[18px] py-10 text-center">
@@ -316,7 +451,7 @@ export default function OnPageIssuesView({ issues, summary, projectId, autoFixId
                 <span>Page</span><span>High</span><span>Medium</span><span>Low</span><span>Total</span>
               </div>
               {visiblePages.slice(0, pagesShown).map((p) => (
-                <PageRow key={p.url} page={p} expanded={expanded === p.url} onToggle={() => setExpanded((cur) => (cur === p.url ? null : p.url))} onOpen={onOpenIssue} />
+                <PageRow key={p.url} page={p} expanded={expanded === p.url} onToggle={() => setExpanded((cur) => (cur === p.url ? null : p.url))} onOpen={onOpenIssue} onFixWithAgent={onFixWithAgent} agentBusy={!!agentFixState?.pending} canAgent={canAgent} conditionOf={(code) => agentConditions?.get(code) || null} source={source} />
               ))}
               {visiblePages.length > pagesShown && (
                 <button type="button" onClick={() => setPagesShown((n) => n + PAGES_SHOWN)} className="w-full border-t border-line-row py-3 text-[13px] font-bold text-indigo hover:text-indigo-hover">

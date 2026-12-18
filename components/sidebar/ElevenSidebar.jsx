@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useCallback } from "react"
+import { useEffect, useCallback, useRef } from "react"
 import { usePathname } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
@@ -18,6 +18,7 @@ import { WorkspaceSwitcher } from "./WorkspaceSwitcher"
 import { SidebarNav } from "./SidebarNav"
 import { SidebarFooter } from "./SidebarFooter"
 import { getSidebarGroups, getPrimaryNavItems } from "./sidebar-config"
+import { revealCurrentLink } from "./reveal-current-link"
 import { useIsCompactNav } from "@/hooks/use-mobile"
 import { useProject } from "@/contexts/ProjectContext"
 
@@ -73,6 +74,14 @@ export function ElevenSidebar({ user }) {
 
   const collapsed = !isMobile && isCollapsed
 
+  // Bring the current page's link (and its group heading) into view: on Google data pages it is below the fold otherwise.
+  // Runs again when the drawer opens or the rail collapses, since both re-lay the list. One frame later so the drawer has mounted.
+  const scrollRef = useRef(null)
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => revealCurrentLink(scrollRef.current))
+    return () => cancelAnimationFrame(frame)
+  }, [pathname, collapsed, isMobileOpen])
+
   // Design reference: 20px × 14px padding, 18px between logo row, project card, links and footer.
   const sidebarContent = (
     <div className={`flex h-full flex-col gap-[18px] py-5 ${collapsed ? "px-0" : "px-3.5"}`}>
@@ -82,8 +91,8 @@ export function ElevenSidebar({ user }) {
         <WorkspaceSwitcher isCollapsed={collapsed} />
       </div>
 
-      {/* Scrollable middle: Navigation */}
-      <div className="eleven-sidebar-scroll scrollbar-hidden -mx-1 flex-1 overflow-y-auto overflow-x-hidden px-1">
+      {/* Scrollable middle: Navigation (thin scrollbar so it is clear there are more links below) */}
+      <div ref={scrollRef} className="eleven-sidebar-scroll scrollbar-thin -mx-1 flex-1 overflow-y-auto overflow-x-hidden px-1">
         <SidebarNav primaryItems={primaryItems} groups={groups} isCollapsed={collapsed} />
       </div>
 

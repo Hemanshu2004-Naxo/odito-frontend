@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { CheckCircle } from "lucide-react";
@@ -200,11 +201,15 @@ function EmailVerificationContent() {
           {/* Brand Logo */}
           <div className="relative z-10">
             <Link href="/">
-              <img 
-                src="/logo/odito-logo-on-dark.png" 
-                alt="Odito AI" 
-                className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
-              />
+              <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="182px"
+              loading="eager"
+              className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
+            />
             </Link>
           </div>
           
@@ -256,11 +261,15 @@ function EmailVerificationContent() {
           {/* Mobile Brand Header (Hidden on Desktop) */}
           <div className="lg:hidden absolute top-8 left-8">
             <Link href="/">
-              <img 
-                src="/logo/odito-logo-on-dark.png" 
-                alt="Odito AI" 
-                className="h-12 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
-              />
+              <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="136px"
+              loading="eager"
+              className="h-12 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
+            />
             </Link>
           </div>
           

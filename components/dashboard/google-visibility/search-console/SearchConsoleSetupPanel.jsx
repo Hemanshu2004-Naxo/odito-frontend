@@ -52,13 +52,17 @@ export default function SearchConsoleSetupPanel({
     )
   }
 
-  // Multiple properties, none chosen yet (the single-property case
-  // auto-selects before this component would need to show a picker).
-  if (sites.length > 1) {
-    return (
+  // One or more properties, none chosen yet. Choosing is always the user's click (it starts the first sync), so a single
+  // property is shown as a one-item choice too: without it the page rendered nothing.
+  const single = sites.length === 1
+  return (
       <Card className="p-6">
-        <h3 className="text-sm font-semibold">Select a Search Console property</h3>
-        <p className="text-xs text-muted-foreground mt-0.5">Choose which verified property to show on this page.</p>
+        <h3 className="text-sm font-semibold">{single ? 'Use this Search Console property' : 'Select a Search Console property'}</h3>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          {single
+            ? 'This is the verified property on the connected Google account. Choose it to load its search data.'
+            : 'Choose which verified property to show on this page.'}
+        </p>
         <div className="mt-4 space-y-2">
           {sites.map((site) => (
             <button
@@ -78,8 +82,5 @@ export default function SearchConsoleSetupPanel({
           ))}
         </div>
       </Card>
-    )
-  }
-
-  return null
+  )
 }

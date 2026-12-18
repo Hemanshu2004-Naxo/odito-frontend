@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Check, Zap } from "lucide-react";
 
 export default function DashboardPreview() {
@@ -42,10 +43,14 @@ export default function DashboardPreview() {
 
             <div className="relative group">
               <div className="absolute -inset-1 bg-gradient-to-r from-primary via-secondary to-primary rounded-3xl blur opacity-20 group-hover:opacity-40 transition duration-1000"></div>
-              <img 
-                alt="High-fidelity dashboard mockup" 
-                className="relative rounded-2xl border border-outline-variant/30 w-full" 
+              <Image
+                alt="High-fidelity dashboard mockup"
+                className="relative rounded-2xl border border-outline-variant/30 w-full h-auto"
                 src="https://lh3.googleusercontent.com/aida-public/AB6AXuD5SMi1E6WerZdhyjjd2_pYrS5eV1F2Ig6XUmmOQSXxfg8Isf85mEqANbWfyBcrkn5KFHYqv7RBqrQBwC0ABu5DfiQv4P1PkvzZrDgqmShO65E81zbiHOLSMykVvBbxW-k6crypXAE-4uEK3U6Ig4Fd_kyVRPfaoWmc1mrKdQcz8hZZ5sHalbvcQLasFzDZfQT9sqIQ53QaQ7yHhoFbNRx6iq5S_xhT_uP76PN8QXpPiqFtrMNMhVmFFKDBf2V39gZuZLhGrW1V6Jo"
+                width={512}
+                height={512}
+                sizes="(min-width: 1280px) 520px, (min-width: 1024px) 40vw, 90vw"
+                loading="lazy"
               />
               
               {/* Floating UI Chip */}

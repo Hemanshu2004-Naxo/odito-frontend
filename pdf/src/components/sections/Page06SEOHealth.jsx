@@ -68,18 +68,13 @@ export default function Page06SEOHealth({ projectId }) {
           markReady();
         }, 25000); // 25 second timeout
         
+        // The server-side renderer injects a token; in a browser the session cookie is used (security step 6).
         const token = localStorage.getItem('token');
-        
-        if (!token) {
-          clearTimeout(timeoutId);
-          setError('Authentication required - please login again');
-          setLoading(false);
-          return;
-        }
-        
+
         const response = await fetch(`${API_BASE_URL}/pdf/${projectId}/cover`, {
+          credentials: 'include',
           headers: {
-            'Authorization': `Bearer ${token}`,
+            ...(token && { Authorization: `Bearer ${token}` }),
             'Content-Type': 'application/json'
           }
         });

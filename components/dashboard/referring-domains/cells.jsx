@@ -33,7 +33,7 @@ export function DomainCell({ row }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       {/* eslint-disable-next-line @next/next/no-img-element -- a 16px favicon from Google's service */}
-      <img src={faviconUrl(row.domain)} alt="" width={16} height={16} className="size-4 shrink-0 rounded-sm" loading="lazy" />
+      <img src={faviconUrl(row.domain)} alt="" width={16} height={16} className="size-4 shrink-0 rounded-sm" loading="lazy" decoding="async" />
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
           <a

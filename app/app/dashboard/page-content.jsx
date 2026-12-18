@@ -210,6 +210,8 @@ export default function DashboardPageContent() {
   // ── page header (reference: "Dashboard" + "Audit #1 · Oct 21, 2026 · 20 pages crawled" + date range) ──
   const auditDate = longDate(latestRun?.completedAt ?? project?.last_scraped_at)
   const subtitle = [latestRun?.auditNumber ? `Audit #${latestRun.auditNumber}` : null, auditDate, isNum(pagesCrawled) ? `${pagesCrawled} pages crawled` : null].filter(Boolean).join(" · ")
+  // Quick recheck also sits above the Google reviews card (Key highlights heading row): the free recheck, no recrawl credit.
+  const recheckDisabled = isVerifying || !projectId || activeProject?.crawl_status === "running"
   const header = useMemo(() => ({
     title: "Dashboard",
     size: "dashboard",
@@ -260,11 +262,13 @@ export default function DashboardPageContent() {
   return (
     <div className="flex flex-col gap-6">
       <KeyHighlights rangeLabel={rangeLabel}
+        recheck={{ onClick: startQuickRecheck, busy: isVerifying, error: verifyError, disabled: recheckDisabled }}
         top10={vm.positions.top10?.count ?? null} keywords={vm.kpis.keywords}
         traffic={vm.kpis.traffic} trafficDelta={organicDelta("etv", vm.kpis.traffic, "home-traffic-delta")}
         clicks={clicks} clicksChange={gscOn ? halfOverHalf(gscSeries, "clicks") : null}
         pagesCrawled={pagesCrawled} linkingSites={vm.kpis.referringDomains} last30={hub.last30?.data ?? null}
-        rating={avgRating} reviews={reviewsTotal} />
+        rating={avgRating} reviews={reviewsTotal}
+        rangeNote={!gscOn && !gaOn && !gbpOn ? "The 7 / 30 / 90 days range changes the Search Console, Analytics and Business Profile figures and the traffic change. None of them is connected yet, so these numbers stay the same; audit numbers always come from the latest audit." : null} />
 
       <AreaSummary areas={areas} generatedFrom={auditDate ? `From audit${latestRun?.auditNumber ? ` #${latestRun.auditNumber}` : ""} (${auditDate}) and your connected Google accounts.` : null} />
 
@@ -309,9 +313,9 @@ export default function DashboardPageContent() {
 
       <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))" }}>
         <HeroCard firstName={user?.firstName ?? null} score={seoHealth}
-          pillars={[{ label: "SEO health", score: seoHealth }, { label: "AI search readiness", score: aiVisibility }, { label: "Performance", score: performance }, { label: "Technical health", score: technical }]}
+          pillars={[{ label: "SEO health", score: seoHealth, href: "/app/onpage" }, { label: "AI search readiness", score: aiVisibility, href: "/app/aiso" }, { label: "Performance", score: performance, href: "/app/pagespeed" }, { label: "Technical health", score: technical, href: "/app/technicalchecks" }]}
           onRecheck={startQuickRecheck} rechecking={isVerifying} recheckError={verifyError}
-          recheckDisabled={isVerifying || !projectId || activeProject?.crawl_status === "running"} />
+          recheckDisabled={recheckDisabled} />
         <StartHere items={startHereItems({ fixFirst: hub.issues?.issues ?? [], mobileSpeed: mobileScore, bots, geo: geoScore })} totalIssues={totalIssues} />
       </div>
 

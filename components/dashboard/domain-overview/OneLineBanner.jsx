@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import { Sparkles } from "lucide-react"
-import { Skel } from "./SectionState"
 
 /**
  * "In one line": the page's headline — which way Google traffic is going and the single biggest fix — with a button to that fix.
@@ -24,7 +23,7 @@ export default function OneLineBanner({ line, loading }) {
         {line ? (
           <p className="m-0 text-[16px] leading-[1.5] text-white" data-testid="do-one-line-text">{line.text}</p>
         ) : (
-          <div className="mt-1.5 space-y-1.5"><Skel className="h-4 w-full bg-white/15" /><Skel className="h-4 w-2/3 bg-white/15" /></div>
+          <div className="mt-1.5 space-y-1.5" aria-hidden><div className="h-4 w-full animate-pulse rounded bg-white/15 motion-reduce:animate-none" /><div className="h-4 w-2/3 animate-pulse rounded bg-white/15 motion-reduce:animate-none" /></div>
         )}
       </div>
       {line?.cta ? (

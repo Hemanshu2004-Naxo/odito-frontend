@@ -8,6 +8,7 @@ import { useAgentConversations, useAgentConversation, useAgentChanges, useAgentL
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
 import {
   isActiveRun, runTitle, runMeta, groupRunsByDay, greeting, SUGGESTION_CATEGORIES, SUGGESTION_TAGS, followUpsFor, NEXT_ONE,
+  canChangeSite, fixSuggestionText, MANUAL_FIX_TEXT, ASK_MAX,
 } from '@/lib/agent/agentView'
 import AgentShell from './AgentShell'
 import AgentConversation from './AgentConversation'
@@ -132,6 +133,8 @@ export default function AgentChatPage() {
   const pathname = usePathname()
   const params = useSearchParams()
   const runId = params.get('run')
+  // `?ask=<message>` (a "How to fix" button elsewhere in the app): a new chat that sends the message at once.
+  const ask = runId ? null : (params.get('ask') || '').trim().slice(0, ASK_MAX) || null
   const [draft, setDraft] = useState('')
   const [maxProposals, setMaxProposals] = useState(3)
   const [query, setQuery] = useState('')
@@ -143,15 +146,15 @@ export default function AgentChatPage() {
     <AgentShell section="chat">
       {({ projectId, host, tools }) => (
         <ChatBody
-          {...{ projectId, host, tools, runId, draft, setDraft, maxProposals, setMaxProposals, query, setQuery, limit, setLimit, startError, setStartError, inputRef }}
-          openRun={(id) => router.push(id ? `${pathname}?run=${encodeURIComponent(id)}` : pathname)}
+          {...{ projectId, host, tools, runId, ask, draft, setDraft, maxProposals, setMaxProposals, query, setQuery, limit, setLimit, startError, setStartError, inputRef }}
+          openRun={(id, { replace = false } = {}) => router[replace ? 'replace' : 'push'](id ? `${pathname}?run=${encodeURIComponent(id)}` : pathname)}
         />
       )}
     </AgentShell>
   )
 }
 
-function ChatBody({ projectId, host, tools, runId, draft, setDraft, maxProposals, setMaxProposals, query, setQuery, limit, setLimit, startError, setStartError, inputRef, openRun }) {
+function ChatBody({ projectId, host, tools, runId, ask, draft, setDraft, maxProposals, setMaxProposals, query, setQuery, limit, setLimit, startError, setStartError, inputRef, openRun }) {
   const chatsQ = useAgentConversations(projectId, { page: 1, limit })
   const chatQ = useAgentConversation(projectId, runId)
   const openQ = useAgentChanges(projectId, { status: 'proposed', page: 1, limit: 50 })
@@ -191,7 +194,7 @@ function ChatBody({ projectId, host, tools, runId, draft, setDraft, maxProposals
   const conn = tools?.connections
   const uses = ['Site audit', conn?.wordpress?.connected && 'WordPress', conn?.wix?.connected && 'Wix', conn?.searchConsole?.connected && 'Search Console', conn?.businessProfile?.connected && 'Reviews'].filter(Boolean)
 
-  const startTask = (task) => {
+  const startTask = (task, { fromAsk = false } = {}) => {
     setStartError(null)
     // In an open chat every message is a follow-up in it; on the home screen it starts a new chat.
     const followUp = runId && chatId ? { conversationId: chatId } : {}
@@ -200,16 +203,47 @@ function ChatBody({ projectId, host, tools, runId, draft, setDraft, maxProposals
         setDraft('')
         if (followUp.conversationId) return
         const id = res?.data?.run?.conversationId || res?.data?.runId
-        if (id) openRun(id)
+        // A "How to fix" chat replaces the ?ask= address, so Back never lands on it (and sends it) again.
+        if (id) openRun(id, { replace: fromAsk })
+        else if (fromAsk) openRun(null, { replace: true })
       },
-      onError: (e) => setStartError(agentErrorMessage(e)),
+      onError: (e) => { setStartError(agentErrorMessage(e)); if (fromAsk) openRun(null, { replace: true }) },
     })
   }
+  // Without WordPress + the Bridge (or a connected Wix site) a change request is refused before any work, so the Fix
+  // issues suggestions ask for the same fixes as step-by-step instructions the owner applies (never blocked).
+  const canChange = canChangeSite(tools)
   const send = () => {
     const t = draft.trim()
-    startTask(t === FIX_TEXT ? { kind: 'fix_issues', maxProposals } : { kind: 'custom', text: t, maxProposals })
+    if (t === FIX_TEXT) startTask(canChange ? { kind: 'fix_issues', maxProposals } : { kind: 'custom', text: MANUAL_FIX_TEXT, maxProposals })
+    else startTask({ kind: 'custom', text: t, maxProposals })
   }
-  const pick = (s) => { setDraft(s.kind === 'fix_issues' ? FIX_TEXT : s.prompt); requestAnimationFrame(() => inputRef.current?.focus()) }
+  const pick = (s) => {
+    setDraft(s.kind === 'fix_issues' ? (fixSuggestionText(s, canChange) ?? FIX_TEXT) : fixSuggestionText(s, canChange))
+    // The box can be above the fold on a small screen: bring it into view so the pick visibly lands somewhere.
+    requestAnimationFrame(() => { inputRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); inputRef.current?.focus({ preventScroll: true }) })
+  }
+
+  // A "How to fix" link: send its message once, as a new chat, then show that chat in place of the ?ask= address. The
+  // same message is not sent twice within a minute (a remount or a reload while it starts). A refusal leaves the
+  // message in the box with the reason.
+  // Sent one tick later and cancelled on cleanup: an effect that React runs twice (Strict Mode) sends only once, from
+  // the mount that stays, so the reply still opens the new chat.
+  useEffect(() => {
+    if (!ask || !projectId) return undefined
+    setDraft(ask) // shown at once, so the owner sees what is being sent while the chat starts
+    const timer = setTimeout(() => {
+      const key = `odito-agent-ask:${projectId}`
+      try {
+        const last = JSON.parse(sessionStorage.getItem(key) || 'null')
+        // Already sent: leave it in the box for the owner to send again on purpose.
+        if (last?.text === ask && Date.now() - last.at < 60_000) { setDraft(ask); openRun(null, { replace: true }); return }
+        sessionStorage.setItem(key, JSON.stringify({ text: ask, at: Date.now() }))
+      } catch { /* storage blocked: send anyway */ }
+      startTask({ kind: 'custom', text: ask, maxProposals }, { fromAsk: true })
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [ask, projectId]) // eslint-disable-line react-hooks/exhaustive-deps
   const composerProps = { value: draft, onChange: setDraft, onSend: send, sending: start.isPending, disabledReason: busyReason, error: startError, maxProposals, onMaxProposals: setMaxProposals, uses, ref: inputRef }
 
   return (

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildIssueRows, severityStats, quickWin, filterIssueRows, categoriesOf, buildPageRows, filterPageRows,
-  pageNameFromUrl, pathOf, normalizeSeverity, percentOf,
+  pageNameFromUrl, pathOf, normalizeSeverity, percentOf, agentRequestForIssue, AGENT_STEP_BY_STEP, AGENT_SITE_WIDE,
 } from './onPageModel'
 
 const issues = [
@@ -63,5 +63,32 @@ describe('onPageModel', () => {
   it('percentOf is safe with no pages', () => {
     expect(percentOf(5, 0)).toBe(0)
     expect(percentOf(161, 161)).toBe(100)
+  })
+})
+
+describe('agentRequestForIssue (Fix with AI -> the AI Agent)', () => {
+  it('names the issue and its pages, asks to approve first, one page at a time', () => {
+    const t = agentRequestForIssue({ title: 'Page Title Too Short', detail: 'Title too short: 25 characters (minimum: 30)', urls: ['https://a.com/', 'https://a.com/team/'], totalPages: 2 })
+    expect(t).toContain('"Page Title Too Short" (Title too short: 25 characters (minimum: 30))')
+    expect(t).toContain('Pages:\n• / (home page)\n• /team/')
+    expect(t).toContain('so I can approve it before anything changes')
+    expect(t).toContain(AGENT_STEP_BY_STEP)
+  })
+  it('one page: no step-by-step line; more pages than listed: "and N more"', () => {
+    expect(agentRequestForIssue({ title: 'Missing H1', urls: ['https://a.com/x'], totalPages: 1 })).not.toContain(AGENT_STEP_BY_STEP)
+    const many = Array.from({ length: 30 }, (_, i) => `https://a.com/page-${i}`)
+    expect(agentRequestForIssue({ title: 'Missing H1', urls: many, totalPages: 30 })).toContain('• and 20 more')
+  })
+  it('a site-wide fix (BreadcrumbList) asks for ONE change for every page, never one at a time', () => {
+    const t = agentRequestForIssue({ title: 'BreadcrumbList Schema Missing', urls: ['https://a.com/blockchain', 'https://a.com/blog'], totalPages: 5, scope: 'site' })
+    expect(t).toContain(AGENT_SITE_WIDE)
+    expect(t).not.toContain(AGENT_STEP_BY_STEP)
+    expect(t).toContain('• and 3 more')
+  })
+  it('always fits the agent\'s 1,000-character limit', () => {
+    const long = Array.from({ length: 10 }, (_, i) => `https://a.com/${'very-long-segment-'.repeat(8)}${i}`)
+    const t = agentRequestForIssue({ title: 'Breadcrumb', detail: 'x'.repeat(300), urls: long, totalPages: 50 })
+    expect(t.length).toBeLessThanOrEqual(1000)
+    expect(t).toMatch(/• and \d+ more/)
   })
 })

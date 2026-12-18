@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({
   push: vi.fn(), replace: vi.fn(), search: "", params: { setId: "s1" },
   sets: null, set: null, approved: null,
   generate: { mutate: vi.fn(), isPending: false, error: null, reset: vi.fn() },
-  update: { mutateAsync: vi.fn() },
+  update: { mutate: vi.fn(), mutateAsync: vi.fn() },
   approve: { mutate: vi.fn(), isPending: false, error: null },
   discard: { mutate: vi.fn(), isPending: false, error: null },
   summary: null, run: null, runs: null, evidence: null, evidenceItem: null, history: null,
@@ -69,7 +69,7 @@ beforeEach(() => {
   h.push.mockReset(); h.replace.mockReset(); h.search = ""
   h.params = { setId: "s1" }
   h.generate = { mutate: vi.fn(), isPending: false, error: null, reset: vi.fn() }
-  h.update = { mutateAsync: vi.fn().mockResolvedValue({}) }
+  h.update = { mutate: vi.fn(), mutateAsync: vi.fn().mockResolvedValue({}) }
   h.approve = { mutate: vi.fn(), isPending: false, error: null }
   h.discard = { mutate: vi.fn(), isPending: false, error: null }
   h.start = { mutate: vi.fn(), isPending: false, error: null, reset: vi.fn() }
@@ -148,7 +148,7 @@ describe("question set detail: draft review", () => {
   test("disabling a question sends only { enabled } for that question to the server", async () => {
     render(withPageHeader(createElement(QuestionSetDetailContent)))
     fireEvent.click(screen.getAllByRole("switch")[0])
-    await waitFor(() => expect(h.update.mutateAsync).toHaveBeenCalledWith({ questionId: "q1", changes: { enabled: false } }))
+    await waitFor(() => expect(h.update.mutate).toHaveBeenCalledWith({ questionId: "q1", changes: { enabled: false } }))
   })
 
   test("editing: validates length, saves the new text, and shows the server's refusal while keeping what was typed", async () => {

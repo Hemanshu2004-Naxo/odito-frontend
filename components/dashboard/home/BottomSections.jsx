@@ -14,7 +14,7 @@ const ARC = 345.6 // length of the reference's half-circle gauge path
  * The reference's AI-written headline and letter grade have no source; the
  * line names the weakest pillar and the label is the score state.
  *
- * @param {{ firstName: string|null, score: number|null, pillars: Array<{ label: string, score: number|null }>,
+ * @param {{ firstName: string|null, score: number|null, pillars: Array<{ label: string, score: number|null, href?: string }>,
  *   onRecheck: () => void, recheckDisabled: boolean, rechecking: boolean, recheckError: string|null }} props
  */
 export function HeroCard({ firstName, score, pillars, onRecheck, recheckDisabled, rechecking, recheckError }) {
@@ -47,14 +47,24 @@ export function HeroCard({ firstName, score, pillars, onRecheck, recheckDisabled
           </div>
         </div>
         <ul className="m-0 flex min-w-[200px] flex-1 list-none flex-col gap-[11px] p-0">
-          {pillars.map((p) => (
-            <li key={p.label} className="flex flex-col gap-[5px]">
-              <div className="flex justify-between text-[13px]"><span className="text-[#D6D9E6]">{p.label}</span><span className="font-bold">{isNum(p.score) ? Math.round(p.score) : "—"}</span></div>
-              <div className="h-[7px] rounded-[4px] bg-white/10" aria-hidden="true">
-                <div className="h-[7px] rounded-[4px]" style={{ width: `${isNum(p.score) ? Math.max(2, p.score) : 0}%`, background: toneVar(p.score) }} />
-              </div>
-            </li>
-          ))}
+          {pillars.map((p) => {
+            const body = (
+              <>
+                <div className="flex justify-between text-[13px]"><span className="text-[#D6D9E6] group-hover:text-white group-hover:underline underline-offset-2">{p.label}</span><span className="font-bold">{isNum(p.score) ? Math.round(p.score) : "—"}</span></div>
+                <div className="h-[7px] rounded-[4px] bg-white/10" aria-hidden="true">
+                  <div className="h-[7px] rounded-[4px]" style={{ width: `${isNum(p.score) ? Math.max(2, p.score) : 0}%`, background: toneVar(p.score) }} />
+                </div>
+              </>
+            )
+            return (
+              <li key={p.label}>
+                {/* Each bar opens the page behind its score. */}
+                {p.href
+                  ? <Link href={p.href} className="group flex flex-col gap-[5px] rounded-[6px] text-inherit focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-white/60" aria-label={`${p.label} ${isNum(p.score) ? Math.round(p.score) : "not available"}: open details`}>{body}</Link>
+                  : <div className="flex flex-col gap-[5px]">{body}</div>}
+              </li>
+            )
+          })}
         </ul>
       </div>
       <div className="relative flex flex-wrap items-center gap-2.5">

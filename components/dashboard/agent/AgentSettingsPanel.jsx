@@ -53,7 +53,7 @@ export default function AgentSettingsPanel({ projectId }) {
   const policies = q.data?.data?.policies || []
   const onSet = (tool, mode) => {
     setError(null)
-    set.mutate({ tool, mode }, { onError: (e) => setError(agentErrorMessage(e)) })
+    set.mutate({ tool, mode }) // optimistic: a refusal rolls back and the app-wide toast offers Retry
   }
   const groups = [
     ['Changes to your website', policies.filter((p) => p.kind === 'propose')],
@@ -69,7 +69,7 @@ export default function AgentSettingsPanel({ projectId }) {
       {groups.map(([title, rows]) => rows.length > 0 && (
         <div key={title} className="pt-2">
           <h3 className="m-0 px-4 pb-1 text-[11px] font-extrabold uppercase tracking-[0.06em] text-text-faint">{title}</h3>
-          <ul className="m-0 list-none p-0">{rows.map((p) => <PolicyRow key={p.tool} policy={p} onSet={onSet} pending={set.isPending} />)}</ul>
+          <ul className="m-0 list-none p-0">{rows.map((p) => <PolicyRow key={p.tool} policy={p} onSet={onSet} pending={false} />)}</ul>
         </div>
       ))}
       {error && <p role="alert" className="m-0 px-4 py-2 text-[13px] font-bold text-poor-ink">{error}</p>}

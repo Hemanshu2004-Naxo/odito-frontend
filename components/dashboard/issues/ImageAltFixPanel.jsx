@@ -66,7 +66,7 @@ function ManualFixCard({ fix, src, pageUrl }) {
   return (
     <div className={CARD} data-testid="alt-manual-fix">
       <div className="flex items-start gap-3">
-        <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded bg-muted object-cover" data-testid="alt-manual-image" />
+        <img src={src} alt="" width={48} height={48} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded bg-muted object-cover" data-testid="alt-manual-image" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <h4 className="text-[13px] font-bold text-foreground" data-testid="alt-manual-title">{fix.title}</h4>
@@ -213,7 +213,7 @@ const ImageAltFixPanel = memo(function ImageAltFixPanel({ projectId, task, recom
               <button type="button" onClick={() => choose(it.src)} aria-pressed={selected === it.src} data-testid="alt-image-row"
                 className={`flex w-full items-center gap-3 rounded-lg border p-2 text-left transition-colors ${selected === it.src ? "border-[#7730ed] bg-[rgba(119,48,237,0.06)]" : "border-border hover:bg-accent"}`}>
                 {/* The person needs to SEE the image to describe it; it is loaded by their browser from their own site. */}
-                <img src={it.src} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded object-cover bg-muted" />
+                <img src={it.src} alt="" width={48} height={48} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded object-cover bg-muted" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12px] font-mono text-foreground" title={it.src}>{shortUrl(it.src)}</span>
                   <span className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -364,7 +364,7 @@ const ImageAltFixPanel = memo(function ImageAltFixPanel({ projectId, task, recom
               <h4 className={`${LABEL} mb-2`}>Exact change</h4>
               <div className="mb-2 flex items-center gap-3" data-testid="alt-change-image">
                 {/* The original image, so the person approves text against the picture it will describe. Loaded by their own browser. */}
-                <img src={selected} alt="" referrerPolicy="no-referrer" className="h-16 w-16 shrink-0 rounded object-cover bg-muted" />
+                <img src={selected} alt="" width={64} height={64} decoding="async" referrerPolicy="no-referrer" className="h-16 w-16 shrink-0 rounded object-cover bg-muted" />
                 <span className="min-w-0 break-all text-[11px] text-muted-foreground">{shortUrl(selected)}</span>
               </div>
               <table className="w-full text-left text-[12px]">

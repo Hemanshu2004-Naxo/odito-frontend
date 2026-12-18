@@ -97,7 +97,7 @@ function PostRow({ post, onEdit, onDelete }) {
       <span role="cell" className="flex min-w-0 items-center gap-3">
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt="" referrerPolicy="no-referrer" className="size-11 flex-none rounded-[10px] object-cover" />
+          <img src={image} alt="" width={44} height={44} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-11 flex-none rounded-[10px] object-cover" />
         ) : (
           <span aria-hidden className={cn("flex size-11 flex-none items-center justify-center rounded-[10px] text-white", t.tile)}><ImageIcon className="size-[18px]" /></span>
         )}

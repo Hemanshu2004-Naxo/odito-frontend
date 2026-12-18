@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import apiService from '@/lib/apiService'
+import { useOptimisticMutation, makeTempId } from '@/lib/optimistic/optimistic'
 import { useSocialAccountsStatus } from '@/hooks/useDashboardQueries'
 import { toAccountViewModels, accountsNeedingAttention } from '@/lib/socialMedia/accountViewModel'
 import {
@@ -455,26 +456,30 @@ function patchCachedPublication(queryClient, projectId, id, patch) {
 
 /**
  * `version` is the content version the reviewer SAW; the backend refuses a stale one (VERSION_MISMATCH). The post moves to its next state in
- * the cache at once (`nextState`, optimistic), the server's answer replaces it, and a failure rolls the cache back to what it was.
+ * the cache at once (`nextState`, optimistic, lib/optimistic), the server's answer replaces it, and a failure takes it off again. No app-wide
+ * toast: the approvals page says why it was refused, with its own Retry that re-reads the current version.
  */
 export function useApproveContent(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
+  const patchPublication = (id, patch) => (old) => (
+    old && Array.isArray(old.publications) ? { ...old, publications: old.publications.map((p) => (p.id === id ? patch(p) : p)) } : old
+  )
+  return useOptimisticMutation({
     mutationFn: ({ publicationId, version }) => apiService.approveSocialContent(projectId, publicationId, version),
-    onMutate: async ({ publicationId, nextState }) => {
-      if (!nextState) return { snapshot: null }
-      await queryClient.cancelQueries({ queryKey: publishingKey(projectId) })
-      const snapshot = patchCachedPublication(queryClient, projectId, publicationId, (p) => ({ ...p, approval: { ...(p.approval || {}), state: nextState, stage: nextState, needsChanges: false } }))
-      return { snapshot }
+    optimistic: {
+      group: () => `social-publishing:${projectId}`,
+      entity: ({ publicationId }) => `social-publication:${publicationId}`,
+      patches: ({ publicationId, nextState }) => (nextState ? [{
+        queryKey: publishingKey(projectId),
+        update: patchPublication(publicationId, (p) => ({ ...p, approval: { ...(p.approval || {}), state: nextState, stage: nextState, needsChanges: false } })),
+      }] : []),
+      reconcile: (res, { publicationId }) => {
+        const saved = res?.data?.publication
+        if (saved) queryClient.setQueriesData({ queryKey: publishingKey(projectId) }, patchPublication(publicationId, () => saved))
+      },
+      invalidate: () => [publishingKey(projectId)],
+      toast: false,
     },
-    onSuccess: (res, { publicationId }) => {
-      const saved = res?.data?.publication
-      if (saved) patchCachedPublication(queryClient, projectId, publicationId, () => saved)
-    },
-    onError: (_error, _vars, context) => {
-      for (const [key, data] of context?.snapshot || []) queryClient.setQueryData(key, data)
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: publishingKey(projectId) }),
   })
 }
 
@@ -648,49 +653,91 @@ function invalidateCatalogDerived(queryClient, projectId) {
   queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
 }
 
+// Optimistic product changes (lib/optimistic): the catalog shows them at once and a refusal rolls back with a Retry toast.
+const patchProductList = (fn) => (old) => (Array.isArray(old?.products) ? fn(old) : old)
+
+/**
+ * `fields`. The catalog shows a faded temp_ card at once; it becomes the saved product when the server answers (the
+ * form dialog still waits for the real id before it offers images).
+ */
 export function useCreateSocialProduct(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (fields) => apiService.createSocialProduct(projectId, fields),
-    onSuccess: (res) => {
-      const product = res?.data?.product
-      if (!product) return
-      queryClient.setQueryData(socialProductKey(projectId, product.id), product)
-      queryClient.setQueryData(socialProductsKey(projectId), (old) => (old ? { ...old, products: [...old.products, product], total: old.total + 1 } : old))
+  const mutation = useOptimisticMutation({
+    mutationFn: ({ _tempId, ...fields }) => apiService.createSocialProduct(projectId, fields),
+    optimistic: {
+      group: () => `social-products:${projectId}`,
+      entity: ({ _tempId }) => `social-product:${_tempId}`,
+      patches: ({ _tempId, ...fields }) => [{
+        queryKey: socialProductsKey(projectId),
+        exact: true,
+        update: patchProductList((old) => ({
+          ...old,
+          products: [...old.products, { status: 'active', ...fields, id: _tempId, images: [], primaryImageUrl: null, _pending: true }],
+          total: (old.total ?? old.products.length) + 1,
+        })),
+      }],
+      reconcile: (res, { _tempId }) => {
+        const product = res?.data?.product
+        if (!product) return
+        queryClient.setQueryData(socialProductKey(projectId, product.id), product)
+        queryClient.setQueryData(socialProductsKey(projectId), patchProductList((old) => ({ ...old, products: old.products.map((p) => (p.id === _tempId ? product : p)) })))
+      },
+      invalidate: () => [socialProductsKey(projectId)],
+      errorMessage: "Couldn't add the product.",
+      // The form dialog stays open and shows the error itself, and its Save button is the retry (a toast Retry could
+      // create the product behind the dialog's back and invite a duplicate).
+      toast: false,
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: socialProductsKey(projectId) })
-      invalidateCatalogDerived(queryClient, projectId)
-    },
+    onSettled: () => invalidateCatalogDerived(queryClient, projectId),
   })
+  return {
+    ...mutation,
+    mutate: (fields, opts) => mutation.mutate({ ...fields, _tempId: makeTempId() }, opts),
+    mutateAsync: (fields, opts) => mutation.mutateAsync({ ...fields, _tempId: makeTempId() }, opts),
+  }
 }
 
 /** `{ productId, fields }` */
 export function useUpdateSocialProduct(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
+  return useOptimisticMutation({
     mutationFn: ({ productId, fields }) => apiService.updateSocialProduct(projectId, productId, fields),
-    onSuccess: (res) => writeProduct(queryClient, projectId, res?.data?.product),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: socialProductsKey(projectId) })
-      invalidateCatalogDerived(queryClient, projectId)
+    scope: { id: `social-product-edit:${projectId}` },
+    optimistic: {
+      group: () => `social-products:${projectId}`,
+      entity: ({ productId }) => `social-product:${productId}`,
+      patches: ({ productId, fields }) => [
+        { queryKey: socialProductsKey(projectId), exact: true, update: patchProductList((old) => ({ ...old, products: old.products.map((p) => (p.id === productId ? { ...p, ...fields } : p)) })) },
+        { queryKey: socialProductKey(projectId, productId), exact: true, update: (old) => (old ? { ...old, ...fields } : old) },
+      ],
+      reconcile: (res) => writeProduct(queryClient, projectId, res?.data?.product),
+      invalidate: ({ productId }) => [socialProductsKey(projectId), socialProductKey(projectId, productId)],
+      errorMessage: "Couldn't save the product.",
+      toast: false, // shown in the still-open form dialog, whose Save button retries
     },
+    onSettled: () => invalidateCatalogDerived(queryClient, projectId),
   })
 }
 
-/** `productId` */
+/** `productId`. Gone from the catalog at once; sent after the 5 s Undo toast. */
 export function useDeleteSocialProduct(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
+  return useOptimisticMutation({
     mutationFn: (productId) => apiService.deleteSocialProduct(projectId, productId),
-    onSuccess: (_res, productId) => {
-      queryClient.removeQueries({ queryKey: socialProductKey(projectId, productId) })
-      queryClient.setQueryData(socialProductsKey(projectId), (old) => (old ? { ...old, products: old.products.filter((p) => p.id !== productId), total: Math.max(0, old.total - 1) } : old))
+    optimistic: {
+      group: () => `social-products:${projectId}`,
+      entity: (productId) => `social-product:${productId}`,
+      patches: (productId) => [{
+        queryKey: socialProductsKey(projectId),
+        exact: true,
+        update: patchProductList((old) => ({ ...old, products: old.products.filter((p) => p.id !== productId), total: Math.max(0, (old.total ?? old.products.length) - 1) })),
+      }],
+      undo: { group: () => `social-products-delete:${projectId}`, message: (n) => (n === 1 ? 'Product deleted' : `${n} products deleted`) },
+      reconcile: (_res, productId) => queryClient.removeQueries({ queryKey: socialProductKey(projectId, productId) }),
+      invalidate: () => [socialProductsKey(projectId)],
+      errorMessage: "Couldn't delete the product.",
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: socialProductsKey(projectId) })
-      invalidateCatalogDerived(queryClient, projectId)
-    },
+    onSettled: () => invalidateCatalogDerived(queryClient, projectId),
   })
 }
 
@@ -724,10 +771,29 @@ export function useUpdateSocialProductImage(projectId) {
   return useMutation(imageMutation(projectId, queryClient, ({ productId, mediaId, fields }) => apiService.updateSocialProductImage(projectId, productId, mediaId, fields)))
 }
 
-/** `{ productId, mediaIds, primaryMediaId? }` */
+/** `{ productId, mediaIds, primaryMediaId? }`. Optimistic: the images move at once; moves go out in order, the last one wins. */
 export function useReorderSocialProductImages(projectId) {
   const queryClient = useQueryClient()
-  return useMutation(imageMutation(projectId, queryClient, ({ productId, mediaIds, primaryMediaId }) => apiService.reorderSocialProductImages(projectId, productId, { mediaIds, primaryMediaId })))
+  const reorder = (images, mediaIds) => {
+    const byId = new Map(images.map((i) => [i.mediaId, i]))
+    const moved = mediaIds.map((id) => byId.get(id)).filter(Boolean)
+    return [...moved, ...images.filter((i) => !mediaIds.includes(i.mediaId))]
+  }
+  return useOptimisticMutation({
+    mutationFn: ({ productId, mediaIds, primaryMediaId }) => apiService.reorderSocialProductImages(projectId, productId, { mediaIds, primaryMediaId }),
+    scope: { id: `social-product-images:${projectId}` },
+    optimistic: {
+      group: ({ productId }) => `social-product-images:${projectId}:${productId}`,
+      patches: ({ productId, mediaIds }) => [{
+        queryKey: socialProductKey(projectId, productId),
+        exact: true,
+        update: (old) => (Array.isArray(old?.images) ? { ...old, images: reorder(old.images, mediaIds) } : old),
+      }],
+      reconcile: (res) => writeProduct(queryClient, projectId, res?.data?.product),
+      invalidate: ({ productId }) => [socialProductKey(projectId, productId)],
+      errorMessage: "Couldn't reorder the images.",
+    },
+  })
 }
 
 // ── AI strategy ──────────────────────────────────────────────────────────

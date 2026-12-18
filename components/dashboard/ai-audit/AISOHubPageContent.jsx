@@ -35,7 +35,7 @@ function BotsTable({ rows }) {
               <span className="flex items-center gap-2.5">
                 {b.logo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={encodeURI(b.logo)} alt="" width={30} height={30} className="size-[30px] shrink-0 rounded-[8px] border border-line bg-white object-contain p-[3px]" />
+                  <img src={encodeURI(b.logo)} alt="" width={30} height={30} loading="lazy" decoding="async" className="size-[30px] shrink-0 rounded-[8px] border border-line bg-white object-contain p-[3px]" />
                 ) : (
                   <span className="grid size-[30px] shrink-0 place-items-center rounded-[8px] text-[13px] font-extrabold text-white" style={{ background: b.color }} aria-hidden>{b.tool.charAt(0)}</span>
                 )}
@@ -75,7 +75,7 @@ function PillarsList({ pillars }) {
                 <strong className={cn("w-10 text-right text-[16px] tabular-nums", INK[tone])}>{p.score ?? "—"}</strong>
               </div>
               {p.issues.length ? (
-                <IssueRows issues={p.issues} issueHref={issueHref} indent />
+                <IssueRows issues={p.issues} issueHref={issueHref} source="AISO" indent />
               ) : (
                 <p className="m-0 border-t border-line-row py-[11px] pl-[30px] pr-[18px] text-[13px] font-semibold text-good-ink-strong">No issues in this area.</p>
               )}

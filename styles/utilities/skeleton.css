@@ -1,8 +1,26 @@
 /* ═══════════════════════════════════════════════════════════════
    Odito Design System — Skeleton Loading Utilities
+   Theme-aware: light greys by default, zinc greys under `.dark`, so
+   a page's loading state matches the theme the user picked.
    ═══════════════════════════════════════════════════════════════ */
 
-.skeleton-shimmer {
+.skeleton-shimmer,
+.skeleton-shimmer-dark {
+  background: linear-gradient(
+    90deg,
+    rgba(226, 229, 238, 0.7) 0%,
+    rgba(241, 242, 247, 1) 50%,
+    rgba(226, 229, 238, 0.7) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite linear;
+}
+
+.skeleton-shimmer-dark {
+  animation-duration: 2.5s;
+}
+
+.dark .skeleton-shimmer {
   background: linear-gradient(
     90deg,
     rgba(39, 39, 42, 0.6) 0%,
@@ -10,10 +28,9 @@
     rgba(39, 39, 42, 0.6) 100%
   );
   background-size: 200% 100%;
-  animation: shimmer 2s infinite linear;
 }
 
-.skeleton-shimmer-dark {
+.dark .skeleton-shimmer-dark {
   background: linear-gradient(
     90deg,
     rgba(24, 24, 27, 0.8) 0%,
@@ -21,7 +38,6 @@
     rgba(24, 24, 27, 0.8) 100%
   );
   background-size: 200% 100%;
-  animation: shimmer 2.5s infinite linear;
 }
 
 .skeleton-fade-in {
@@ -29,6 +45,17 @@
 }
 
 .skeleton-base {
-  background-color: rgba(39, 39, 42, 0.6);
+  background-color: rgba(226, 229, 238, 0.7);
   border-radius: 8px;
+}
+
+.dark .skeleton-base {
+  background-color: rgba(39, 39, 42, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer,
+  .skeleton-shimmer-dark {
+    animation: none;
+  }
 }

@@ -143,20 +143,16 @@ function PlanRow({ projectId, state, plan, row, editable }) {
   const kpis = state.options?.kpisByObjective || {}
   const similar = similarityText(row)
 
-  const save = async (fields) => {
+  // Optimistic (useUpdateMonthPlanRow): the row shows the change at once; a refusal puts it back and the app-wide toast offers Retry.
+  const save = (fields) => {
     setError(null)
-    try {
-      await update.mutateAsync({ planId: plan.id, slot: row.slot, fields })
-      return true
-    } catch (e) {
-      setError(describeApiError(e, 'Could not save this change.').message)
-      return false
-    }
+    update.mutate({ planId: plan.id, slot: row.slot, fields })
   }
   const beginEdit = () => { setDraft({ topic: row.topic, hookIdea: row.hookIdea, postTime: row.postTime }); setEditing(true) }
-  const saveEdit = async () => {
+  const saveEdit = () => {
     const fields = Object.fromEntries(Object.entries(draft).filter(([k, v]) => v !== row[k]))
-    if (!Object.keys(fields).length || (await save(fields))) setEditing(false)
+    if (Object.keys(fields).length) save(fields)
+    setEditing(false)
   }
 
   return (
@@ -173,7 +169,7 @@ function PlanRow({ projectId, state, plan, row, editable }) {
       </td>
       <td className="px-3 py-3">
         {editable ? (
-          <select value={row.format} onChange={(e) => save({ format: e.target.value })} disabled={update.isPending} className={`${CELL_INPUT} w-32`} aria-label="Format" data-testid={`mp-format-${row.slot}`}>
+          <select value={row.format} onChange={(e) => save({ format: e.target.value })} className={`${CELL_INPUT} w-32`} aria-label="Format" data-testid={`mp-format-${row.slot}`}>
             {FORMATS.map((f) => <option key={f} value={f}>{FORMAT_LABELS[f]}</option>)}
           </select>
         ) : (
@@ -183,7 +179,7 @@ function PlanRow({ projectId, state, plan, row, editable }) {
       <td className="px-3 py-3 text-foreground">{row.pillar}</td>
       <td className="px-3 py-3">
         {editable ? (
-          <select value={row.funnel || ''} onChange={(e) => save({ funnel: e.target.value })} disabled={update.isPending} className={`${CELL_INPUT} w-44`} aria-label="Funnel stage">
+          <select value={row.funnel || ''} onChange={(e) => save({ funnel: e.target.value })} className={`${CELL_INPUT} w-44`} aria-label="Funnel stage">
             {Object.entries(FUNNEL_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         ) : <span className="text-text-soft">{FUNNEL_SHORT[row.funnel]}</span>}
@@ -194,7 +190,7 @@ function PlanRow({ projectId, state, plan, row, editable }) {
             <textarea value={draft.topic} maxLength={120} rows={2} onChange={(e) => setDraft((d) => ({ ...d, topic: e.target.value }))} className={`${CELL_INPUT} w-full`} aria-label="Topic" data-testid={`mp-topic-input-${row.slot}`} />
             <textarea value={draft.hookIdea} maxLength={150} rows={2} onChange={(e) => setDraft((d) => ({ ...d, hookIdea: e.target.value }))} className={`${CELL_INPUT} w-full`} aria-label="Hook idea" />
             <div className="flex gap-2">
-              <button type="button" onClick={saveEdit} disabled={update.isPending} className="rounded-control bg-ink px-3 py-1 text-xs font-semibold text-white disabled:opacity-60" data-testid={`mp-save-${row.slot}`}>Save</button>
+              <button type="button" onClick={saveEdit} className="rounded-control bg-ink px-3 py-1 text-xs font-semibold text-white disabled:opacity-60" data-testid={`mp-save-${row.slot}`}>Save</button>
               <button type="button" onClick={() => { setEditing(false); setError(null) }} className="rounded-control border border-line px-3 py-1 text-xs font-semibold text-text-soft">Cancel</button>
             </div>
           </div>
@@ -212,10 +208,10 @@ function PlanRow({ projectId, state, plan, row, editable }) {
       <td className="px-3 py-3">
         {editable ? (
           <div className="flex flex-col gap-1">
-            <select value={row.objective || ''} onChange={(e) => save({ objective: e.target.value })} disabled={update.isPending} className={`${CELL_INPUT} w-36`} aria-label="Objective">
+            <select value={row.objective || ''} onChange={(e) => save({ objective: e.target.value })} className={`${CELL_INPUT} w-36`} aria-label="Objective">
               {Object.entries(OBJECTIVE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
-            <select value={row.primaryKpi || ''} onChange={(e) => save({ primaryKpi: e.target.value })} disabled={update.isPending} className={`${CELL_INPUT} w-36`} aria-label="KPI">
+            <select value={row.primaryKpi || ''} onChange={(e) => save({ primaryKpi: e.target.value })} className={`${CELL_INPUT} w-36`} aria-label="KPI">
               {(kpis[row.objective] || []).map((k) => <option key={k} value={k}>{KPI_LABELS[k] || k}</option>)}
             </select>
           </div>

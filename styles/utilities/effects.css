@@ -26,7 +26,10 @@
   pointer-events: none;
   z-index: var(--z-max, 9999);
   opacity: 0.02;
-  background-image: url(https://lh3.googleusercontent.com/aida-public/AB6AXuA-w0ECrdPUClZb6gh1smo2d9WBZZJ8DVqKiwXf4YNG688arpPx9_dh3g55TsOLos73OSgyZPn65qOgmiAL_qUUo5IG--t215sZbRYaw1HQYlGMemrRA3dsjxWIK7FBAJkerQ7ssnV_d3wA1rqDsTlY0d_Yj3LY1kBFcXdedV_bP1s6kWG6Ir-LJjUc-1MeU_lttnDqKsssl8N7YPe2JuhOXmi6UmFYwYxXEdL4zlQKgG1zL5e2vbwYWWrouCyYgr7WVQihq5GlE8s);
+  /* background-image is set by <DeferredBackground mode="idle"> in
+     components/new-landing/index.jsx, after load, so this 2%-opacity texture
+     never delays first paint. */
+  background-size: 512px 512px;
 }
 
 /* ── Transition ────────────────────────────────────────────────── */

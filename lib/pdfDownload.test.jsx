@@ -181,9 +181,8 @@ describe('useExportPDF', () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const hook = fs.readFileSync(path.resolve(process.cwd(), 'hooks/useExportPDF.js'), 'utf8');
-    const service = fs.readFileSync(path.resolve(process.cwd(), 'services/pdfGeneratorService.js'), 'utf8');
     expect(hook).not.toMatch(/html2canvas|jspdf|pdfRenderer|pdfGeneratorService|reportPages/i);
-    expect(service).not.toMatch(/reportPages|getReportPages|generatePDF\b/);
-    expect(service).toMatch(/generateHomepageAuditPDF/); // Homepage Audit PDF is untouched
+    // The old client-side generator (services/pdfGeneratorService.js) had no callers and was removed in the 2026-12 cleanup.
+    expect(fs.existsSync(path.resolve(process.cwd(), 'services/pdfGeneratorService.js'))).toBe(false);
   });
 });

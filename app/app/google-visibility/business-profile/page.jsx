@@ -196,7 +196,7 @@ export default function BusinessProfilePage() {
         <BusinessProfileHeader connected={connected} />
         <BusinessProfileSetupPanel
           loading={pickerResolving}
-          error={accountsQuery.isError}
+          error={accountsQuery.error || locationsQuery.error || null}
           onRetry={() => accountsQuery.refetch()}
           accounts={accounts}
           selectedAccountId={selectedAccountId}
@@ -241,7 +241,7 @@ export default function BusinessProfilePage() {
         open={changeLocationOpen}
         onOpenChange={setChangeLocationOpen}
         loading={pickerResolving}
-        error={accountsQuery.isError}
+        error={accountsQuery.error || locationsQuery.error || null}
         onRetry={() => accountsQuery.refetch()}
         accounts={accounts}
         selectedAccountId={selectedAccountId}

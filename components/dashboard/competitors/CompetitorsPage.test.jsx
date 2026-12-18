@@ -1,4 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from "vitest"
+import { flushUndoWindows } from "@/lib/optimistic/undoWindow"
 import "@testing-library/jest-dom/vitest"
 import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -129,7 +130,9 @@ describe("Competitors page: side by side", () => {
     expect(within(wins("i")).getByTestId("sb-status")).toHaveTextContent("Partial data")
     fireEvent.click(within(wins("h")).getByTestId("sb-remove"))
     fireEvent.click(await screen.findByTestId("sb-remove-confirm"))
-    await waitFor(() => expect(mine.remove).toHaveBeenCalledWith("p1", "h"))
+    // Optimistic remove: held behind the 5 s Undo toast; flushing it sends the delete now.
+    expect(mine.remove).not.toHaveBeenCalled()
+    await waitFor(() => { flushUndoWindows(); expect(mine.remove).toHaveBeenCalledWith("p1", "h") })
   })
 
   test("it asks for nothing that costs money: no refresh flag, no competitor re-fetch", async () => {

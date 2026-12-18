@@ -6,6 +6,7 @@ import { useGEOHub, useGEOHubIssues } from "@/hooks/useDashboardQueries"
 import { usePageHeader } from "@/components/layout/page-header-context"
 import { StatBox, StatGrid } from "@/components/ui/stat-box"
 import { cn } from "@/lib/utils"
+import { AskAgentButton, HowToFixLink } from "@/components/dashboard/agent/AskAgent"
 import { Skel } from "../../domain-overview/SectionState"
 import { HeadRow, HubSection, IssueRows, ResultPill, ScoreBox, SummaryBanner, WhereList } from "../HubParts"
 import { buildGeoSummary, buildSchemaRows, buildSignalRows, countPresent } from "./geoView"
@@ -26,23 +27,34 @@ const SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3 }
 const issueHref = (ruleId) => `/app/geo-hub?issue=${encodeURIComponent(ruleId)}`
 
 const SIGNAL_COLS = "minmax(0, 1fr) 110px minmax(0, 1fr) 120px"
+const needsFix = (status) => status !== "pass" && status !== "not_applicable"
+/** One signal as the AI Agent receives it from a "How to fix" button (the row's button, its How-to-fix box, a page's "See how"). */
+const signalIssue = (r) => {
+  const failing = r.applicable && r.passed !== null ? r.applicable - r.passed : null
+  return { source: "GEO", title: r.name, id: r.rule, severity: r.result, pages: r.urls, pageCount: failing ?? undefined, description: r.why ?? r.found, recommendation: r.fix }
+}
+/** The action cell: "How to fix" (AI Agent) when the signal needs work; an empty cell of the same width otherwise, so columns line up. */
+function ActionCell({ issue, testId }) {
+  return <span className="flex w-[124px] shrink-0 justify-end pr-[18px]">{issue ? <AskAgentButton issue={issue} testId={testId} /> : null}</span>
+}
 function SignalsTable({ rows }) {
   const [open, setOpen] = useState(() => new Set(rows[0] ? [rows[0].id] : []))
   const toggle = (id) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   return (
     <div className="overflow-x-auto">
       <div className="min-w-[860px]" data-testid="geo-signals">
-        <HeadRow cols={SIGNAL_COLS} columns={["Signal", "Status", "What we found", { label: "Pages passing", right: true }]} />
+        <HeadRow cols={`${SIGNAL_COLS} 106px`} columns={["Signal", "Status", "What we found", { label: "Pages passing", right: true }, { label: <span className="sr-only">Action</span> }]} />
         {rows.map((r) => {
           const isOpen = open.has(r.id)
           const tone = STATUS_TONE[r.status]
           return (
             <div key={r.id} className="border-t border-line-row" data-testid="geo-signal-row">
+              <div className={cn("flex items-center transition-colors hover:bg-row-hover", isOpen ? "bg-row-hover" : r.status === "fail" ? "bg-poor-surface-soft/40" : "bg-card")}>
               <button
                 type="button"
                 onClick={() => toggle(r.id)}
                 aria-expanded={isOpen}
-                className={cn("grid w-full items-center gap-3 px-[18px] py-3 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-indigo/40", isOpen ? "bg-row-hover" : r.status === "fail" ? "bg-poor-surface-soft/40" : "bg-card")}
+                className="grid min-w-0 flex-1 items-center gap-3 py-3 pl-[18px] pr-3 text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-indigo/40"
                 style={{ gridTemplateColumns: SIGNAL_COLS }}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
@@ -58,26 +70,50 @@ function SignalsTable({ rows }) {
                   {r.applicable ? `${r.passed} / ${r.applicable}` : "—"}
                 </span>
               </button>
+              <ActionCell issue={needsFix(r.status) ? signalIssue(r) : null} testId="geo-signal-fix" />
+              </div>
               {isOpen ? (
                 <div className="grid gap-3 bg-row-hover pb-4 pl-[42px] pr-[18px] pt-1" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))" }}>
                   <div className={cn("flex flex-col gap-2 rounded-[14px] border p-3.5", tone === "good" ? "border-good-border bg-good-surface" : tone === "warn" ? "border-fair-border bg-fair-surface" : tone === "none" ? "border-line bg-card" : "border-poor-border bg-poor-surface-soft")}>
                     <strong className={cn("text-[13px]", tone === "good" ? "text-good-ink-strong" : tone === "warn" ? "text-fair-ink" : tone === "none" ? "text-foreground" : "text-poor-ink")}>Why AI needs it</strong>
                     <p className="m-0 text-[13px] leading-[1.55] text-foreground">{r.why ?? "AI uses this signal to confirm your business details."}</p>
                   </div>
-                  <div className="flex flex-col gap-2 rounded-[14px] border border-line bg-card p-3.5">
-                    <strong className="text-[13px]">How to fix</strong>
-                    {r.status === "not_applicable" ? (
-                      <p className="m-0 text-[13px] leading-[1.55] text-text-soft">Nothing to do. Keep it in place when you edit these pages.</p>
-                    ) : (
-                      <p className="m-0 text-[13px] leading-[1.55] text-text-soft">{r.fix ?? "The audit has no fix text for this signal yet."}</p>
-                    )}
-                    {r.urls.length ? (
+                  {(() => {
+                    const failing = r.applicable && r.passed !== null ? r.applicable - r.passed : null
+                    const body = (
                       <>
-                        <strong className="mt-1 text-[13px]">Pages to fix</strong>
-                        <WhereList urls={r.urls} total={r.applicable && r.passed !== null ? r.applicable - r.passed : null} />
+                        <strong className="text-[13px]">How to fix</strong>
+                        {r.status === "not_applicable" ? (
+                          <p className="m-0 text-[13px] leading-[1.55] text-text-soft">Nothing to do. Keep it in place when you edit these pages.</p>
+                        ) : (
+                          <p className="m-0 text-[13px] leading-[1.55] text-text-soft">{r.fix ?? "Ask the AI Agent for the steps for your pages."}</p>
+                        )}
                       </>
-                    ) : null}
-                  </div>
+                    )
+                    const pagesTitle = <strong className="text-[13px]">Pages to fix</strong>
+                    // Nothing to fix (passing / not applicable): plain boxes. Otherwise the How-to-fix box opens the AI Agent with this
+                    // signal, and each page to fix has its own "See how" for that page alone.
+                    if (!needsFix(r.status)) {
+                      return (
+                        <div className="flex flex-col gap-2 rounded-[14px] border border-line bg-card p-3.5">
+                          {body}
+                          {r.urls.length ? <>{pagesTitle}<WhereList urls={r.urls} total={failing} /></> : null}
+                        </div>
+                      )
+                    }
+                    const issue = signalIssue(r)
+                    return (
+                      <>
+                        <HowToFixLink issue={issue} testId="geo-signal-howto">{body}</HowToFixLink>
+                        {r.urls.length ? (
+                          <div className="flex flex-col gap-2 rounded-[14px] border border-line bg-card p-3.5" data-testid="geo-signal-pages">
+                            {pagesTitle}
+                            <WhereList urls={r.urls} total={failing} issue={issue} />
+                          </div>
+                        ) : null}
+                      </>
+                    )
+                  })()}
                 </div>
               ) : null}
             </div>
@@ -93,12 +129,13 @@ function SchemaTable({ rows }) {
   return (
     <div className="overflow-x-auto">
       <div className="min-w-[820px]" data-testid="geo-schema">
-        <HeadRow cols={SCHEMA_COLS} columns={["Expected schema", { label: "Pages", right: true }, { label: "With it", right: true }, { label: "Missing", right: true }, "Coverage", "Result"]} />
+        <HeadRow cols={`${SCHEMA_COLS} 106px`} columns={["Expected schema", { label: "Pages", right: true }, { label: "With it", right: true }, { label: "Missing", right: true }, "Coverage", "Result", { label: <span className="sr-only">Action</span> }]} />
         {rows.map((r) => {
           const tone = STATUS_TONE[r.status]
           const color = tone === "good" ? "var(--good)" : tone === "warn" ? "var(--fair)" : "var(--poor)"
           return (
-            <div key={r.type} className="grid items-center gap-3 border-t border-line-row px-[18px] py-[11px]" style={{ gridTemplateColumns: SCHEMA_COLS }} data-testid="geo-schema-row">
+            <div key={r.type} className="flex items-center border-t border-line-row" data-testid="geo-schema-row">
+            <div className="grid min-w-0 flex-1 items-center gap-3 py-[11px] pl-[18px] pr-3" style={{ gridTemplateColumns: SCHEMA_COLS }}>
               <strong className="text-[13px]">{r.type}</strong>
               <span className="text-right text-[13px] tabular-nums">{r.applicable}</span>
               <span className="text-right text-[13px] font-bold tabular-nums text-good-ink-strong">{r.withSchema}</span>
@@ -108,6 +145,16 @@ function SchemaTable({ rows }) {
                 <span className="text-[12px] font-bold tabular-nums">{r.pct}%</span>
               </span>
               <span><ResultPill tone={tone}>{r.result}</ResultPill></span>
+            </div>
+            <ActionCell testId="geo-schema-fix" issue={needsFix(r.status) && r.missing > 0 ? {
+              source: "GEO",
+              title: `${r.type} schema missing`,
+              severity: r.result,
+              pages: r.urls,
+              pageCount: r.missing,
+              description: `${r.missing} of ${r.applicable} pages that should carry ${r.type} schema do not have it, so AI cannot tell what these pages are.`,
+              recommendation: `Add ${r.type} structured data (JSON-LD) to each of these pages.`,
+            } : null} />
             </div>
           )
         })}
@@ -190,8 +237,8 @@ export default function GeoHubPageContent({ projectId }) {
           <p role="alert" className="m-0 px-[18px] py-4 text-[13px] text-poor-ink">The issue list could not be loaded.</p>
         ) : issues.length ? (
           <>
-            <HeadRow cols="minmax(0, 1fr) 110px 120px" columns={["Issue", "Priority", { label: "Pages", right: true }]} />
-            <IssueRows issues={issues} issueHref={issueHref} testId="geo-issues" />
+            <HeadRow cols="minmax(0, 1fr) 110px 120px 106px" columns={["Issue", "Priority", { label: "Pages", right: true }, { label: <span className="sr-only">Action</span> }]} />
+            <IssueRows issues={issues} issueHref={issueHref} source="GEO" testId="geo-issues" />
           </>
         ) : (
           <p className="m-0 px-[18px] py-4 text-[14px] font-bold text-good-ink-strong">No GEO issues in the latest audit.</p>

@@ -5,7 +5,7 @@ import { formatExact } from "../domain-overview/format"
 import { GROUPS, TABS } from "./constants"
 
 /**
- * The tabs (All / New / Lost / Broken) as navy pills, and the Group by control. A tab's count is shown only once that tab has been loaded for
+ * The tabs (All / New / Lost / Broken / Working) as navy pills, and the Group by control. A tab's count is shown only once that tab has been loaded for
  * the current group and filters: the others are never fetched ahead of time, so an unopened tab has no number (not 0).
  */
 export default function TabsBar({ tab, group, counts, onTab, onGroup }) {

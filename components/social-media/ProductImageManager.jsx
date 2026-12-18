@@ -38,7 +38,8 @@ export function ProductImageManager({ projectId, productId }) {
   const product = query.data
   const images = product?.images || []
   const uploading = uploads.some((u) => !u.error)
-  const busy = uploading || replace.isPending || remove.isPending || update.isPending || reorder.isPending
+  // Reordering is optimistic (the images move at once, moves go out in order), so it does not block the other buttons.
+  const busy = uploading || replace.isPending || remove.isPending || update.isPending
   const full = images.length >= PRODUCT_MAX.images
 
   const patchUpload = (key, patch) => setUploads((list) => list.map((u) => (u.key === key ? { ...u, ...patch } : u)))
@@ -72,7 +73,7 @@ export function ProductImageManager({ projectId, productId }) {
     const [item] = order.splice(index, 1)
     order.splice(index + delta, 0, item)
     setActionError(null)
-    reorder.mutate({ productId, mediaIds: order }, { onError: (error) => fail(error, 'Could not reorder the images.') })
+    reorder.mutate({ productId, mediaIds: order }) // a refusal moves them back and the app-wide toast offers Retry
   }
 
   const makePrimary = (img) => {

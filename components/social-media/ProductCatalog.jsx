@@ -8,6 +8,7 @@ import { ProductFormDialog } from './ProductFormDialog'
 import { ProductPreviewCard } from './ProductPreviewCard'
 import { PRIMARY_BUTTON } from './FormField'
 import { useSocialProducts, useDeleteSocialProduct } from '@/hooks/useSocialMediaAI'
+import { isTempId, PENDING_ITEM_CLASS } from '@/lib/optimistic/optimistic'
 import { describeApiError } from '@/lib/socialMedia/failureMessages'
 import { PRODUCT_MAX, STATUS_OPTIONS } from '@/lib/socialMedia/catalog'
 
@@ -30,8 +31,10 @@ export function ProductCatalog({ projectId }) {
   const shown = filter === 'all' ? products : products.filter((p) => p.status === filter)
   const atLimit = products.length >= PRODUCT_MAX.products
 
+  // Optimistic: the card goes at once and the delete is sent after the 5 s Undo toast; a refusal brings it back with Retry.
   function confirmDelete() {
-    del.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
+    del.mutate(deleting.id)
+    setDeleting(null)
   }
 
   return (
@@ -89,7 +92,7 @@ export function ProductCatalog({ projectId }) {
       ) : (
         <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="products-grid">
           {shown.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} className={isTempId(p.id) ? PENDING_ITEM_CLASS : undefined} aria-busy={isTempId(p.id) || undefined} data-pending={isTempId(p.id) || undefined}>
               <ProductPreviewCard
                 testId={`product-${p.id}`}
                 name={p.name}
@@ -138,8 +141,7 @@ export function ProductCatalog({ projectId }) {
         confirmLabel="Delete product"
         cancelLabel="Keep it"
         destructive
-        pending={del.isPending}
-        error={deleting && del.isError ? describeApiError(del.error, 'Could not delete the product.').message : null}
+        pending={false}
         onConfirm={confirmDelete}
       />
     </section>

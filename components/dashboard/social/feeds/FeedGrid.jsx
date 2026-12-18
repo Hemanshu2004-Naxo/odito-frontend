@@ -49,8 +49,9 @@ export default function FeedGrid({ posts, isLoading, isError, emptyReason, onCon
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-      {posts.map((post) => (
-        <FeedCard key={post.id} post={post} platform={platformConfig(post.platform)} />
+      {/* The first two cards are above the fold (one column at 375px, three on desktop): load them eagerly, lazy-load the rest. */}
+      {posts.map((post, i) => (
+        <FeedCard key={post.id} post={post} platform={platformConfig(post.platform)} eager={i < 2} />
       ))}
     </div>
   )

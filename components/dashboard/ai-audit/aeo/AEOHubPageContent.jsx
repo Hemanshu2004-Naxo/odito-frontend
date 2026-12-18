@@ -1,16 +1,16 @@
 "use client"
 
 import { Fragment, useMemo, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Check, ChevronRight, Minus, Sparkles, X } from "lucide-react"
 import { useProject } from "@/contexts/ProjectContext"
 import { useAEOHub, useAEOHubIssues } from "@/hooks/useDashboardQueries"
 import { usePageHeader } from "@/components/layout/page-header-context"
 import { StatBox, StatGrid } from "@/components/ui/stat-box"
-import { Button } from "@/components/ui/button"
+import { AskAgentButton, HowToFixLink } from "@/components/dashboard/agent/AskAgent"
 import { cn } from "@/lib/utils"
 import OverviewCard from "../../domain-overview/OverviewCard"
 import { Skel } from "../../domain-overview/SectionState"
+import { WhereList } from "../HubParts"
 import { CHECKS, buildAeoSummary, countReadiness, markupScore, rankPages, scoreWord, sortIssues } from "./aeoView"
 
 /**
@@ -76,7 +76,14 @@ function ScoreBox({ label, score, sub, zeroWord = "Poor", testId }) {
   )
 }
 
-function IssuesTable({ issues, onFix }) {
+/** One AEO issue as the AI Agent receives it from a "How to fix" button. */
+const agentIssue = (i) => ({
+  source: "AEO", title: i.issue_title, id: i.rule_id, severity: SEVERITY[i.severity]?.label ?? i.severity,
+  area: String(i.card ?? "").replace(/_/g, " "), pages: i.affected_urls, pageCount: i.pages_affected,
+  description: i.issue_description, recommendation: i.recommendation,
+})
+
+function IssuesTable({ issues }) {
   const [open, setOpen] = useState(() => new Set(issues[0] ? [issues[0].rule_id] : []))
   const toggle = (id) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   if (!issues.length) return <p className="m-0 rounded-[12px] border border-good-border bg-good-surface px-4 py-3 text-[14px] font-bold text-good-ink-strong">No AEO issues in the latest audit.</p>
@@ -111,25 +118,21 @@ function IssuesTable({ issues, onFix }) {
                   <td className="px-2 py-2.5 text-text-soft capitalize">{String(i.card ?? "").replace(/_/g, " ")}</td>
                   <td className="px-2 py-2.5 text-right font-bold tabular-nums">{i.pages_affected}</td>
                   <td className="px-2 py-2.5"><span className={cn("rounded-full px-2 py-0.5 text-[11px] font-extrabold", sev.cls)}>{sev.label}</span></td>
-                  <td className="px-5 py-2.5 text-right"><Button type="button" size="sm" variant="outline" onClick={() => onFix(i.rule_id)}>How to fix</Button></td>
+                  <td className="px-5 py-2.5 text-right"><AskAgentButton issue={agentIssue(i)} testId="aeo-issue-fix" /></td>
                 </tr>
                 {isOpen ? (
                   <tr className="border-b border-line-row bg-card">
                     <td colSpan={5} className="px-5 pb-4">
                       <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))" }}>
-                        <div className="rounded-[14px] border border-line p-3.5">
-                          <p className="m-0 mb-2 text-[13px] font-extrabold">Why it matters</p>
+                        <HowToFixLink issue={agentIssue(i)} testId="aeo-issue-howto">
+                          <p className="m-0 text-[13px] font-extrabold">Why it matters</p>
                           <p className="m-0 text-[13px] leading-[1.55] text-text-soft">{i.issue_description}</p>
-                          {i.recommendation ? <p className="m-0 mt-2.5 rounded-[10px] border border-good-border bg-good-surface px-3 py-2.5 text-[13px] leading-[1.55]">{i.recommendation}</p> : null}
-                        </div>
+                          <p className="m-0 mt-1 text-[13px] font-extrabold">How to fix</p>
+                          {i.recommendation ? <p className="m-0 rounded-[10px] border border-good-border bg-good-surface px-3 py-2.5 text-[13px] leading-[1.55]">{i.recommendation}</p> : <p className="m-0 text-[13px] text-text-soft">Ask the AI Agent for the steps for your pages.</p>}
+                        </HowToFixLink>
                         <div className="rounded-[14px] border border-line p-3.5">
                           <p className="m-0 mb-2 text-[13px] font-extrabold">Where</p>
-                          <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-                            {(i.affected_urls ?? []).slice(0, 5).map((u, n) => (
-                              <li key={u} className="flex items-start gap-2 text-[13px]"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-indigo-surface text-[11px] font-bold text-indigo">{n + 1}</span><span className="break-all text-text-soft">{pathOf(u)}</span></li>
-                            ))}
-                          </ol>
-                          {(i.affected_urls?.length ?? 0) > 5 ? <p className="m-0 mt-2 text-[12px] text-text-faint">and {i.affected_urls.length - 5} more pages</p> : null}
+                          <WhereList urls={i.affected_urls} total={i.pages_affected} issue={agentIssue(i)} />
                         </div>
                       </div>
                     </td>
@@ -182,7 +185,6 @@ function PagesTable({ rows, total }) {
 
 export default function AEOHubPageContent() {
   const { activeProject } = useProject()
-  const router = useRouter()
   const projectId = activeProject?._id
   const hubQ = useAEOHub(projectId)
   const issuesQ = useAEOHubIssues(projectId)
@@ -203,8 +205,6 @@ export default function AEOHubPageContent() {
     ),
   }), [])
   usePageHeader(header)
-
-  const onFix = (ruleId) => router.push(`/app/aeo-hub?issue=${encodeURIComponent(ruleId)}`)
 
   if (hubQ.isLoading) {
     return (
@@ -248,8 +248,8 @@ export default function AEOHubPageContent() {
         </div>
       ) : null}
 
-      <OverviewCard title={`What to fix first · ${issues.length}`} description="Worst first · click an issue to see what to change and where" testId="aeo-issues-card">
-        {issuesQ.isLoading ? <Skel className="h-40 w-full" /> : issuesQ.isError ? <p role="alert" className="m-0 text-[13px] text-poor-ink">The issue list could not be loaded.</p> : <IssuesTable issues={issues} onFix={onFix} />}
+      <OverviewCard title={`What to fix first · ${issues.length}`} description="Worst first · click an issue to see what to change and where, or How to fix to ask the AI Agent" testId="aeo-issues-card">
+        {issuesQ.isLoading ? <Skel className="h-40 w-full" /> : issuesQ.isError ? <p role="alert" className="m-0 text-[13px] text-poor-ink">The issue list could not be loaded.</p> : <IssuesTable issues={issues} />}
       </OverviewCard>
 
       <OverviewCard

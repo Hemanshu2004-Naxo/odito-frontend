@@ -16,6 +16,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import apiService from '@/lib/apiService'
 import { queryKeys } from '@/lib/query/keys'
+import { useOptimisticMutation } from '@/lib/optimistic/optimistic'
 import { staleTimes } from '@/lib/query/stale-times'
 
 /** The project's campaign drafts (list view / "continue editing later"). */
@@ -87,14 +88,26 @@ export function useUpdateAiCampaignDraft(projectId) {
   })
 }
 
-/** Delete (soft) a draft — backend allows only `draft` / `failed` status. */
+/**
+ * Delete (soft) a draft — backend allows only `draft` / `failed` status. Optimistic (lib/optimistic): the row goes at once,
+ * the delete is sent after the 5 s Undo toast, and a refusal brings the row back with Retry.
+ */
 export function useDeleteAiCampaignDraft(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
+  const idOf = (d) => d?._id || d?.id
+  return useOptimisticMutation({
     mutationFn: (draftId) => apiService.deleteAiCampaignDraft(draftId),
-    onSuccess: (_res, draftId) => {
-      queryClient.removeQueries({ queryKey: queryKeys.aiCampaign.draft(draftId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.aiCampaign.all(projectId) })
+    optimistic: {
+      group: () => `ai-campaign-drafts:${projectId}`,
+      entity: (draftId) => `ai-campaign-draft:${draftId}`,
+      patches: (draftId) => [{
+        queryKey: ['ai-campaign', projectId, 'list'],
+        update: (old) => (Array.isArray(old?.data) ? { ...old, data: old.data.filter((d) => idOf(d) !== draftId) } : old),
+      }],
+      undo: { group: () => `ai-campaign-drafts-delete:${projectId}`, message: (n) => (n === 1 ? 'Draft deleted' : `${n} drafts deleted`) },
+      reconcile: (_res, draftId) => queryClient.removeQueries({ queryKey: queryKeys.aiCampaign.draft(draftId) }),
+      invalidate: () => [queryKeys.aiCampaign.all(projectId)],
+      errorMessage: "Couldn't delete the draft.",
     },
   })
 }
@@ -362,31 +375,55 @@ export function useUpdateAiCampaignAutomationPolicy(draftId) {
   })
 }
 
+/** Optimistic: the policy goes at once and the delete is sent after the 5 s Undo toast; a refusal brings it back with Retry. */
 export function useDeleteAiCampaignAutomationPolicy(draftId) {
-  const queryClient = useQueryClient()
-  return useMutation({
+  return useOptimisticMutation({
     mutationFn: (policyId) => apiService.deleteAiCampaignAutomationPolicy(draftId, policyId),
-    onSuccess: (_res, policyId) => {
-      queryClient.setQueryData(queryKeys.aiCampaign.automationPolicies(draftId), (prev) => {
-        if (!prev?.data) return prev
-        return { ...prev, data: prev.data.filter((p) => p._id !== policyId) }
-      })
+    optimistic: {
+      group: () => `ai-campaign-policies:${draftId}`,
+      entity: (policyId) => `ai-campaign-policy:${policyId}`,
+      patches: (policyId) => [{
+        queryKey: queryKeys.aiCampaign.automationPolicies(draftId),
+        exact: true,
+        update: (prev) => (Array.isArray(prev?.data) ? { ...prev, data: prev.data.filter((p) => p._id !== policyId) } : prev),
+      }],
+      undo: { group: () => `ai-campaign-policies-delete:${draftId}`, message: (n) => (n === 1 ? 'Policy deleted' : `${n} policies deleted`) },
+      invalidate: () => [queryKeys.aiCampaign.automationPolicies(draftId)],
+      errorMessage: "Couldn't delete the policy.",
     },
   })
 }
 
 /** The explicit "turn this policy on/off" action — always a separate, deliberate click from a structural edit. */
+/**
+ * Turning a policy OFF is optimistic (the switch moves at once; a refusal moves it back with Retry). Turning one ON lets it act
+ * on the live Google Ads account, so the switch only shows "on" once the server has confirmed it.
+ */
 export function useSetAiCampaignAutomationPolicyEnabled(draftId) {
   const queryClient = useQueryClient()
-  return useMutation({
+  const writeUpdated = (res) => {
+    const updated = res?.data
+    if (!updated) return
+    queryClient.setQueryData(queryKeys.aiCampaign.automationPolicies(draftId), (prev) => {
+      if (!prev?.data) return prev
+      return { ...prev, data: prev.data.map((p) => (p._id === updated._id ? updated : p)) }
+    })
+  }
+  return useOptimisticMutation({
     mutationFn: ({ policyId, enabled }) => apiService.setAiCampaignAutomationPolicyEnabled(draftId, policyId, enabled),
-    onSuccess: (res) => {
-      const updated = res?.data
-      if (!updated) return
-      queryClient.setQueryData(queryKeys.aiCampaign.automationPolicies(draftId), (prev) => {
-        if (!prev?.data) return prev
-        return { ...prev, data: prev.data.map((p) => (p._id === updated._id ? updated : p)) }
-      })
+    scope: { id: `ai-campaign-policy-enabled:${draftId}` },
+    optimistic: {
+      group: () => `ai-campaign-policies:${draftId}`,
+      entity: ({ policyId }) => `ai-campaign-policy-enabled:${policyId}`,
+      patches: ({ policyId, enabled }) => (enabled ? [] : [{
+        queryKey: queryKeys.aiCampaign.automationPolicies(draftId),
+        exact: true,
+        update: (prev) => (Array.isArray(prev?.data) ? { ...prev, data: prev.data.map((p) => (p._id === policyId ? { ...p, enabled: false } : p)) } : prev),
+      }]),
+      reconcile: writeUpdated,
+      invalidate: () => [queryKeys.aiCampaign.automationPolicies(draftId)],
+      errorMessage: ({ enabled }) => (enabled ? "Couldn't turn the policy on." : "Couldn't turn the policy off."),
+      toast: ({ enabled }) => !enabled, // turning on is confirmed in its dialog, which shows the error itself
     },
   })
 }

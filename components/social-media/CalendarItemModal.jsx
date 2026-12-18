@@ -685,7 +685,7 @@ function ItemEditor({ projectId, item, options, onClose, resumeSchedule }) {
                               <li key={image.mediaId}>
                                 <button type="button" aria-pressed={on} data-testid={`product-image-${image.mediaId}`} onClick={() => toggleList('selectedMediaIds', image.mediaId)} className={`relative block h-20 w-20 overflow-hidden rounded-control border-2 ${on ? 'border-indigo ring-2 ring-indigo/30' : 'border-line opacity-80 hover:opacity-100'}`}>
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={image.url} alt={image.altText || `${product.name} image`} className="h-full w-full object-cover" />
+                                  <img src={image.url} alt={image.altText || `${product.name} image`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                                   {on && <CheckCircle2 className="absolute bottom-1 right-1 h-4 w-4 rounded-full bg-card text-indigo" />}
                                 </button>
                               </li>

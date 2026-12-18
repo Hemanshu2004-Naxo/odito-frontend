@@ -13,15 +13,20 @@ import CompanyLogo from './CompanyLogo'
 import LeadStatusBadge from './LeadStatusBadge'
 import LeadPriorityLabel from './LeadPriorityLabel'
 import { fmtDate, relDate, SOURCE_LABELS } from '@/lib/leadsConstants'
+import { isTempId, PENDING_ITEM_CLASS } from '@/lib/optimistic/optimistic'
 
 const PRIORITY_BORDER = { high: 'border-l-destructive', medium: 'border-l-amber-500', low: 'border-l-muted-foreground/30' }
 
 export default function LeadRow({
   lead, selected, onToggleSelect, onOpenDrawer, onEdit, onAssign, onAddNote, onScheduleFollowup, onMarkQualified, onDelete,
 }) {
+  // Added a moment ago and not confirmed by the server yet: faded, and no actions until it has a real id.
+  const pending = isTempId(lead.id)
   return (
     <TableRow
-      className={`cursor-pointer border-l-[3px] ${PRIORITY_BORDER[lead.priority] || PRIORITY_BORDER.medium}`}
+      className={`cursor-pointer border-l-[3px] ${PRIORITY_BORDER[lead.priority] || PRIORITY_BORDER.medium} ${pending ? PENDING_ITEM_CLASS : ''}`}
+      aria-busy={pending || undefined}
+      data-pending={pending || undefined}
       onClick={() => onOpenDrawer(lead)}
     >
       <TableCell onClick={(e) => e.stopPropagation()}>
@@ -33,7 +38,7 @@ export default function LeadRow({
           <LeadAvatar name={lead.name} />
           <div className="min-w-0">
             <div className="font-medium truncate">{lead.name || 'Unnamed lead'}</div>
-            <div className="text-muted-foreground text-[11px] font-mono">{lead.id?.slice(-8)}</div>
+            <div className="text-muted-foreground text-[11px] font-mono">{pending ? 'Saving…' : lead.id?.slice(-8)}</div>
           </div>
         </div>
       </TableCell>

@@ -22,11 +22,11 @@ function SEOSummaryPanel({ pagesCrawled = 0, totalIssues = null, totalIssuesStat
 
   return (
     <StatGrid min={150} label="Issues summary">
-      <StatBox label="Pages crawled" value={pagesCrawled} accent="#0A86A0" sub="In the latest audit" />
+      <StatBox label="Pages crawled" value={pagesCrawled} accent="#0A86A0" sub="In the latest audit" href="/app/onpage" ariaLabel="Pages crawled: open the On-Page issues" />
       {/* "All Categories" on purpose: it includes Accessibility, so it can differ from the On-Page tab's total. */}
       <StatBox label="Total issues" value={total.value} accent={total.dim ? "#C9CDDA" : "#7647D1"}
         valueClassName={total.dim ? "text-text-faint" : undefined} sub={total.sub} href="/app/dashboard/issues" />
-      <StatBox label="Critical" value={criticalIssues} accent="#DC2626" valueClassName={criticalIssues > 0 ? "text-poor-ink" : undefined} sub="Fix these first" />
+      <StatBox label="Critical" value={criticalIssues} accent="#DC2626" valueClassName={criticalIssues > 0 ? "text-poor-ink" : undefined} sub="Fix these first" href="/app/dashboard/issues" ariaLabel="Critical issues: open the issue list" />
     </StatGrid>
   );
 }

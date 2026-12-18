@@ -52,7 +52,7 @@ export default function ReviewDraftsPanel({ projectId, connected }) {
             <p className="m-0 whitespace-pre-wrap rounded-[10px] bg-surface-subtle px-3 py-2 text-[13px] text-foreground">{d.text}</p>
             <span className="flex flex-wrap gap-2">
               <Button size="sm" variant="accent" disabled={!d.review || d.review.hasReply} onClick={() => { setMessage(null); reply.reset(); setOpenDraft(d) }}>Review and post</Button>
-              <Button size="sm" variant="outline" disabled={discard.isPending} onClick={() => discard.mutate(d.id, { onError: (e) => setMessage(agentErrorMessage(e)) })}>Discard<span className="sr-only"> the draft for {d.review?.reviewerName || 'this review'}</span></Button>
+              <Button size="sm" variant="outline" onClick={() => discard.mutate(d.id)}>Discard<span className="sr-only"> the draft for {d.review?.reviewerName || 'this review'}</span></Button>
               {d.review?.hasReply && <span className="text-[12px] font-bold text-fair-ink">This review already has a reply.</span>}
             </span>
           </li>

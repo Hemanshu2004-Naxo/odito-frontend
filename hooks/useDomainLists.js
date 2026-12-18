@@ -6,14 +6,16 @@ import referringDomainSettingsService from "@/services/referringDomainSettingsSe
 import { normalizeDomain } from "@/lib/normalizeDomain"
 import { queryKeys } from "@/lib/query/keys"
 import { staleTimes } from "@/lib/query/stale-times"
+import { useOptimisticMutation } from "@/lib/optimistic/optimistic"
 
 /**
  * The project's two saved lists of referring domains: `disavowed` (marked to disavow) and `reviewed` (marked "OK / keep"). They live in OUR
  * database, never in the data provider's cached answers, so a change updates the screen from the saved lists alone and NEVER refetches the
  * provider (this hook does not so much as know the query keys of the Domain Overview).
  *
- * Changes are NOT optimistic: the lists are what the server saved. The server cleans every domain and keeps the two lists apart (disavowing a
- * domain takes it out of "reviewed" and the other way round); the answer is both lists as saved, which replace the cached ones.
+ * Changes are optimistic (lib/optimistic): the flags change at once, applying the server's own rule (the two lists are kept apart:
+ * disavowing a domain takes it out of "reviewed" and the other way round). The server's answer, both lists as saved, then replaces the
+ * guess; a refusal puts the old lists back and the app-wide toast offers Retry (the result then carries `toasted: true`).
  * Every domain is cleaned with the shared normalizeDomain and de-duplicated here too, and a change that would do nothing sends nothing.
  *
  * Every action resolves to { ok: true } or { ok: false, message, code } and never throws.
@@ -37,10 +39,38 @@ export function cleanDomains(input) {
   return { domains: out, bad }
 }
 
+/** The lists after `change` ({ disavowed?: { add?, remove? }, reviewed?: { add?, remove? } }), as the server would save them. */
+export function applyListChange(data, change) {
+  const lists = { disavowed: [...(data?.disavowed ?? [])], reviewed: [...(data?.reviewed ?? [])] }
+  for (const [list, ops] of Object.entries(change)) {
+    const other = list === "disavowed" ? "reviewed" : "disavowed"
+    for (const d of ops.add ?? []) {
+      if (!lists[list].includes(d)) lists[list].push(d)
+      lists[other] = lists[other].filter((x) => x !== d)
+    }
+    if (ops.remove?.length) lists[list] = lists[list].filter((x) => !ops.remove.includes(x))
+  }
+  return { ...data, ...lists }
+}
+
 export function useDomainLists(projectId) {
   const queryClient = useQueryClient()
   const key = queryKeys.domainLists.detail(projectId)
   const [pending, setPending] = useState(0)
+  const mutation = useOptimisticMutation({
+    mutationFn: (change) => referringDomainSettingsService.change(projectId, change),
+    scope: { id: `domain-lists:${projectId}` },
+    optimistic: {
+      group: () => `domain-lists:${projectId}`,
+      // Per set of domains, so a failed change to one domain is reported even when another was changed right after it.
+      entity: (change) => `domain-lists:${projectId}:${Object.values(change).flatMap((ops) => [...(ops.add ?? []), ...(ops.remove ?? [])]).sort()}`,
+      patches: (change) => [{ queryKey: key, exact: true, update: (old) => (old?.data ? { ...old, data: applyListChange(old.data, change) } : old) }],
+      reconcile: (res) => { if (res?.data) queryClient.setQueryData(key, res) },
+      invalidate: () => [key],
+      errorMessage: "Couldn't save the change to your lists.",
+    },
+  })
+  const { mutateAsync } = mutation
 
   const q = useQuery({
     queryKey: key,
@@ -57,20 +87,19 @@ export function useDomainLists(projectId) {
   const reviewedSet = useMemo(() => new Set(reviewed), [reviewed])
   const limits = data?.limits ?? { perList: 10000, perChange: 1000 }
 
-  /** One request for one change; the saved lists come back and replace the cached ones. */
+  /** One request for one change, shown at once; the saved lists come back and replace the guess. */
   const send = useCallback(async (change) => {
     setPending((n) => n + 1)
     try {
-      const res = await referringDomainSettingsService.change(projectId, change)
-      queryClient.setQueryData(key, res)
+      await mutateAsync(change)
       return { ok: true }
     } catch (err) {
       const d = describe(err)
-      return fail(d.message, d.code)
+      return { ...fail(d.message, d.code), toasted: true }
     } finally {
       setPending((n) => n - 1)
     }
-  }, [projectId, queryClient, key])
+  }, [mutateAsync])
 
   /** list = "disavowed" | "reviewed"; op = "add" | "remove". Only what would actually change is sent. */
   const change = useCallback(async (list, op, input) => {

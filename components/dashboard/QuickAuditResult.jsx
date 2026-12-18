@@ -45,14 +45,14 @@ export default function QuickAuditResult({ data, businessContext }) {
         <div className={s.auditTitle} style={{ marginBottom: 0 }}>
           Audit Results for <span>{data.page_info?.url || data.url || 'Unknown URL'}</span>
         </div>
-        <ExportPdfButton auditId={data._audit_id} />
+        <ExportPdfButton auditId={data._audit_id} auditKey={data._audit_key} />
       </div>
 
       {/* Hero Section */}
       <HeroSection data={data} />
 
       {/* Homepage Audit Video Report CTA — lazy, user-triggered only */}
-      <HomepageVideoSection auditId={data._audit_id} />
+      <HomepageVideoSection auditId={data._audit_id} auditKey={data._audit_key} />
 
       {/* Sections */}
       {/* <RecommendationsSection data={data} /> */}
@@ -72,7 +72,7 @@ export default function QuickAuditResult({ data, businessContext }) {
       <PerformanceSection data={data} />
       <AccessibilitySection data={data} />
       <SocialSection data={data} />
-      <LocalSeoSection data={data} businessContext={businessContext} auditId={data._audit_id} />
+      <LocalSeoSection data={data} businessContext={businessContext} auditId={data._audit_id} auditKey={data._audit_key} />
       {/* <ChildPagesSection /> */}
 
       <div style={{ height: "40px" }}></div>

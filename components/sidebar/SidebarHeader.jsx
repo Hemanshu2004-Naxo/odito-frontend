@@ -37,6 +37,7 @@ export function SidebarHeader({ isCollapsed = false, showToggle = true }) {
           height={isCollapsed ? 512 : 424}
           className="block object-contain dark:hidden"
           style={{ height: isCollapsed ? 28 : 44, width: "auto" }}
+          sizes={isCollapsed ? "28px" : "125px"}
           priority
         />
         <Image
@@ -47,6 +48,7 @@ export function SidebarHeader({ isCollapsed = false, showToggle = true }) {
           height={isCollapsed ? 512 : 424}
           className="hidden object-contain dark:block"
           style={{ height: isCollapsed ? 28 : 44, width: "auto" }}
+          sizes={isCollapsed ? "28px" : "125px"}
           priority
         />
       </Link>

@@ -55,8 +55,9 @@ export default function QuestionSetDetailContent({ basePath = "/app/google-ai-ov
   const approvedSet = approvedData?.data
 
   // Stable callbacks so QuestionRow (memoised) does not re-render for an unrelated question's change.
-  const { mutateAsync: updateAsync } = update
-  const onToggle = useCallback((questionId, enabled) => updateAsync({ questionId, changes: { enabled } }), [updateAsync])
+  const { mutate: updateNow, mutateAsync: updateAsync } = update
+  // Toggles are optimistic (useUpdateQuestion): the switch moves at once and never blocks; a refusal rolls back with a Retry toast.
+  const onToggle = useCallback((questionId, enabled) => { updateNow({ questionId, changes: { enabled } }) }, [updateNow])
   const onSave = useCallback((questionId, text) => updateAsync({ questionId, changes: { text } }), [updateAsync])
 
   const groups = useMemo(() => {

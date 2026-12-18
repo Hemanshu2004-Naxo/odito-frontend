@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useWeeklySettings, useSaveWeeklySettings } from '@/hooks/useWeeklyPlan'
-import { weeklyErrorMessage } from '@/lib/weekly/weeklyView'
 import { Note } from './parts'
 
 export const DAYS = Object.freeze(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
@@ -21,7 +20,9 @@ export default function WeeklySettingsPanel({ projectId, timezoneLabel }) {
   useEffect(() => { if (s) setForm({ dayOfWeek: s.dayOfWeek, localTime: s.localTime, emailEnabled: s.emailEnabled, includeDev: s.includeDev, rankRescanMax: s.rankRescanMax }) }, [s?.dayOfWeek, s?.localTime, s?.emailEnabled, s?.includeDev, s?.rankRescanMax]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!s || !form) return null
   const changed = Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== s[k]))
-  const onSave = async () => { setSaved(false); try { await save.mutateAsync(changed); setSaved(true) } catch { /* shown below */ } }
+  // Optimistic (useSaveWeeklySettings): the new values count as current at once; "Saved" only shows once the server said so,
+  // and a failure puts the old values back with Retry in the app-wide toast.
+  const onSave = () => { setSaved(false); save.mutate(changed, { onSuccess: () => setSaved(true) }) }
   return (
     <details className="rounded-section border border-line bg-card p-3" data-testid="weekly-settings">
       <summary className="cursor-pointer text-[13px] font-extrabold">Weekly settings</summary>
@@ -43,9 +44,8 @@ export default function WeeklySettingsPanel({ projectId, timezoneLabel }) {
           <input id="wk-rescan" type="number" min={0} max={50} className="h-8 w-20 rounded-[8px] border border-line bg-background px-2" value={form.rankRescanMax} onChange={(e) => setForm({ ...form, rankRescanMax: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} />
           <span className="text-text-soft">tracked keywords before each plan (0 = off)</span>
         </div>
-        {save.isError && <Note tone="poor">{weeklyErrorMessage(save.error)}</Note>}
         <div className="flex items-center gap-3">
-          <Button size="sm" onClick={onSave} disabled={!Object.keys(changed).length || save.isPending}>{save.isPending ? 'Saving…' : 'Save settings'}</Button>
+          <Button size="sm" onClick={onSave} disabled={!Object.keys(changed).length}>Save settings</Button>
           {saved && !Object.keys(changed).length && <span className="text-[12px] text-good-ink">Saved</span>}
         </div>
       </div>

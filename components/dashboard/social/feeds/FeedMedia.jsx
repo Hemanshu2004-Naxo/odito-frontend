@@ -12,7 +12,7 @@ import { Image as ImageIcon, Play, Layers } from 'lucide-react'
  * A real image that fails to actually load (broken/expired Meta CDN URL)
  * falls back to a neutral icon tile rather than a broken-image glyph.
  */
-export default function FeedMedia({ post }) {
+export default function FeedMedia({ post, eager = false }) {
   const [failed, setFailed] = useState(false)
   const src = post.thumbnailUrl || post.mediaUrl
   if (!src) return null
@@ -28,6 +28,8 @@ export default function FeedMedia({ post }) {
         <img
           src={src}
           alt={post.text ? post.text.slice(0, 80) : 'Post media'}
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
           className="absolute inset-0 w-full h-full object-cover"
           onError={() => setFailed(true)}
         />

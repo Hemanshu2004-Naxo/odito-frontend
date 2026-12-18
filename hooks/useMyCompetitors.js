@@ -7,10 +7,13 @@ import { describeSectionError } from "@/lib/describeSectionError"
 import { queryKeys } from "@/lib/query/keys"
 import { staleTimes } from "@/lib/query/stale-times"
 import { pollInterval } from "@/components/dashboard/competitors/enrichmentUi"
+import { useOptimisticMutation, isUndoneError } from "@/lib/optimistic/optimistic"
 
 /**
- * The competitors the user chose for the project. Writes are NOT optimistic: the server decides about duplicates and the limit, so the
- * list only changes with what it saved. Every action resolves to { ok: true } or { ok: false, message, code } and never throws.
+ * The competitors the user chose for the project. Add / edit / refresh are NOT optimistic: the server decides about duplicates and the
+ * limit, so the list only changes with what it saved. Remove IS optimistic (lib/optimistic): the row goes at once, the delete is sent
+ * after the 5 s Undo toast, and a refusal brings the row back with a Retry toast (the result then carries `toasted: true`; an undo
+ * resolves to { ok: true, undone: true }). Every action resolves to { ok: true } or { ok: false, message, code } and never throws.
  */
 
 export const MY_COMPETITORS_LIMIT = 100
@@ -70,7 +73,31 @@ export function useMyCompetitors(projectId) {
       return { ok: false, ...describe(err) }
     }
   }, [projectId, patch])
-  const remove = useCallback((id) => run(id, () => myCompetitorsService.remove(projectId, id), (list) => list.filter((c) => c.id !== id)), [projectId, run])
+  const removal = useOptimisticMutation({
+    mutationFn: (id) => myCompetitorsService.remove(projectId, id),
+    optimistic: {
+      group: () => `my-competitors:${projectId}`,
+      entity: (id) => `my-competitor:${id}`,
+      patches: (id) => [{
+        queryKey: key,
+        exact: true,
+        update: (old) => (Array.isArray(old?.data?.competitors) ? { ...old, data: { ...old.data, competitors: old.data.competitors.filter((c) => c.id !== id) } } : old),
+      }],
+      undo: { group: () => `my-competitors-remove:${projectId}`, message: (n) => (n === 1 ? "Competitor removed" : `${n} competitors removed`) },
+      invalidate: () => [key],
+      errorMessage: "Couldn't remove the competitor.",
+    },
+  })
+  const { mutateAsync: removeAsync } = removal
+  const remove = useCallback(async (id) => {
+    try {
+      await removeAsync(id)
+      return { ok: true }
+    } catch (err) {
+      if (isUndoneError(err)) return { ok: true, undone: true }
+      return { ok: false, ...describe(err), toasted: true }
+    }
+  }, [removeAsync])
   /** Queue a manual refresh. The row comes back as `pending` and the polling picks up the finished numbers. */
   const refresh = useCallback((id) => run(id, () => myCompetitorsService.refresh(projectId, id), (list, d) => list.map((c) => (c.id === id ? d.competitor : c))), [projectId, run])
 

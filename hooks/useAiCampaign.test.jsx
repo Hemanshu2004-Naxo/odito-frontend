@@ -27,6 +27,7 @@ vi.mock('@/lib/apiService', () => ({
 }))
 
 import apiService from '@/lib/apiService'
+import { flushUndoWindows } from '@/lib/optimistic/undoWindow'
 
 let container
 let root
@@ -96,7 +97,11 @@ describe('useDeleteAiCampaignDraft', () => {
     render('proj-1')
     queryClient.setQueryData(queryKeys.aiCampaign.draft('draft-9'), { data: { _id: 'draft-9' } })
     await act(async () => {
-      await hookApi.del.mutateAsync('draft-9')
+      const done = hookApi.del.mutateAsync('draft-9') // held behind the 5 s Undo toast
+      await flush()
+      expect(apiService.deleteAiCampaignDraft).not.toHaveBeenCalled()
+      flushUndoWindows()
+      await done
       await flush()
     })
     expect(apiService.deleteAiCampaignDraft).toHaveBeenCalledWith('draft-9')

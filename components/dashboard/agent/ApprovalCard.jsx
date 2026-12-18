@@ -1,12 +1,12 @@
 "use client"
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useApproveChange, useRejectChange } from '@/hooks/useAgent'
 import { agentErrorMessage } from '@/lib/agent/agentErrors'
-import { changeMeta, changeStatusView, changeOutcome, isOpenProposal, changeValueText, shortDate, pagePath, isWixChange, wixWords, wixFieldLabel, wixFieldText, wixTurnsNoindexOn, NOINDEX_WARNING } from '@/lib/agent/agentView'
-import { Pill, SourceTag, ValueBox, ConfirmDialog } from './parts'
+import { changeMeta, changeStatusView, changeOutcome, isOpenProposal, changeValueText, changeSchemaBlocks, shortDate, pagePath, isWixChange, wixWords, wixFieldLabel, wixFieldText, wixTurnsNoindexOn, NOINDEX_WARNING, isIdentityChange, IDENTITY_CHANGE_WARNING } from '@/lib/agent/agentView'
+import { Pill, SourceTag, ValueBox, ConfirmDialog, SchemaBlocks } from './parts'
 
 const NEW_LABEL = { title: 'New SEO title', description: 'New meta description', canonical: 'New canonical URL', noindex: 'Noindex after approval', nofollow: 'Nofollow after approval' }
 const RISK = { low: { label: 'Low risk', tone: 'good' }, medium: { label: 'Medium risk', tone: 'fair' }, high: { label: 'High risk', tone: 'poor' } }
@@ -40,6 +40,8 @@ export default function ApprovalCard({ projectId, change, children = null }) {
   const wix = isWixChange(change)
   const words = wix ? wixWords(change) : null
   const noindexOn = wix && wixTurnsNoindexOn(change)
+  // A site-wide switch (breadcrumb schema): one approval for every listed page.
+  const site = change.target?.type === 'site' || meta.scope === 'site'
   const statusPill = wix && change.status === 'verified' ? { label: 'Live and verified', tone: 'good' } : status
 
   const doApprove = () => {
@@ -58,7 +60,7 @@ export default function ApprovalCard({ projectId, change, children = null }) {
   return (
     <article aria-labelledby={titleId} data-testid="approval-card" className={`flex min-w-0 flex-1 flex-col gap-2.5 rounded-[16px] border-2 bg-card p-3.5 ${border}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong id={titleId} className="text-[14px]">{meta.label} for {pagePath(change.target?.url)}</strong>
+        <strong id={titleId} className="text-[14px]">{site ? meta.label : `${meta.label} for ${pagePath(change.target?.url)}`}</strong>
         <span className="flex flex-wrap items-center gap-1.5">
           {human && <Pill tone="violet"><ShieldAlert className="size-3" aria-hidden="true" />Needs human review</Pill>}
           <Pill tone={risk.tone}>{risk.label}</Pill>
@@ -91,6 +93,7 @@ export default function ApprovalCard({ projectId, change, children = null }) {
           <ValueBox label="Proposed" value={after} tone="new" />
         </div>
       )}
+      <SchemaBlocks blocks={changeSchemaBlocks(change)} />
       {change.reason && <p className="m-0 text-[13px] leading-[1.55] text-foreground"><strong>Why: </strong>{change.reason}</p>}
       {open && (
         <span className="flex flex-wrap gap-2">
@@ -101,39 +104,76 @@ export default function ApprovalCard({ projectId, change, children = null }) {
       {!open && outcome && <p role="status" className={`m-0 text-[13px] font-bold ${outcome.tone === 'good' ? 'text-good-ink' : outcome.tone === 'poor' ? 'text-poor-ink' : outcome.tone === 'fair' ? 'text-fair-ink' : 'text-text-soft'}`}>{outcome.text}{!wix && ['verified', 'executed'].includes(change.status) ? ' You can undo it from Task history.' : ''}</p>}
       {error && <p role="alert" className="m-0 text-[13px] font-bold text-poor-ink">{error}</p>}
       {children}
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={wix ? (words.values === 'title and meta description' ? `Publish this title and description on your Wix ${words.page}?` : words.fields.length > 1 ? `Publish these SEO settings on your Wix ${words.page}?` : `Publish this ${words.values} on your Wix ${words.page}?`) : `Apply this ${meta.short.toLowerCase()} to the live page?`}
-        description={wix
-          ? words.indexing
-            ? `Odito re-reads the ${words.page}'s tags in Wix, changes only the ${words.values} on ${change.target?.url}, and publishes (Set Item SEO Tags with publish on). Every other SEO tag and robots directive is kept as it is. You can undo it here.`
-            : `Odito saves ${words.fields.length === 2 ? 'both values' : `the new ${words.values}`} to this ${words.page} in Wix and publishes ${words.fields.length === 2 ? 'them' : 'it'} (Set Item SEO Tags with publish on). Every other SEO tag on the page is kept as it is. You can undo it here.`
-          : `This writes to ${pagePath(change.target?.url)} on your WordPress site through the Odito SEO Bridge. You can undo it later from Task history.`}
-        confirmLabel={approve.isPending ? 'Applying…' : 'Approve and apply'}
-        confirmTone="good"
-        busy={approve.isPending}
-        onConfirm={doApprove}
-        returnFocusRef={approveRef}
-      >
-        <div className="flex flex-col gap-2">
-          {wix ? (
-            <>
-              {!words.indexing && (
-                <>
-                  <ValueBox label="New SEO title (exactly)" value={change.after?.title ?? null} tone="new" />
-                  <ValueBox label="New meta description (exactly)" value={change.after?.description ?? null} tone="new" />
-                </>
-              )}
-              {words.indexing && words.fields.map((field) => (
-                <ValueBox key={field} label={`${wixFieldLabel(field)} (exactly)`} value={wixFieldText(field, change.after)} tone="new" />
-              ))}
-              {noindexOn && <p className="m-0 text-[12.5px] font-bold text-poor-ink">{NOINDEX_WARNING}</p>}
-            </>
-          ) : <ValueBox label="New value (exactly)" value={after} tone="new" />}
-          {human && <p className="m-0 text-[12.5px] font-bold text-accent-violet">This needs a human review: read every word before approving.</p>}
-        </div>
-      </ConfirmDialog>
+      <ApproveChangeDialog change={change} approve={approve} open={confirming} onOpenChange={setConfirming} onConfirm={doApprove} returnFocusRef={approveRef} />
     </article>
+  )
+}
+
+/**
+ * The confirmation before an approval (Approve = approve + apply on the backend): the exact new value, the schema it
+ * publishes, and what happens on the site. Shared by the approval card and the "OK" button on a chat proposal row, so
+ * both ask the same question with the same words.
+ */
+export function ApproveChangeDialog({ change, approve, open, onOpenChange, onConfirm, returnFocusRef = null }) {
+  // Person -> Company: one more explicit "yes" (a tick) before the confirm button works; reset each time the dialog opens.
+  const identity = isIdentityChange(change)
+  const [identityOk, setIdentityOk] = useState(false)
+  useEffect(() => { if (open) setIdentityOk(false) }, [open])
+  const meta = changeMeta(change)
+  const after = changeValueText(change, change.after)
+  const human = change.review?.humanRequired === true
+  const wix = isWixChange(change)
+  const words = wix ? wixWords(change) : null
+  const noindexOn = wix && wixTurnsNoindexOn(change)
+  const site = change.target?.type === 'site' || meta.scope === 'site'
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={wix ? (words.values === 'title and meta description' ? `Publish this title and description on your Wix ${words.page}?` : words.fields.length > 1 ? `Publish these SEO settings on your Wix ${words.page}?` : `Publish this ${words.values} on your Wix ${words.page}?`) : site ? (change.tool === 'organization_schema' ? 'Change the Organization schema for the whole site?' : 'Turn on breadcrumb schema for the whole site?') : `Apply this ${meta.short.toLowerCase()} to the live page?`}
+      description={wix
+        ? words.indexing
+          ? `Odito re-reads the ${words.page}'s tags in Wix, changes only the ${words.values} on ${change.target?.url}, and publishes (Set Item SEO Tags with publish on). Every other SEO tag and robots directive is kept as it is. You can undo it here.`
+          : `Odito saves ${words.fields.length === 2 ? 'both values' : `the new ${words.values}`} to this ${words.page} in Wix and publishes ${words.fields.length === 2 ? 'them' : 'it'} (Set Item SEO Tags with publish on). Every other SEO tag on the page is kept as it is. You can undo it here.`
+        : site
+          ? change.tool === 'organization_schema'
+            ? `Odito writes these Organization settings in Rank Math through the Odito SEO Bridge (they apply to every page), then checks the home page${change.after?.pages?.length ? ` and ${change.after.pages.length} more page${change.after.pages.length === 1 ? '' : 's'}` : ''}: each must show exactly one Organization with these details, or every setting is put back.${change.after?.confirmAddress ? ' The address is saved as your confirmed business address.' : ''} You can undo it later from Task history.`
+            : 'Odito turns on its breadcrumb schema for your whole site through the Odito SEO Bridge. Every listed page is checked right after; if any page does not show exactly one correct trail, Odito turns it back off. You can also undo it later from Task history.'
+          : `This writes to ${pagePath(change.target?.url)} on your WordPress site through the Odito SEO Bridge. You can undo it later from Task history.`}
+      confirmLabel={approve.isPending ? 'Applying…' : 'Approve and apply'}
+      confirmTone="good"
+      busy={approve.isPending}
+      confirmDisabled={identity && !identityOk}
+      onConfirm={onConfirm}
+      returnFocusRef={returnFocusRef}
+    >
+      <div className="flex flex-col gap-2">
+        {wix ? (
+          <>
+            {!words.indexing && (
+              <>
+                <ValueBox label="New SEO title (exactly)" value={change.after?.title ?? null} tone="new" />
+                <ValueBox label="New meta description (exactly)" value={change.after?.description ?? null} tone="new" />
+              </>
+            )}
+            {words.indexing && words.fields.map((field) => (
+              <ValueBox key={field} label={`${wixFieldLabel(field)} (exactly)`} value={wixFieldText(field, change.after)} tone="new" />
+            ))}
+            {noindexOn && <p className="m-0 text-[12.5px] font-bold text-poor-ink">{NOINDEX_WARNING}</p>}
+          </>
+        ) : <ValueBox label="New value (exactly)" value={after} tone="new" />}
+        <SchemaBlocks blocks={changeSchemaBlocks(change)} compact />
+        {human && <p className="m-0 text-[12.5px] font-bold text-accent-violet">This needs a human review: read every word before approving.</p>}
+        {identity && (
+          <div className="flex flex-col gap-2 rounded-[12px] border border-fair-border bg-fair-surface-soft px-3 py-2.5" data-testid="identity-change">
+            <p className="m-0 text-[12.5px] font-bold text-fair-ink">{IDENTITY_CHANGE_WARNING}</p>
+            <label className="flex items-start gap-2 text-[13px] font-semibold text-foreground">
+              <input type="checkbox" className="mt-0.5 size-4" checked={identityOk} onChange={(e) => setIdentityOk(e.target.checked)} />
+              Yes, this site represents a company, not a person.
+            </label>
+          </div>
+        )}
+      </div>
+    </ConfirmDialog>
   )
 }

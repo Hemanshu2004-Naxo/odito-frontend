@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PublicGuard } from "@/components/guards/AuthGuard";
+import { useTurnstile } from "@/components/security/useTurnstile";
 
 /**
  * Step 2 of the password-reset flow — OTP entry only. On success, the
@@ -17,6 +19,7 @@ function VerifyResetOtpContent() {
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const turnstile = useTurnstile("forgot_password");
   const [isResending, setIsResending] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const router = useRouter();
@@ -106,11 +109,12 @@ function VerifyResetOtpContent() {
     setIsResending(true);
     try {
       const apiService = (await import("@/lib/apiService")).default;
-      await apiService.forgotPassword(email);
+      await apiService.forgotPassword(email, await turnstile.getToken());
       setTimeLeft(60);
     } catch (err) {
       setError(err?.message || "Failed to resend code. Please try again.");
     }
+    turnstile.reset();
     setIsResending(false);
   };
 
@@ -124,11 +128,15 @@ function VerifyResetOtpContent() {
 
           <div className="relative z-10">
             <Link href="/">
-              <img
-                src="/logo/odito-logo-on-dark.png"
-                alt="Odito AI"
-                className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
-              />
+              <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="182px"
+              loading="eager"
+              className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
+            />
             </Link>
           </div>
 
@@ -173,11 +181,15 @@ function VerifyResetOtpContent() {
 
           <div className="lg:hidden absolute top-8 left-8">
             <Link href="/">
-              <img
-                src="/logo/odito-logo-on-dark.png"
-                alt="Odito AI"
-                className="h-12 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
-              />
+              <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="136px"
+              loading="eager"
+              className="h-12 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
+            />
             </Link>
           </div>
 
@@ -230,6 +242,7 @@ function VerifyResetOtpContent() {
             </form>
 
             <div className="mt-8 text-center">
+              {turnstile.widget}
               <p className="text-[#c6c6cc] text-sm">
                 Didn't receive the code?
                 <button

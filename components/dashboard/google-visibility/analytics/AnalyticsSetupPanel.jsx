@@ -54,12 +54,16 @@ export default function AnalyticsSetupPanel({
     )
   }
 
-  // Multiple properties - inline picker (only path a user ever has to click through).
-  if (properties.length > 1) {
+  // One or more properties, none chosen yet. Choosing is always the user's click (it starts the first sync); nothing
+  // auto-selects, so a single property is a one-item choice (it used to render nothing: a blank page).
+  if (properties.length > 0) {
+    const single = properties.length === 1
     return (
       <Card className="p-6">
-        <h3 className="text-sm font-semibold">Select a Google Analytics property</h3>
-        <p className="text-xs text-muted-foreground mt-0.5">Choose which GA4 property to show on this page.</p>
+        <h3 className="text-sm font-semibold">{single ? 'Use this Google Analytics property' : 'Select a Google Analytics property'}</h3>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          {single ? 'This is the GA4 property on the connected Google account. Choose it to load its data.' : 'Choose which GA4 property to show on this page.'}
+        </p>
         <div className="mt-4 space-y-2">
           {properties.map((p) => (
             <button
@@ -78,7 +82,5 @@ export default function AnalyticsSetupPanel({
     )
   }
 
-  // Exactly one property - auto-selection is in flight, covered by the
-  // `loading`/`selecting` states above.
   return null
 }

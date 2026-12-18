@@ -37,7 +37,7 @@ export function BridgeState({ tools, compact = false }) {
     return wrap(
       <StateCard tone="fair" icon={Plug} compact={compact} testId="agent-state-connect" title="Connect WordPress to let the agent propose fixes" safe="The agent can still read your issues and Google data"
         actions={<Button asChild size="sm"><Link href="/app/settings/profile">Connect WordPress</Link></Button>}>
-        Without WordPress the agent can read and answer, but it cannot propose changes to your pages.
+        Without WordPress the agent can read and answer, and Fix issues tells you each fix to make yourself, but it cannot change your pages for you.
       </StateCard>,
     )
   }
@@ -155,7 +155,8 @@ function SettingsBody({ projectId, tools, toolsQuery }) {
   const policies = Object.fromEntries((polQ.data?.data?.policies || []).map((p) => [p.tool, p.mode]))
   const order = { read: 0, propose: 1, draft: 2 }
   const list = [...(tools?.tools || [])].sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || a.name.localeCompare(b.name))
-  const onSet = (tool, mode) => { setError(null); set.mutate({ tool, mode }, { onError: (e) => setError(agentErrorMessage(e)) }) }
+  // Optimistic (useSetAgentPolicy): a refusal rolls back and the app-wide toast offers Retry; clicks are never blocked (last click wins).
+  const onSet = (tool, mode) => { setError(null); set.mutate({ tool, mode }) }
   const lim = runsQ.data?.data?.runs?.[0]?.limits || null
   const limits = lim ? [
     ['Steps per run', 'The run stops cleanly at this limit', fmtLimit('maxSteps', lim.maxSteps)],
@@ -203,7 +204,7 @@ function SettingsBody({ projectId, tools, toolsQuery }) {
         {tools && polQ.data && (
           <div role="table" aria-label="Tool permissions">
             <TableHead cols={['Tool', 'Type', 'Risk', 'Undo', 'Permission']} className="md:grid-cols-[minmax(0,2fr)_80px_80px_60px_auto]" />
-            {list.map((t) => <ToolRow key={t.name} tool={t} mode={policies[t.name] || t.policy || 'ask'} onSet={onSet} pending={set.isPending} />)}
+            {list.map((t) => <ToolRow key={t.name} tool={t} mode={policies[t.name] || t.policy || 'ask'} onSet={onSet} pending={false} />)}
           </div>
         )}
         {error && <p role="alert" className="m-0 px-4 py-3 text-[13px] font-bold text-poor-ink">{error}</p>}

@@ -133,7 +133,7 @@ function ReviewRow({ review, onReply }) {
         <span role="cell" className="flex min-w-0 items-center gap-2.5">
           {review.reviewer_photo_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={review.reviewer_photo_url} alt="" referrerPolicy="no-referrer" className="size-8 flex-none rounded-full object-cover" />
+            <img src={review.reviewer_photo_url} alt="" width={32} height={32} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-8 flex-none rounded-full object-cover" />
           ) : (
             <span aria-hidden className="flex size-8 flex-none items-center justify-center rounded-full bg-track text-[13px] font-extrabold">{name[0]?.toUpperCase() || "?"}</span>
           )}

@@ -18,7 +18,8 @@ const ChatComposer = forwardRef(function ChatComposer({
   const id = useId()
   const trimmed = value.trim()
   const isFix = trimmed === FIX_TEXT
-  const tooShort = !isFix && trimmed.length < 5
+  // Any non-blank message can be sent: "Hi", "ok" and "yes" are normal chat messages.
+  const tooShort = !isFix && trimmed.length === 0
   const tooLong = value.length > CUSTOM_MAX
   const canSend = !disabledReason && !sending && !tooShort && !tooLong
   const send = (e) => { e?.preventDefault(); if (canSend) onSend() }

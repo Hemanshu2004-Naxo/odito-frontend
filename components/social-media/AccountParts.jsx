@@ -40,7 +40,7 @@ export function AccountAvatar({ vm, fallbackClass }) {
   const initial = (vm.name || vm.username || '?').trim().charAt(0).toUpperCase()
   return (
     <span className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white ${fallbackClass}`}>
-      {src ? <img src={src} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" /> : initial}
+      {src ? <img src={src} alt="" width={44} height={44} loading="lazy" decoding="async" className="h-full w-full object-cover" referrerPolicy="no-referrer" /> : initial}
     </span>
   )
 }

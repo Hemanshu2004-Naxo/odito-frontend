@@ -17,7 +17,7 @@ const SUGGESTIONS = [
 /**
  * The composer (design: chips + "Message odito Agent" textarea + Send). Two kinds of request:
  *   Fix my issues  -> the server writes the task; you choose how many fixes it may propose (1-10)
- *   Ask something  -> your own text, 5-1000 characters, with a live counter
+ *   Ask something  -> your own text, 1-1000 characters, with a live counter
  * Attach is not offered (the agent cannot read files). Starting returns the new run id.
  */
 export default function AgentComposer({ projectId, onStarted, disabled = false, disabledReason = null }) {
@@ -27,7 +27,7 @@ export default function AgentComposer({ projectId, onStarted, disabled = false, 
   const [maxProposals, setMaxProposals] = useState(3)
   const [error, setError] = useState(null)
   const textId = useId(); const countId = useId(); const maxId = useId()
-  const tooShort = mode === 'custom' && text.trim().length < 5
+  const tooShort = mode === 'custom' && text.trim().length === 0
   const tooLong = text.length > CUSTOM_MAX
   const canSend = !disabled && !start.isPending && (mode === 'fix_issues' || (!tooShort && !tooLong))
 

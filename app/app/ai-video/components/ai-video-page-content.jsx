@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -32,7 +32,9 @@ export default function AIVideoPageContent() {
   const [videoLoading, setVideoLoading] = useState(false);
   const [videoError, setVideoError] = useState('');
   const [videoStatus, setVideoStatus] = useState('');
-  const [videoUrl, setVideoUrl] = useState('');
+  const [videoUrl, setVideoUrl] = useState(''); // plays for about an hour
+  const [shareUrl, setShareUrl] = useState(''); // what Copy Video Link copies; works for 7 days
+  const refreshedForRef = useRef(null);
   const [pollingInterval, setPollingInterval] = useState(null);
   
   // Video persistence state
@@ -124,6 +126,7 @@ export default function AIVideoPageContent() {
             setPollingInterval(null);
             setVideoLoading(false);
             setVideoUrl(result_data.videoUrl);
+            setShareUrl(result_data.shareUrl || '');
             setVideoFileName(result_data.videoFileName || '');
             setIsVideoReady(true);
             setLastProgressUpdate(null);
@@ -207,6 +210,7 @@ export default function AIVideoPageContent() {
 
       if (video.status === 'RENDERED' && video.videoUrl) {
         setVideoUrl(video.videoUrl);
+        setShareUrl(video.shareUrl || '');
         setVideoFileName(video.videoFileName || '');
         setIsVideoReady(true);
         setVideoStatus('completed');
@@ -227,6 +231,21 @@ export default function AIVideoPageContent() {
       setIsVideoReady(false);
     } finally {
       setExistingVideoLoading(false);
+    }
+  };
+
+  // A page left open past the link's hour: ask for a fresh link. Once per link, so a broken file cannot loop.
+  const refreshExpiredLink = async () => {
+    if (!activeProject || !videoUrl || refreshedForRef.current === videoUrl) return;
+    refreshedForRef.current = videoUrl;
+    try {
+      const { video } = await getGeneratedVideo(activeProject._id);
+      if (!video?.videoUrl) return;
+      refreshedForRef.current = video.videoUrl;
+      setVideoUrl(video.videoUrl);
+      setShareUrl(video.shareUrl || '');
+    } catch (error) {
+      console.error('Could not refresh the video link:', error);
     }
   };
 
@@ -473,6 +492,8 @@ export default function AIVideoPageContent() {
         {videoUrl && isVideoReady && (
           <VideoPlayerCard 
             videoUrl={videoUrl}
+            shareUrl={shareUrl}
+            onLinkExpired={refreshExpiredLink}
             videoFileName={videoFileName}
             downloadLoading={downloadLoading}
             onDownloadVideo={handleDownloadVideo}

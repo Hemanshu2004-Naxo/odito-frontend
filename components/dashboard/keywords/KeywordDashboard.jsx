@@ -98,11 +98,8 @@ export default function KeywordDashboard() {
 
   const handleDeleteKeyword = useCallback((keyword) => {
     setDeleteError(null);
-    deleteMutation.mutate(keyword, {
-      onError: (err) => {
-        setDeleteError(err?.message || 'Failed to remove keyword. Please try again.');
-      },
-    });
+    // Optimistic (useDeleteKeyword): the row goes at once behind an Undo toast; a refusal is rolled back and shown in the app-wide toast with Retry.
+    deleteMutation.mutate(keyword);
   }, [deleteMutation]);
 
   const atLimit = usage?.limit !== null && usage?.limit !== undefined && usage.used >= usage.limit;

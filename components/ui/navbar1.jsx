@@ -128,6 +128,7 @@ const Navbar1 = ({
                 alt="Odito Logo" 
                 width={1200}
                 height={424}
+                sizes="136px"
                 priority={true}
                 className="h-12 w-auto hover:scale-105 transition-transform duration-200"
               />
@@ -157,6 +158,7 @@ const Navbar1 = ({
                 alt="Odito Logo" 
                 width={1200}
                 height={424}
+                sizes="114px"
                 priority={true}
                 className="h-10 w-auto hover:scale-105 transition-transform duration-200"
               />
@@ -176,7 +178,7 @@ const Navbar1 = ({
                         alt="Odito Logo" 
                         width={1200}
                         height={424}
-                        priority={true}
+                        sizes="114px"
                         className="h-10 w-auto hover:scale-105 transition-transform duration-200"
                       />
                     </Link>
