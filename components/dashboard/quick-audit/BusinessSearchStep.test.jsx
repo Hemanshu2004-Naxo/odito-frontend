@@ -329,3 +329,49 @@ describe('QuickAuditHero - a failed location search does not block the SEO audit
     expect(api.performHomepageAudit).toHaveBeenCalledWith('https://www.sapphiredigitalagency.com/', null)
   })
 })
+
+// Saving the Accessibility outcome is what starts the video report on the backend, so a failure must be saved too.
+describe('QuickAuditHero - the Accessibility outcome is always saved (it starts the video)', () => {
+  beforeEach(() => {
+    api.performHomepageAudit.mockResolvedValue({ data: { _audit_id: 'a1', _audit_key: 'k1', sections: {} } })
+    api.performHomepagePageSpeed.mockReturnValue(new Promise(() => {}))
+    api.updateHomepageAuditSnapshot.mockResolvedValue({ success: true })
+    api.searchBusinessCandidates.mockRejectedValue(backendError(503, 'PLACES_ACCESS_DENIED', 'x'))
+    localStorage.clear()
+  })
+
+  const runAudit = async () => {
+    render(<QuickAuditHero />)
+    fireEvent.change(screen.getByPlaceholderText('example.com'), { target: { value: 'https://www.sapphiredigitalagency.com/' } })
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }))
+    type('sapphire digital agency')
+    await advance()
+    fireEvent.click(screen.getByRole('button', { name: /skip business setup/i }))
+    await advance(0)
+  }
+  const a11yPatch = () => api.updateHomepageAuditSnapshot.mock.calls.find((c) => c[2] === 'accessibility')
+
+  it('completed: saved with status completed', async () => {
+    api.performAccessibilityAudit.mockResolvedValue({ success: true, data: { accessibility_score: 82, issues: {}, landmarks: {} } })
+    await runAudit()
+    const [id, key, , body] = a11yPatch()
+    expect([id, key]).toEqual(['a1', 'k1'])
+    expect(body.accessibility_metrics.status).toBe('completed')
+    expect(body.address).toBeNull()
+  })
+
+  it('request failed: saved as failed with no score (the video says not measured)', async () => {
+    api.performAccessibilityAudit.mockRejectedValue(new Error('timeout'))
+    await runAudit()
+    const [, , , body] = a11yPatch()
+    expect(body.accessibility_metrics).toEqual({ status: 'failed', error: 'timeout', score: null })
+    expect(body.sections_accessibility.status).toBe('failed')
+    expect(body.sections_accessibility.score).toBeNull()
+  })
+
+  it('answer without success: also saved as failed', async () => {
+    api.performAccessibilityAudit.mockResolvedValue({ success: false, message: 'blocked' })
+    await runAudit()
+    expect(a11yPatch()[3].accessibility_metrics.status).toBe('failed')
+  })
+})

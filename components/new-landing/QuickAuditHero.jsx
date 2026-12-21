@@ -9,6 +9,11 @@ import QuickAuditResult from "@/components/dashboard/QuickAuditResult";
 import BusinessSearchStep from "@/components/dashboard/quick-audit/BusinessSearchStep";
 import { getGrade } from "@/lib/homepageAudit/constants";
 
+// The confirmed business address, read the same way KeywordsSection reads it (it picks the keyword market).
+function businessAddress(context) {
+  return context?.formattedAddress || context?.location || null;
+}
+
 // Helper: normalize severity (matches backend mapper.py normalize_severity)
 function normalizeSeverity(value) {
   if (!value) return 'low';
@@ -360,7 +365,9 @@ export default function QuickAuditHero() {
       apiService.performAccessibilityAudit(targetUrl)
         .then((a11yRes) => {
           console.log("♿ Accessibility SUCCESS:", a11yRes);
-          
+          // An answer without success is a failure: handled below like a thrown error, so the video still starts.
+          if (!a11yRes?.success) throw new Error(a11yRes?.message || 'Accessibility analysis failed');
+
           // Merge Accessibility response into existing audit data
           const existing = JSON.parse(localStorage.getItem("homepage_audit_result"));
           
@@ -439,12 +446,15 @@ export default function QuickAuditHero() {
             // Persist accessibility data back to MongoDB snapshot
             const auditId = existing.data._audit_id;
             if (auditId) {
+              // Saving this also starts the video report on the backend (it does not wait for PageSpeed).
+              // The address only picks the keyword market for the video; it is not stored.
               apiService.updateHomepageAuditSnapshot(auditId, existing.data._audit_key, 'accessibility', {
                 accessibility_metrics: accessibilityMetrics,
                 sections_accessibility: updatedSections.accessibility,
                 sections_summary: updatedSections.summary,
                 rules_summary: updatedRulesSummary,
-                top_issues: recomputedTopIssues
+                top_issues: recomputedTopIssues,
+                address: businessAddress(existing.businessContext)
               }).catch((err) => console.error('[SNAPSHOT] Accessibility update failed:', err.message));
             }
 
@@ -492,9 +502,19 @@ export default function QuickAuditHero() {
             
             localStorage.setItem("homepage_audit_result", JSON.stringify(updated));
             setAuditResults(updated.data);
+
+            // Tell the backend too: this starts the video report, which then says Accessibility was not measured.
+            const auditId = existing.data._audit_id;
+            if (auditId) {
+              apiService.updateHomepageAuditSnapshot(auditId, existing.data._audit_key, 'accessibility', {
+                accessibility_metrics: { status: 'failed', error: failedMetrics.error, score: null },
+                sections_accessibility: { ...updatedSections.accessibility, score: null },
+                address: businessAddress(existing.businessContext)
+              }).catch((err) => console.error('[SNAPSHOT] Accessibility failure update failed:', err.message));
+            }
           }
         });
-      
+
     } catch (err) {
       console.error("❌ Audit API call failed:", err);
       setError(err.message || 'Failed to perform audit');

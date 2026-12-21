@@ -7,10 +7,21 @@ import ParticleField from '@/components/landing/ParticleField';
 import Hero from '@/components/landing/Hero';
 import ARIAChat from '@/components/onboarding/ARIAChat';
 import TrustBar from '@/components/landing/TrustBar';
+import { Button } from '@/components/ui/button';
+import { X } from 'lucide-react';
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, hasProjects, checkProjectExistence } = useAuth();
+
+  // "Add project" from the dashboard opens this page. Users who already have a
+  // project get a close button back to the dashboard; a brand-new user (no
+  // project yet) has nowhere to go back to, so it stays hidden for them.
+  // Nothing is saved until the chat's last step creates the project and moves
+  // on to processing, so closing earlier leaves no half-made project behind.
+  useEffect(() => {
+    if (isAuthenticated && hasProjects === null) checkProjectExistence().catch(() => {});
+  }, [isAuthenticated, hasProjects, checkProjectExistence]);
 
   // Redirect to login if not authenticated
   useEffect(() => {
@@ -69,6 +80,19 @@ export default function OnboardingPage() {
 
       {/* Particle Field */}
       <ParticleField />
+
+      {hasProjects === true && (
+        <Button
+          variant="outline"
+          size="icon-lg"
+          className="tap-target absolute top-4 right-4 z-20 sm:top-6 sm:right-6"
+          title="Cancel and go back to the dashboard"
+          aria-label="Cancel adding a project and go back to the dashboard"
+          onClick={() => router.push('/app/dashboard')}
+        >
+          <X strokeWidth={2.5} aria-hidden="true" />
+        </Button>
+      )}
 
       {/* Main Content */}
       <div className="relative z-10 min-h-screen flex flex-col items-center justify-center px-4 py-12">

@@ -1,5 +1,6 @@
 import React from "react";
 import { getScoreTier } from "../../../lib/homepageAudit/constants";
+import InfoTip, { SCORE_INFO } from "./InfoTip";
 
 export default function HeroSection({ data }) {
   if (!data) return null;
@@ -70,9 +71,9 @@ export default function HeroSection({ data }) {
       {/* OVERALL SCORE SECTION */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* LEFT BIG SCORE CARD */}
-        <div className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-[#263244] rounded-[28px] p-10 flex flex-col items-center justify-center text-center relative overflow-hidden">
+        <div className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-[#263244] rounded-[28px] p-10 flex flex-col items-center justify-center text-center relative">
           {/* Glow */}
-          <div className="absolute inset-0 bg-gradient-to-br from-cyan-400/5 via-purple-400/5 to-blue-400/5"></div>
+          <div className="absolute inset-0 rounded-[28px] bg-gradient-to-br from-cyan-400/5 via-purple-400/5 to-blue-400/5"></div>
 
           {/* Circle */}
           <div className="relative w-[240px] h-[240px] flex items-center justify-center">
@@ -112,8 +113,9 @@ export default function HeroSection({ data }) {
             {/* Score */}
             <div className="flex flex-col items-center">
               <h1 className="text-7xl font-bold text-slate-900 dark:text-white">{overallScore}</h1>
-              <p className="text-xs tracking-[0.25em] uppercase text-slate-600 dark:text-slate-400 mt-2">
+              <p className="text-xs tracking-[0.25em] uppercase text-slate-600 dark:text-slate-400 mt-2 inline-flex items-center gap-1.5">
                 Overall Score
+                <InfoTip {...SCORE_INFO.overall} />
               </p>
             </div>
           </div>
@@ -134,8 +136,9 @@ export default function HeroSection({ data }) {
           {/* AI VISIBILITY CARD */}
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-[#263244] rounded-2xl p-7">
             <div className="flex justify-between items-start">
-              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold">
+              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold inline-flex items-center gap-1.5">
                 AI VISIBILITY
+                <InfoTip {...SCORE_INFO.ai} />
               </span>
               <span className="text-cyan-700 dark:text-cyan-400 text-xl">🧠</span>
             </div>
@@ -153,8 +156,9 @@ export default function HeroSection({ data }) {
           {/* TECHNICAL CARD */}
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-[#263244] rounded-2xl p-7">
             <div className="flex justify-between items-start">
-              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold">
+              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold inline-flex items-center gap-1.5">
                 TECHNICAL
+                <InfoTip {...SCORE_INFO.technical} />
               </span>
               <span className="text-green-700 dark:text-green-400 text-xl">⚙️</span>
             </div>
@@ -172,8 +176,9 @@ export default function HeroSection({ data }) {
           {/* PERFORMANCE CARD */}
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-[#263244] rounded-2xl p-7">
             <div className="flex justify-between items-start">
-              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold">
+              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold inline-flex items-center gap-1.5">
                 PERFORMANCE
+                <InfoTip {...SCORE_INFO.performance} />
               </span>
               <span className="text-yellow-700 dark:text-yellow-400 text-xl">⚡</span>
             </div>
@@ -195,8 +200,9 @@ export default function HeroSection({ data }) {
           {/* ACCESSIBILITY CARD */}
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-[#263244] rounded-2xl p-7">
             <div className="flex justify-between items-start">
-              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold">
+              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold inline-flex items-center gap-1.5">
                 ACCESSIBILITY
+                <InfoTip {...SCORE_INFO.accessibility} />
               </span>
               <span className="text-sky-700 dark:text-sky-400 text-xl">♿</span>
             </div>
@@ -218,8 +224,9 @@ export default function HeroSection({ data }) {
           {/* ON PAGE CARD (replacing Local SEO) */}
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-[#263244] rounded-2xl p-7">
             <div className="flex justify-between items-start">
-              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold">
+              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold inline-flex items-center gap-1.5">
                 ON PAGE
+                <InfoTip {...SCORE_INFO.onPage} />
               </span>
               <span className="text-cyan-700 dark:text-cyan-300 text-xl">📍</span>
             </div>
@@ -237,8 +244,9 @@ export default function HeroSection({ data }) {
           {/* SECURITY CARD */}
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-[#263244] rounded-2xl p-7">
             <div className="flex justify-between items-start">
-              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold">
+              <span className="text-xs tracking-[0.15em] text-slate-600 dark:text-slate-400 font-semibold inline-flex items-center gap-1.5">
                 SECURITY
+                <InfoTip {...SCORE_INFO.security} />
               </span>
               <span className="text-red-600 dark:text-red-400 text-xl">🔒</span>
             </div>
@@ -258,32 +266,36 @@ export default function HeroSection({ data }) {
       {/* BOTTOM STATS */}
       <section className="grid grid-cols-2 md:grid-cols-4 gap-5 mt-8">
         <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-[#263244] rounded-2xl p-8 text-center">
-          <p className="text-xs tracking-[0.2em] text-slate-600 dark:text-slate-400 uppercase">
+          <p className="text-xs tracking-[0.2em] text-slate-600 dark:text-slate-400 uppercase inline-flex items-center gap-1.5">
             Total Issues
+            <InfoTip {...SCORE_INFO.totalIssues} />
           </p>
           <h2 className="text-5xl font-bold text-slate-900 dark:text-white mt-4">
             {totalIssues}
           </h2>
         </div>
         <div className="bg-red-500/5 border border-red-500/20 rounded-2xl p-8 text-center">
-          <p className="text-xs tracking-[0.2em] text-red-600 dark:text-red-400 uppercase">
+          <p className="text-xs tracking-[0.2em] text-red-600 dark:text-red-400 uppercase inline-flex items-center gap-1.5">
             Critical
+            <InfoTip {...SCORE_INFO.critical} />
           </p>
           <h2 className="text-5xl font-bold text-red-600 dark:text-red-400 mt-4">
             {criticalIssues}
           </h2>
         </div>
         <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-2xl p-8 text-center">
-          <p className="text-xs tracking-[0.2em] text-yellow-700 dark:text-yellow-400 uppercase">
+          <p className="text-xs tracking-[0.2em] text-yellow-700 dark:text-yellow-400 uppercase inline-flex items-center gap-1.5">
             Warnings
+            <InfoTip {...SCORE_INFO.warnings} />
           </p>
           <h2 className="text-5xl font-bold text-yellow-700 dark:text-yellow-400 mt-4">
             {warningIssues}
           </h2>
         </div>
         <div className="bg-green-500/5 border border-green-500/20 rounded-2xl p-8 text-center">
-          <p className="text-xs tracking-[0.2em] text-green-700 dark:text-green-400 uppercase">
+          <p className="text-xs tracking-[0.2em] text-green-700 dark:text-green-400 uppercase inline-flex items-center gap-1.5">
             Passed
+            <InfoTip {...SCORE_INFO.passed} />
           </p>
           <h2 className="text-5xl font-bold text-green-700 dark:text-green-400 mt-4">
             {passedIssues}

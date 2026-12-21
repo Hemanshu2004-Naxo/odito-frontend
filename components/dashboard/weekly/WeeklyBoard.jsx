@@ -92,6 +92,8 @@ export default function WeeklyBoard() {
   const data = q.data
   const cols = useMemo(() => boardColumns(data?.tasks || [], data?.previous?.openTasks || []), [data])
   const progress = progressOf(data?.tasks || [])
+  // Nothing this week AND nothing open from last week: the board would only show empty tabs.
+  const emptyPlan = !!data?.plan && !(data?.tasks || []).length && !cols.carried.length && !cols.hidden.length
   const range = weekRangeLabel(data?.periodStart, data?.periodEnd, data?.timezone)
   const tz = timezoneLabel(data?.timezone)
 
@@ -117,7 +119,19 @@ export default function WeeklyBoard() {
           <Button onClick={() => generate.mutate()} disabled={generate.isPending}>{generate.isPending ? 'Creating…' : 'Generate now'}</Button>
         </Panel>
       )}
-      {data?.plan && (
+      {data?.plan && emptyPlan && (
+        // A plan with no tasks says why (the plan's own notes, written from the data it read) and can be checked again:
+        // an empty week is rebuilt on request, so a new audit or newly connected data can still fill it.
+        <Panel className="flex flex-col items-start gap-3 p-5" data-testid="weekly-no-tasks">
+          <h2 className="m-0 text-[16px] font-extrabold">No tasks this week</h2>
+          {(data.plan.notes || []).length
+            ? (data.plan.notes || []).map((n) => <Note key={n.code}>{n.text}</Note>)
+            : <p className="m-0 text-[13px] text-text-soft">Odito found nothing in this week&apos;s data that fits a weekly task.</p>}
+          {generate.isError && <Note tone="poor">{weeklyErrorMessage(generate.error)}</Note>}
+          <Button variant="outline" onClick={() => generate.mutate()} disabled={generate.isPending}>{generate.isPending ? 'Checking…' : 'Check again'}</Button>
+        </Panel>
+      )}
+      {data?.plan && !emptyPlan && (
         <>
           <Panel className="flex flex-col gap-2 p-4" data-testid="weekly-progress">
             <div className="flex flex-wrap items-center justify-between gap-3">

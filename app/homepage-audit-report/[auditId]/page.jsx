@@ -4,6 +4,7 @@ import { useEffect, useState, use } from 'react';
 import apiService from '@/lib/apiService';
 import Page1CoverScoreOverview from '@/pdf/src/homepage-audit/pages/Page1CoverScoreOverview';
 import Page2ScoreBreakdown from '@/pdf/src/homepage-audit/pages/Page2ScoreBreakdown';
+import PageKeywordRankings from '@/pdf/src/homepage-audit/pages/PageKeywordRankings';
 import Page3OnPageSeo from '@/pdf/src/homepage-audit/pages/Page3OnPageSeo';
 import Page4TechnicalSeo from '@/pdf/src/homepage-audit/pages/Page4TechnicalSeo';
 import Page5SecurityAudit from '@/pdf/src/homepage-audit/pages/Page5SecurityAudit';
@@ -117,6 +118,8 @@ export default function HomepageAuditReportPage({ params: paramsPromise }) {
   const pages = [
     <Page1CoverScoreOverview key="page1" pdfData={pdfData} />,
     <Page2ScoreBreakdown key="page2" pdfData={pdfData} />,
+    // Only when the audit has saved page-1 keywords (never loaded or failed -> no page, no blank sheet).
+    ...(pdfData?.sections?.keywords?.available ? [<PageKeywordRankings key="keywords" pdfData={pdfData} />] : []),
     <Page3OnPageSeo key="page3" pdfData={pdfData} />,
     <Page4TechnicalSeo key="page4" pdfData={pdfData} />,
     <Page5SecurityAudit key="page5" pdfData={pdfData} />,

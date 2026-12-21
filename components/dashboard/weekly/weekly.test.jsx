@@ -22,7 +22,7 @@ import UnsubscribeWeekly from '@/components/weekly/UnsubscribeWeekly'
 import { usePageHeader } from '@/components/layout/page-header-context'
 import {
   boardColumns, progressOf, typeMeta, fieldRows, autoActions, titleLengthTone, lengthTone, weekRangeLabel, resultProblemText, weeklyErrorMessage,
-  targetLabel, timezoneLabel, valueKey, laterActions, developerText, agentLink,
+  targetLabel, timezoneLabel, valueKey, laterActions, developerText, agentLink, diyTargetRows,
 } from '@/lib/weekly/weeklyView'
 
 const wrap = (ui) => {
@@ -120,6 +120,20 @@ describe('WeeklyBoard', () => {
     api.generate.mockResolvedValue({ success: true, created: true })
     wrap(<WeeklyBoard />)
     fireEvent.click(await screen.findByRole('button', { name: 'Generate now' }))
+    await waitFor(() => expect(api.generate).toHaveBeenCalledWith('p1'))
+    expect(await screen.findByText('1 of 3 done')).toBeTruthy()
+  })
+  it('an empty week explains why and can be checked again', async () => {
+    const notes = [{ code: 'NO_TASKS', text: 'Your last site audit (2026-12-18) found nothing a weekly task can work on.' }, { code: 'NO_TASKS_SOURCES', text: 'More task types become possible with: Search Console.' }]
+    api.getCurrent.mockResolvedValueOnce({ ...CURRENT, plan: { ...PLAN, notes }, tasks: [] }).mockResolvedValue(CURRENT)
+    api.generate.mockResolvedValue({ success: true, created: true })
+    wrap(<WeeklyBoard />)
+    const panel = await screen.findByTestId('weekly-no-tasks')
+    expect(within(panel).getByText('No tasks this week')).toBeTruthy()
+    expect(within(panel).getByText(/found nothing a weekly task can work on/)).toBeTruthy()
+    expect(within(panel).getByText(/Search Console/)).toBeTruthy()
+    expect(screen.queryByTestId('weekly-progress')).toBeNull()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Check again' }))
     await waitFor(() => expect(api.generate).toHaveBeenCalledWith('p1'))
     expect(await screen.findByText('1 of 3 done')).toBeTruthy()
   })
@@ -247,6 +261,37 @@ describe('WeeklyTaskDetail (inside the expanded card)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mark done' }))
     await waitFor(() => expect(api.markDone).toHaveBeenCalledWith('p1', 't2'))
     expect(await screen.findByRole('button', { name: 'Not done yet' })).toBeTruthy()
+  })
+  it('DIY alt text: lists each image with its page and suggestion, and can be copied for a developer', async () => {
+    const IMG = 'https://shop.example/img/team.png'
+    const ALT_DIY = {
+      ...GBP_TASK, id: 't5', catalogId: 'DIY-ALT-TEXT', targets: [{ kind: 'image', url: IMG, pageUrl: U1 }],
+      suggestions: { [IMG]: { value: 'Our team at the shop', source: 'caption' } },
+      evidence: { values: { images: [{ src: IMG, pageUrl: U1, altState: 'missing' }], imageCount: 1 }, sources: [] },
+      explanation: { title: 'Add alt text to 1 image', why: 'w', steps: ['Open the page.'], source: 'template' },
+    }
+    const writeText = vi.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    api.getTask.mockResolvedValue({ task: ALT_DIY, changes: [], events: [] })
+    wrap(<WeeklyTaskDetail projectId="p1" taskId="t5" />)
+    const list = await screen.findByTestId('weekly-diy-targets')
+    expect(within(list).getByText('team.png').getAttribute('href')).toBe(IMG)
+    expect(within(list).getByText('On /blog/post-1')).toBeTruthy()
+    expect(within(list).getByText('Suggested alt text: Our team at the shop')).toBeTruthy()
+    expect(screen.getByText('Images to fix (1)')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy for developer' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalled())
+    expect(writeText.mock.calls[0][0]).toMatch(/Image: https:\/\/shop\.example\/img\/team\.png\n {2}- On \/blog\/post-1/)
+  })
+  it('DIY headings / schema: each page with its findings in plain words; non-web links are not clickable', () => {
+    const task = (catalogId, pages) => ({ catalogId, evidence: { values: { pages } } })
+    const rows = diyTargetRows(task('DIY-HEADINGS', [{ url: U1, issueCodes: ['multiple_h1_tags', 'heading_hierarchy_skipped'], details: { multiple_h1_tags: { h1Count: 3 }, heading_hierarchy_skipped: { skipped: ['from H2 → H4 (H3 missing)'] } } }]))
+    expect(rows[0].title).toBe('/blog/post-1')
+    expect(rows[0].lines).toEqual(['3 main headings (H1), keep one', 'Heading levels skip: from H2 → H4 (H3 missing)'])
+    const schema = diyTargetRows(task('DIY-SCHEMA', [{ url: U2, issueCode: 'organization_schema', details: { organization_schema: { missingFields: ['address', 'telephone'] } } }]))
+    expect(schema[0].lines).toEqual(['Business markup is missing: address, telephone'])
+    expect(diyTargetRows(TITLE_TASK)).toEqual([])
+    expect(developerText({ catalogId: 'DIY-SCHEMA', explanation: { title: 'T' }, evidence: { values: { pages: [{ url: U2, issueCode: 'schema_markup' }] } } })).toMatch(/Page: .*post-2\n {2}- No structured data on the page/)
   })
   it('dev: Copy for developer puts the list on the clipboard', async () => {
     const writeText = vi.fn().mockResolvedValue()

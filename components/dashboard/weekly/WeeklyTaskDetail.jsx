@@ -8,8 +8,11 @@ import { useWeeklyTask, useWeeklyAction } from '@/hooks/useWeeklyPlan'
 import {
   fieldRows, autoActions, laterActions, charCount, lengthTone, SUGGESTION_SOURCE, SKIP_REASONS,
   weeklyErrorMessage, resultProblemText, pagePath, developerText, agentLink,
-  manualNote,
+  manualNote, diyTargetRows,
 } from '@/lib/weekly/weeklyView'
+
+/** Site-audit DIY tasks whose list is worth sending to a developer as is. */
+const COPYABLE_DIY = ['DIY-ALT-TEXT', 'DIY-HEADINGS', 'DIY-SCHEMA']
 import { Pill, Note } from './parts'
 
 function Steps({ steps }) {
@@ -118,14 +121,30 @@ function DiyPanel({ projectId, task }) {
   const [copied, setCopied] = useState(false)
   const marked = task.status === 'in_progress'
   const closed = ['verified', 'done', 'skipped', 'snoozed'].includes(task.status)
+  const rows = useMemo(() => diyTargetRows(task), [task])
   const copy = async () => {
     try { await navigator.clipboard.writeText(developerText(task)); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { setError('Copy failed: select the text in "Why Odito suggested this" instead.') }
   }
   return (
     <div className="flex flex-col gap-3">
+      {rows.length > 0 && (
+        <section aria-label={task.catalogId === 'DIY-ALT-TEXT' ? 'Images to fix' : 'Pages to fix'} className="flex flex-col gap-2">
+          <h3 className="m-0 text-[13px] font-extrabold">{task.catalogId === 'DIY-ALT-TEXT' ? `Images to fix (${rows.length})` : `Pages to fix (${rows.length})`}</h3>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="weekly-diy-targets">
+            {rows.map((r) => (
+              <li key={r.key} className="flex flex-col gap-0.5 rounded-[10px] border border-line px-3 py-2 text-[12.5px]">
+                {/^https?:\/\//i.test(r.href || '')
+                  ? <a href={r.href} target="_blank" rel="noopener noreferrer" className="break-all font-extrabold text-foreground underline-offset-2 hover:underline">{r.title}</a>
+                  : <span className="break-all font-extrabold text-foreground">{r.title}</span>}
+                {r.lines.map((l) => <span key={l} className="break-words text-text-soft">{l}</span>)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {error && <Note tone="poor">{error}</Note>}
       <div className="flex flex-wrap gap-2">
-        {task.type === 'dev' && <Button variant="outline" onClick={copy}>{copied ? 'Copied' : 'Copy for developer'}</Button>}
+        {(task.type === 'dev' || COPYABLE_DIY.includes(task.catalogId)) && <Button variant="outline" onClick={copy}>{copied ? 'Copied' : 'Copy for developer'}</Button>}
         {task.catalogId === 'DIY-REVIEW-REPLY' && <Button asChild variant="outline"><Link href="/app/google-visibility/business-profile/reviews">Open reviews</Link></Button>}
         {/* Optimistic (useWeeklyAction): the card moves at once; a refusal moves it back and the app-wide toast offers Retry. */}
         {!closed && !marked && <Button onClick={() => actions.markDone.mutate()}>Mark done</Button>}
