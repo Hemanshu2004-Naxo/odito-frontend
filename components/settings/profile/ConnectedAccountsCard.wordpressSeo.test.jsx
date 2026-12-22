@@ -56,7 +56,7 @@ describe("connecting", () => {
     expect(screen.queryByText(/Application Password/)).not.toBeInTheDocument()
     fireEvent.click(button("Connect WordPress"))
     const dialog = await screen.findByRole("dialog")
-    expect(dialog).toHaveTextContent("apply the SEO changes you approve in Odito")
+    expect(dialog).toHaveTextContent("apply the SEO changes you approve, in WordPress or in Odito")
     expect(dialog).toHaveTextContent("No WordPress password is needed")
     fireEvent.click(within(dialog).getByRole("button", { name: "Download the Odito plugin" }))
     expect(apiService.downloadWordPressPlugin).toHaveBeenCalledTimes(1)

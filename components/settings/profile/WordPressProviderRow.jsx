@@ -227,7 +227,7 @@ function PluginPairingDialog({ open, onOpenChange, projectId, connected, onWaiti
           <DialogTitle>Connect WordPress</DialogTitle>
           <DialogDescription>
             Install the Odito plugin and paste a token. This lets Odito show your issues in WordPress and apply the SEO
-            changes you approve in Odito. No WordPress password is needed.
+            changes you approve, in WordPress or in Odito. No WordPress password is needed.
           </DialogDescription>
         </DialogHeader>
 
