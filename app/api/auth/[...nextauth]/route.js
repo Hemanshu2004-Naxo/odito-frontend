@@ -2,6 +2,8 @@ import NextAuth from "next-auth"
 
 import GoogleProvider from "next-auth/providers/google"
 
+import { safeAuthRedirect } from "@/lib/authRedirect"
+
 
 
 const handler = NextAuth({
@@ -81,29 +83,9 @@ const handler = NextAuth({
 
     async redirect({ url, baseUrl }) {
 
-      // If the callbackUrl is provided and it's relative to the baseUrl, use it
+      // Only this app's own origin (lib/authRedirect.js)
 
-      if (url.startsWith(baseUrl)) {
-
-        return url;
-
-      }
-
-      
-
-      // For relative URLs, prepend baseUrl
-
-      if (url.startsWith('/')) {
-
-        return baseUrl + url;
-
-      }
-
-      
-
-      // Default fallback
-
-      return baseUrl;
+      return safeAuthRedirect(url, baseUrl);
 
     },
 

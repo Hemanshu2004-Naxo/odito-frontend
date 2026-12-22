@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { signIn } from "next-auth/react";
 import { PublicGuard } from "@/components/guards/AuthGuard";
+import { nextFromLocation } from "@/lib/safeNext";
 import { Mail, Lock, Eye, EyeOff, Sparkles, ShieldAlert } from "lucide-react";
 
 // Reusable Input Field Component
@@ -160,7 +161,7 @@ function LoginForm({ formData, setFormData, error, setError, isLoading, setIsLoa
   const handleGoogleLogin = async () => {
     try {
       await signIn("google", {
-        callbackUrl: "/app/domain-overview",
+        callbackUrl: nextFromLocation(window.location, "/app/domain-overview"),
         redirect: true,
       });
     } catch (error) {
@@ -172,7 +173,7 @@ function LoginForm({ formData, setFormData, error, setError, isLoading, setIsLoa
   const handleGitHubLogin = async () => {
     try {
       await signIn("github", {
-        callbackUrl: "/app/domain-overview",
+        callbackUrl: nextFromLocation(window.location, "/app/domain-overview"),
         redirect: true,
       });
     } catch (error) {

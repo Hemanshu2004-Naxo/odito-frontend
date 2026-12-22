@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { getRoleLandingRoute } from '@/lib/roleRoutes';
+import { loginPathFor, nextFromLocation } from '@/lib/safeNext';
 
 
 
@@ -28,7 +29,7 @@ export function AuthGuard({ children }) {
 
     if (isInitialized && !isLoading && !isAuthenticated) {
 
-      router.push('/login');
+      router.push(loginPathFor(window.location)); // comes back to this page after signing in
 
       return;
 
@@ -317,7 +318,7 @@ export function PublicGuard({ children }) {
 
           if (hasProjects) {
 
-            router.push('/app/domain-overview');
+            router.push(nextFromLocation(window.location, '/app/domain-overview'));
 
           } else {
 
