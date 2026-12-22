@@ -21,7 +21,7 @@ const sock = vi.hoisted(() => {
   }
 })
 vi.mock('@/lib/socketService', () => ({ default: sock, ConnectionState: { CONNECTED: 'connected', RECONNECTING: 'reconnecting' } }))
-vi.mock('@/lib/apiService', () => ({ default: { downloadSeoBridgePlugin: vi.fn() } }))
+vi.mock('@/lib/apiService', () => ({ default: { downloadWordPressPlugin: vi.fn() } }))
 vi.mock('@/contexts/ProjectContext', () => ({ useProject: () => ({ activeProject: { _id: 'p1', main_url: 'https://shop.example/' } }) }))
 vi.mock('@/components/layout/page-header-context', () => ({ usePageHeader: vi.fn() }))
 vi.mock('@/hooks/useDashboardQueries', () => ({ useReplyToBusinessProfileReview: () => ({ mutate: vi.fn(), isPending: false, reset: vi.fn(), error: null }) }))
@@ -319,10 +319,15 @@ describe('Settings page', () => {
 
   it('Bridge states: install, out of date (version), connect WordPress, none when fine', () => {
     const { unmount, rerender } = wrap(<BridgeState tools={{ ...TOOLS, bridge: { installed: false, ok: false, requiredVersion: '1.5.0' } }} />)
-    expect(screen.getByTestId('agent-state-bridge').textContent).toContain('Install the Odito SEO Bridge plugin')
+    expect(screen.getByTestId('agent-state-bridge').textContent).toContain('Install the Odito plugin')
     unmount()
     wrap(<BridgeState tools={{ ...TOOLS, bridge: { installed: true, version: '1.2.0', ok: false, requiredVersion: '1.5.0' } }} />)
-    expect(screen.getByTestId('agent-state-bridge').textContent).toMatch(/out of date \(v1\.2\.0\)/)
+    expect(screen.getByTestId('agent-state-bridge').textContent).toContain('Odito plugin out of date')
+    cleanup()
+    wrap(<BridgeState tools={{ ...TOOLS, connections: { wordpress: { connected: true, problem: { code: 'SITE_BLOCKING_ODITO', title: 'Your site is blocking Odito', message: 'A firewall refused the request.', steps: ['x'] } } }, bridge: { installed: false, ok: false } }} />)
+    expect(screen.queryByTestId('agent-state-bridge')).toBe(null)
+    expect(screen.getByTestId('agent-state-site-problem').textContent).toMatch(/blocking Odito.*firewall refused/)
+    expect(screen.getByRole('link', { name: 'See how to fix it' }).getAttribute('href')).toBe('/app/settings/profile')
     cleanup()
     wrap(<BridgeState tools={{ ...TOOLS, connections: { wordpress: { connected: false } } }} />)
     expect(screen.getByTestId('agent-state-connect')).toBeTruthy()

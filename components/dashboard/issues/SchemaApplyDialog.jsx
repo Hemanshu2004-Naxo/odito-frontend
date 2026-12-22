@@ -4,7 +4,7 @@
  * Generic Apply-via-WordPress confirmation dialog for schema fixes (FAQPage,
  * AggregateRating). There is no single "current value → new value" pair to
  * compare for these; what the user approves is the exact JSON-LD that will be
- * sent to the Odito SEO Bridge for THIS page, shown in full before anything is
+ * sent to the Odito plugin for THIS page, shown in full before anything is
  * written, plus a plain-language statement of what it is built from.
  *
  * The value shown is the Recommendation's stored schema (fetched by the task's

@@ -56,29 +56,36 @@ const CONNECTIONS = [
   { key: 'businessProfile', name: 'Business Profile', initial: 'B', color: '#16A34A', can: 'Read reviews; draft replies for you to post', href: '/app/google-visibility/business-profile' },
 ]
 
-/** "Update the Odito Bridge plugin": shown when WordPress is connected but the Bridge is missing, unknown or too old. */
-export function BridgeNotice({ bridge }) {
+/** Shown when WordPress is connected but the site refuses Odito, or its plugin is missing, unknown or too old. */
+export function BridgeNotice({ bridge, problem = null }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  if (problem) {
+    return (
+      <Notice tone="poor" role="status" title={problem.title || 'Odito cannot use your site right now'} action={<Button asChild variant="outline" size="sm"><Link href="/app/settings/profile">Open WordPress settings</Link></Button>}>
+        {problem.message}
+      </Notice>
+    )
+  }
   if (!bridge || bridge.ok) return null
   const download = async () => {
     setBusy(true); setError(null)
-    try { await apiService.downloadSeoBridgePlugin() } catch (e) { setError(agentErrorMessage(e, 'The plugin could not be downloaded. Try again from Settings.')) } finally { setBusy(false) }
+    try { await apiService.downloadWordPressPlugin() } catch (e) { setError(agentErrorMessage(e, 'The plugin could not be downloaded. Try again from Settings.')) } finally { setBusy(false) }
   }
-  const state = !bridge.installed ? 'is not installed' : bridge.version ? `is version ${bridge.version}` : 'does not report its version (it is an old build)'
+  const state = bridge.installed ? 'has an older version' : 'does not have it'
   return (
     <Notice
       tone="fair"
       role="status"
-      title="Update the Odito Bridge plugin"
+      title={bridge.installed ? 'Update the Odito plugin' : 'Install the Odito plugin'}
       action={(
         <>
-          <Button variant="accent" size="sm" onClick={download} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}Download Bridge{bridge.latestVersion ? ` ${bridge.latestVersion}` : ''}</Button>
+          <Button variant="accent" size="sm" onClick={download} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}Download the plugin</Button>
           <Button asChild variant="outline" size="sm"><Link href="/app/settings/profile">Open WordPress settings</Link></Button>
         </>
       )}
     >
-      The agent can only propose changes when the Odito SEO Bridge {bridge.requiredVersion} or newer is installed on your WordPress site. Right now the Bridge {state}. Download the plugin, then in WordPress go to Plugins → Add New → Upload Plugin, and activate it.
+      The agent can only propose changes when the current Odito plugin is active on your WordPress site. Right now your site {state}. Download the plugin, then in WordPress go to Plugins → Add New → Upload Plugin, and activate it.{bridge.installed ? ' If you still have the separate Odito SEO Bridge plugin, deactivate it.' : ''}
       {error && <span role="alert" className="mt-1 block font-bold text-poor-ink">{error}</span>}
     </Notice>
   )
@@ -96,7 +103,7 @@ export function AgentConnectionsPanel({ toolsQuery }) {
         <ul className="m-0 list-none p-0">
           {(siteConnection(data).isWix ? [WIX_CONNECTION, ...CONNECTIONS.slice(1)] : CONNECTIONS).map((c) => {
             const on = !!data.connections?.[c.key]?.connected
-            const bridgeLine = c.key === 'wordpress' && on ? (data.bridge?.ok ? ` · Bridge ${data.bridge.version}` : ' · Bridge needs an update') : ''
+            const bridgeLine = c.key === 'wordpress' && on ? (data.connections.wordpress.problem ? ` · ${data.connections.wordpress.problem.title || 'Connection problem'}` : data.bridge?.ok ? '' : ' · Plugin needs an update') : ''
             return (
               <li key={c.key} className="flex items-center gap-2.5 border-t border-line-subtle px-4 py-2.5">
                 <span aria-hidden="true" className="flex size-8 flex-none items-center justify-center rounded-[9px] text-[12px] font-extrabold text-white" style={{ background: c.color }}>{c.initial}</span>

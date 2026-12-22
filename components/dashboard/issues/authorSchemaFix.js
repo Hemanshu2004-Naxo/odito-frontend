@@ -264,7 +264,7 @@ export function describeAuthorFixError(error) {
     CRAWL_TIMEOUT: { title: "The crawl took too long", message: "Odito could not crawl the page in time. Try again in a few minutes.", tone: "warn" },
     JOB_INTERRUPTED: { title: "This step was interrupted", message: "The server restarted while it was running. Start it again.", tone: "warn" },
   }
-  if (update) return { title: "Update the Odito SEO Bridge plugin", message: error.message, tone: "warn", updatePlugin: true }
+  if (update) return { title: "Update the Odito plugin", message: error.message, tone: "warn", updatePlugin: true }
   if (map[code]) return map[code]
   // Unexpected: say what happened and what to do, and keep the technical details one click away for support.
   return {

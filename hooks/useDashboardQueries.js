@@ -1921,13 +1921,17 @@ export function useBillingHistory(page = 1) {
 // mock /app/wordpress dashboard, which has no backend and isn't queried
 // through React Query at all.
 
+// For Settings: the user pairs or allows Odito in another tab (WordPress), so coming back must show the new state.
+const FRESH_ON_RETURN = { refetchOnMount: 'always', refetchOnWindowFocus: 'always' }
+
 /** Connection status for this project's WordPress site, if any. */
-export function useWordPressStatus(projectId, { enabled = true } = {}) {
+export function useWordPressStatus(projectId, { enabled = true, fresh = false } = {}) {
   return useQuery({
     queryKey: queryKeys.wordpress.status(projectId),
     queryFn: () => apiService.getWordPressStatus(projectId),
     enabled: !!projectId && enabled,
     staleTime: staleTimes.STANDARD,
+    ...(fresh ? FRESH_ON_RETURN : {}),
   })
 }
 
@@ -1959,16 +1963,33 @@ export function useConnectWordPress(projectId) {
   })
 }
 
-/** Re-verifies the existing connection against the live WordPress site. */
+/**
+ * Checks the connection against the live site. mutate('plugin') checks the paired plugin, mutate() the saved password.
+ * A failed check also refreshes the queries: the backend stores why it failed, and the status explains it.
+ */
 export function useVerifyWordPressConnection(projectId) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => apiService.verifyWordPressConnection(projectId),
+    mutationFn: (method) => apiService.verifyWordPressConnection(projectId, method),
+    onSettled: () => invalidateAllWordPressQueries(queryClient, projectId),
+  })
+}
+
+/** Ends the plugin connection: both of its credentials stop working. Nothing on the site is changed. */
+export function useDisconnectWordPressPlugin(projectId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiService.disconnectWordPressPlugin(projectId),
     onSuccess: () => invalidateAllWordPressQueries(queryClient, projectId),
   })
 }
 
-/** Removes the stored connection — never modifies anything on the WordPress site itself. */
+/** Asks for a new signing key; the plugin fetches it at its next check-in and the current key works until then. */
+export function useRotateWordPressPluginKey(projectId) {
+  return useMutation({ mutationFn: () => apiService.rotateWordPressPluginKey(projectId) })
+}
+
+/** Removes the saved Application Password — never modifies anything on the WordPress site itself. */
 export function useDisconnectWordPress(projectId) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -1989,12 +2010,14 @@ export function useGenerateWordPressPairingToken(projectId) {
 }
 
 /** Plugin pairing/heartbeat/sync status for this project. */
-export function useWordPressPluginStatus(projectId, { enabled = true } = {}) {
+export function useWordPressPluginStatus(projectId, { enabled = true, fresh = false, pollMs = false } = {}) {
   return useQuery({
     queryKey: queryKeys.wordpress.pluginStatus(projectId),
     queryFn: () => apiService.getWordPressPluginStatus(projectId),
     enabled: !!projectId && enabled,
     staleTime: staleTimes.STANDARD,
+    refetchInterval: pollMs,
+    ...(fresh ? FRESH_ON_RETURN : {}),
   })
 }
 

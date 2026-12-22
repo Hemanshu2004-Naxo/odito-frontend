@@ -47,7 +47,7 @@ export function ErrorNotice({ info, onRetry, retryLabel = "Try again", onReload,
     <div role="alert" data-testid="fix-error" className={`rounded-lg border p-4 ${TONES[info.tone] || TONES.bad}`}>
       <p className="flex items-center gap-2 text-[14px] font-semibold"><AlertTriangle size={16} aria-hidden="true" /> {info.title}</p>
       <p className="mt-1 text-[14px] leading-[1.6]">{info.message}</p>
-      {info.updatePlugin && <p className="mt-2 text-[14px] leading-[1.6]">Download the current Odito SEO Bridge from the WordPress integration settings and upload it on your site.</p>}
+      {info.updatePlugin && <p className="mt-2 text-[14px] leading-[1.6]">Download the current Odito plugin under Settings → Connected accounts → WordPress and upload it on your site.</p>}
       {(onRetry || onReload || info.technical) && (
         <div className="mt-4 flex flex-wrap gap-2">
           {onRetry && <button type="button" className={BTN} onClick={onRetry}>{retryLabel}</button>}

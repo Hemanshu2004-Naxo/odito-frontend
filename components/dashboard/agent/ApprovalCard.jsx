@@ -137,9 +137,9 @@ export function ApproveChangeDialog({ change, approve, open, onOpenChange, onCon
           : `Odito saves ${words.fields.length === 2 ? 'both values' : `the new ${words.values}`} to this ${words.page} in Wix and publishes ${words.fields.length === 2 ? 'them' : 'it'} (Set Item SEO Tags with publish on). Every other SEO tag on the page is kept as it is. You can undo it here.`
         : site
           ? change.tool === 'organization_schema'
-            ? `Odito writes these Organization settings in Rank Math through the Odito SEO Bridge (they apply to every page), then checks the home page${change.after?.pages?.length ? ` and ${change.after.pages.length} more page${change.after.pages.length === 1 ? '' : 's'}` : ''}: each must show exactly one Organization with these details, or every setting is put back.${change.after?.confirmAddress ? ' The address is saved as your confirmed business address.' : ''} You can undo it later from Task history.`
-            : 'Odito turns on its breadcrumb schema for your whole site through the Odito SEO Bridge. Every listed page is checked right after; if any page does not show exactly one correct trail, Odito turns it back off. You can also undo it later from Task history.'
-          : `This writes to ${pagePath(change.target?.url)} on your WordPress site through the Odito SEO Bridge. You can undo it later from Task history.`}
+            ? `Odito writes these Organization settings in Rank Math through the Odito plugin (they apply to every page), then checks the home page${change.after?.pages?.length ? ` and ${change.after.pages.length} more page${change.after.pages.length === 1 ? '' : 's'}` : ''}: each must show exactly one Organization with these details, or every setting is put back.${change.after?.confirmAddress ? ' The address is saved as your confirmed business address.' : ''} You can undo it later from Task history.`
+            : 'Odito turns on its breadcrumb schema for your whole site through the Odito plugin. Every listed page is checked right after; if any page does not show exactly one correct trail, Odito turns it back off. You can also undo it later from Task history.'
+          : `This writes to ${pagePath(change.target?.url)} on your WordPress site through the Odito plugin. You can undo it later from Task history.`}
       confirmLabel={approve.isPending ? 'Applying…' : 'Approve and apply'}
       confirmTone="good"
       busy={approve.isPending}

@@ -72,7 +72,7 @@ const OrganizationFixPanel = memo(function OrganizationFixPanel({ projectId, tas
                 <ul className="mt-1.5 list-disc space-y-1 pl-4">{(model.intent.reasons || []).map((r, i) => <li key={i} className={BODY}>{r}</li>)}</ul>
               </>
             )}
-            {model.provider && <p className="mt-2 text-[11px] text-muted-foreground">Source: {model.provider === "rank_math" ? "Rank Math" : model.provider} · Odito SEO Bridge {model.bridgeVersion || ""}</p>}
+            {model.provider && <p className="mt-2 text-[11px] text-muted-foreground">Source: {model.provider === "rank_math" ? "Rank Math" : model.provider} · applied by the Odito plugin</p>}
           </div>
 
           {model.nothingToApply && (
@@ -145,7 +145,7 @@ const OrganizationFixPanel = memo(function OrganizationFixPanel({ projectId, tas
           )}
 
           {model.concurrency === "read_then_write" && (
-            <p className="flex items-start gap-1.5 text-[11.5px] text-[#ffb703]" data-testid="fix-concurrency-note"><Info size={12} className="mt-0.5 shrink-0" /> Your Odito SEO Bridge is older than 1.5.0. It checks the current value before writing but cannot make the check and the write one step, so an edit made in that split second is not guaranteed to be caught. Update the plugin for database-level protection.</p>
+            <p className="flex items-start gap-1.5 text-[11.5px] text-[#ffb703]" data-testid="fix-concurrency-note"><Info size={12} className="mt-0.5 shrink-0" /> Your Odito plugin is an older version. It checks the current value before writing but cannot make the check and the write one step, so an edit made in that split second is not guaranteed to be caught. Update the plugin for database-level protection.</p>
           )}
 
           {actionError && <ErrorBox info={actionError} onRefresh={refresh} onRetry={apply.error ? refresh : undefined} onCheck={checkStatus} checking={reverify.isPending} />}

@@ -17,15 +17,16 @@ export const AGENT_SECTIONS = Object.freeze([
   { key: 'settings', label: 'Settings', title: 'Settings', href: '/app/agent/settings' },
 ])
 
-/** "WordPress connected · Bridge v1.7.0" pill from GET /agent/tools (null while loading). */
+/** WordPress connection pill from GET /agent/tools (null while loading). */
 export function wordpressPill(tools) {
   if (!tools) return null
   const wp = tools.connections?.wordpress?.connected
   const site = siteConnection(tools)
   if (site.isWix) return site.wixConnected ? { label: 'Wix connected', tone: 'good' } : { label: 'Wix not connected', tone: 'muted' }
   if (!wp) return { label: 'WordPress not connected', tone: 'muted' }
-  if (tools.bridge?.ok) return { label: `WordPress connected · Bridge v${tools.bridge.version}`, tone: 'good' }
-  return { label: 'WordPress connected · Bridge needs an update', tone: 'fair' }
+  if (tools.connections.wordpress.problem) return { label: tools.connections.wordpress.problem.title || 'WordPress connection problem', tone: 'fair' }
+  if (tools.bridge?.ok) return { label: 'WordPress connected', tone: 'good' }
+  return { label: 'WordPress connected · plugin needs an update', tone: 'fair' }
 }
 
 const PILL = { good: 'bg-good-surface text-good-ink', fair: 'bg-fair-surface text-fair-ink', muted: 'bg-track text-text-soft' }

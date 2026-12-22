@@ -122,7 +122,7 @@ describe("IssueDetailView — AggregateRating: Apply via WordPress", () => {
     withLinkedTask()
     wpCapabilitiesData = { ...BRIDGE, ratingSchemaSupported: false }
     renderView()
-    await waitFor(() => expect(screen.getByText(/Applying AggregateRating schema through WordPress requires Odito SEO Bridge 1\.3\.0 or newer/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/Applying AggregateRating schema through WordPress requires a newer version of the Odito plugin/)).toBeInTheDocument())
     expect(screen.queryByText("Apply via WordPress")).not.toBeInTheDocument()
   })
 
@@ -130,7 +130,7 @@ describe("IssueDetailView — AggregateRating: Apply via WordPress", () => {
     withLinkedTask()
     wpCapabilitiesData = { ...BRIDGE, bridgeInstalled: false, bridgeActive: false, bridgeRequired: true, faqSchemaSupported: false, ratingSchemaSupported: false }
     renderView()
-    await waitFor(() => expect(screen.getByText(/Applying AggregateRating schema through WordPress requires the Odito SEO Bridge plugin/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/Applying AggregateRating schema through WordPress requires the Odito plugin/)).toBeInTheDocument())
     expect(screen.queryByText("Apply via WordPress")).not.toBeInTheDocument()
   })
 

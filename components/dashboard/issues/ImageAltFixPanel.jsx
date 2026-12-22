@@ -400,7 +400,7 @@ const ImageAltFixPanel = memo(function ImageAltFixPanel({ projectId, task, recom
           )}
 
           {model.concurrency === "read_then_write" && !model.isDivi && (
-            <p className="flex items-start gap-1.5 text-[11.5px] text-[#ffb703]" data-testid="alt-concurrency-note"><Info size={12} className="mt-0.5 shrink-0" /> Odito SEO Bridge 1.5.0 is not installed, so this change is checked and then written in two separate steps. An edit made in that split second is not guaranteed to be caught. Install the current Bridge for a single conditional write.</p>
+            <p className="flex items-start gap-1.5 text-[11.5px] text-[#ffb703]" data-testid="alt-concurrency-note"><Info size={12} className="mt-0.5 shrink-0" /> Your site does not have the current Odito plugin, so this change is checked and then written in two separate steps. An edit made in that split second is not guaranteed to be caught. Update the plugin for a single conditional write.</p>
           )}
 
           {model.identity.resolved && model.creationWindow && model.concurrency !== "read_then_write" && (

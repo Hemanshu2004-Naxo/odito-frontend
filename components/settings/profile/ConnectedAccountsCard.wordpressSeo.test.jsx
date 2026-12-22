@@ -1,310 +1,205 @@
 import { describe, test, expect, vi, beforeEach } from "vitest"
 import "@testing-library/jest-dom/vitest"
-import { render, screen, fireEvent, within } from "@testing-library/react"
+import { render, screen, fireEvent, within, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import ConnectedAccountsCard from "./ConnectedAccountsCard"
 import apiService from "@/lib/apiService"
 
-/**
- * WordPress plugin management coverage: ONE WordPress connection (Application
- * Password) with a nested "Lead Capture" / "SEO Bridge" row underneath it,
- * exactly the same list pattern Google Services already uses (one parent
- * row, one child row per independent account/plugin, each with its own
- * badge and action button). Every hook this component depends on is mocked
- * so this exercises real render logic against a controlled backend shape,
- * without a live connection.
- */
-
-const mockProject = { activeProjectId: "project-1" }
-
-// The Wix row is its own unit (WixProviderRow.test.jsx); keep it (and the agent/socket modules it imports) out of these tests.
+/** The WordPress section of Connected accounts with the real hooks and a real query client; only apiService is faked. */
+const project = vi.hoisted(() => ({ activeProjectId: "p1" }))
 vi.mock("@/components/settings/profile/WixProviderRow", () => ({ default: () => null }))
-vi.mock("@/contexts/ProjectContext", () => ({
-  useProject: () => mockProject,
-}))
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn() }),
-  usePathname: () => "/app/settings/profile",
-  useSearchParams: () => new URLSearchParams(),
-}))
-
-vi.mock("@tanstack/react-query", () => ({
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
-}))
-
+vi.mock("@/contexts/ProjectContext", () => ({ useProject: () => project }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/app/settings/profile", useSearchParams: () => new URLSearchParams() }))
 vi.mock("@/lib/apiService", () => ({
-  default: { downloadWordPressPlugin: vi.fn(), downloadSeoBridgePlugin: vi.fn() },
+  default: Object.fromEntries(["getGoogleServiceConnections", "getWordPressStatus", "getWordPressPluginStatus", "getWordPressCapabilities", "getWordPressForms", "verifyWordPressConnection", "connectWordPress", "disconnectWordPress", "disconnectWordPressPlugin", "rotateWordPressPluginKey", "generateWordPressPairingToken", "downloadWordPressPlugin", "downloadSeoBridgePlugin"].map((k) => [k, vi.fn()])),
 }))
 
-let wordPressStatusData
-let pluginStatusData
-let capabilitiesData
-let capabilitiesLoading = false
+const ok = (data) => Promise.resolve({ success: true, data })
+const SAVED = { saved: true, status: "connected", siteUrl: "https://example.com" }
+const PASSWORD = { connected: true, status: "connected", method: "application_password", siteName: "My Site", siteUrl: "https://example.com", applicationPassword: SAVED }
+const VIA_PLUGIN = { connected: true, status: "connected", method: "plugin", siteUrl: "https://example.com", applicationPassword: { saved: false } }
+const NONE = { connected: false, status: "not_connected" }
+const plugin = (fixes = {}, over = {}) => ({ installed: true, connected: true, pluginVersion: "2.0.0", formsDetected: 2, siteUrl: "https://example.com", lastSeenAt: null, lastFormSyncAt: null, fixes: { available: true, allowed: true, needsUpdate: false, confirmed: true, problem: null, ...fixes }, ...over })
+const CAPS = { connected: true, provider: "rank_math", providerLabel: "Rank Math", providers: ["rank_math"], ambiguous: false, bridgeInstalled: true, bridgeActive: true, bridgeVersion: "1.13.0", bridgeVersionSupported: true, bridgeUpdateAvailable: false, capabilities: { title: { write: true }, metaDescription: { write: true }, canonical: { write: false } } }
+const BLOCKED = { code: "SITE_BLOCKING_ODITO", title: "Your site is blocking Odito", message: "A firewall refused the request. Nothing was changed.", steps: ["Open your firewall.", "Allow requests to https://example.com/wp-json/odito/v1/."] }
 
-vi.mock("@/hooks/useDashboardQueries", () => ({
-  useGoogleServiceConnections: () => ({ data: { data: {} }, isLoading: false }),
-  useConnectGoogleService: () => vi.fn(),
-  useDisconnectGoogleService: () => ({ mutateAsync: vi.fn(), isPending: false, isError: false, error: null }),
-  invalidateGoogleServiceStatusQueries: vi.fn(),
-  useWordPressStatus: () => ({ data: { data: wordPressStatusData }, isLoading: false }),
-  useConnectWordPress: () => ({ mutateAsync: vi.fn(), isPending: false, isError: false, error: null, reset: vi.fn() }),
-  useVerifyWordPressConnection: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
-  useDisconnectWordPress: () => ({ mutateAsync: vi.fn().mockResolvedValue({ success: true }), isPending: false, isError: false, error: null }),
-  useWordPressPluginStatus: () => ({ data: { data: pluginStatusData } }),
-  useGenerateWordPressPairingToken: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, isError: false, error: null, data: null, reset: vi.fn() }),
-  useWordPressForms: () => ({ data: { data: [] } }),
-  useWordPressCapabilities: () => ({ data: { data: capabilitiesData }, isLoading: capabilitiesLoading }),
-}))
-
-const CONNECTED = { connected: true, status: "connected", siteName: "My Site", siteUrl: "https://example.com" }
-const NOT_CONNECTED = { connected: false, status: "not_connected" }
-
-const NEITHER_PLUGIN = { connected: false }
-const LEAD_CAPTURE_ONLY = { connected: true, pluginVersion: "1.2.0", formsDetected: 2, lastFormSyncAt: null, lastSeenAt: null }
-
-function bridgeCaps(overrides = {}) {
-  return {
-    connected: true, provider: "rank_math", providerLabel: "Rank Math", providers: ["rank_math"],
-    ambiguous: false,
-    capabilities: { title: { read: true, write: true }, metaDescription: { read: true, write: true }, canonical: { read: true, write: true } },
-    bridgeRequired: false, bridgeInstalled: true, bridgeActive: true, bridgeVersion: "1.0.0", bridgeVersionSupported: true,
-    ...overrides,
-  }
-}
-
-const BRIDGE_NOT_INSTALLED = {
-  connected: true, provider: "rank_math", providerLabel: "Rank Math", providers: ["rank_math"], ambiguous: false,
-  capabilities: { title: { read: true, write: false }, metaDescription: { read: true, write: false }, canonical: { read: true, write: false } },
-  bridgeRequired: true, bridgeInstalled: false, bridgeActive: false, bridgeVersion: null, bridgeVersionSupported: true,
-}
-
+let state
 beforeEach(() => {
-  wordPressStatusData = CONNECTED
-  pluginStatusData = NEITHER_PLUGIN
-  capabilitiesData = BRIDGE_NOT_INSTALLED
-  capabilitiesLoading = false
   vi.clearAllMocks()
+  project.activeProjectId = "p1"
+  state = { status: NONE, plugin: { installed: false, connected: false }, caps: CAPS }
+  apiService.getGoogleServiceConnections.mockImplementation(() => ok({}))
+  apiService.getWordPressStatus.mockImplementation(() => ok(state.status))
+  apiService.getWordPressPluginStatus.mockImplementation(() => ok(state.plugin))
+  apiService.getWordPressCapabilities.mockImplementation(() => ok(state.caps))
+  apiService.getWordPressForms.mockImplementation(() => ok([]))
+  apiService.verifyWordPressConnection.mockImplementation(() => ok(state.status))
+  apiService.disconnectWordPress.mockImplementation(() => ok(null))
+  apiService.disconnectWordPressPlugin.mockImplementation(() => ok({ revoked: true }))
+  apiService.rotateWordPressPluginKey.mockImplementation(() => ok({ requested: true }))
+  apiService.downloadWordPressPlugin.mockResolvedValue()
+  apiService.generateWordPressPairingToken.mockImplementation(() => ok({ token: "tok-123", expiresAt: null }))
 })
 
-/** Both the Google Services and WordPress plugin lists are collapsed by default (a chevron toggle expands them) — expand once per test before looking for a plugin row. */
-function expandWordPressPlugins() {
-  const toggle = screen.queryByRole("button", { name: /Show Odito WordPress plugins/i })
-  if (toggle) fireEvent.click(toggle)
+const show = async (over = {}) => {
+  Object.assign(state, over)
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ConnectedAccountsCard /></QueryClientProvider>)
+  await screen.findByRole("button", { name: /Advanced \/ legacy/ })
 }
+const button = (name) => screen.getByRole("button", { name })
+const openAdvanced = () => { fireEvent.click(button(/Advanced \/ legacy/)); return screen.getByTestId("wordpress-advanced") }
+const openDetails = () => fireEvent.click(button("Show WordPress details"))
 
-function leadCaptureRow() {
-  expandWordPressPlugins()
-  return screen.getByText("Lead Capture").closest("li")
-}
-
-function seoBridgeRow() {
-  expandWordPressPlugins()
-  return screen.getByText("SEO Bridge").closest("li")
-}
-
-describe("ConnectedAccountsCard — WordPress plugins (Lead Capture / SEO Bridge, one shared connection)", () => {
-  test("WordPress not connected: both plugin rows show a 'Not Connected' badge and 'Connect WordPress first.'", () => {
-    wordPressStatusData = NOT_CONNECTED
-    render(<ConnectedAccountsCard />)
-
-    const lc = leadCaptureRow()
-    const sb = seoBridgeRow()
-    expect(within(lc).getByText("Not Connected")).toBeInTheDocument()
-    expect(within(lc).getByText("Connect WordPress first.")).toBeInTheDocument()
-    expect(within(sb).getByText("Not Connected")).toBeInTheDocument()
-    expect(within(sb).getByText("Connect WordPress first.")).toBeInTheDocument()
+describe("connecting", () => {
+  test("not connected: the plugin is the way in; the password form is only under Advanced / legacy", async () => {
+    await show()
+    expect(screen.queryByText(/Application Password/)).not.toBeInTheDocument()
+    fireEvent.click(button("Connect WordPress"))
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog).toHaveTextContent("apply the SEO changes you approve in Odito")
+    expect(dialog).toHaveTextContent("No WordPress password is needed")
+    fireEvent.click(within(dialog).getByRole("button", { name: "Download the Odito plugin" }))
+    expect(apiService.downloadWordPressPlugin).toHaveBeenCalledTimes(1)
+    expect(apiService.downloadSeoBridgePlugin).not.toHaveBeenCalled()
   })
 
-  test("only ONE WordPress connect control exists — no separate 'Connect Lead Capture' or 'Connect SEO Bridge' button", () => {
-    wordPressStatusData = NOT_CONNECTED
-    render(<ConnectedAccountsCard />)
+  test("the dialog turns to connected when the site pairs, and the rest of the section follows", async () => {
+    await show()
+    fireEvent.click(button("Connect WordPress"))
+    fireEvent.click(await screen.findByRole("button", { name: "Create pairing token" }))
+    expect(await screen.findByLabelText("Pairing token")).toHaveValue("tok-123")
+    expect(screen.getByText(/Waiting for your site to connect/)).toBeInTheDocument()
+    Object.assign(state, { status: VIA_PLUGIN, plugin: plugin() })
+    expect(await screen.findByText("Your WordPress site is connected.", {}, { timeout: 7000 })).toBeInTheDocument()
+    await waitFor(() => expect(apiService.getWordPressStatus.mock.calls.length).toBeGreaterThan(1))
+    fireEvent.click(button("Done"))
+    expect(await screen.findByText("Connected")).toBeInTheDocument()
+  }, 10000)
 
-    expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /Connect Lead Capture/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /Connect SEO Bridge/i })).not.toBeInTheDocument()
+  test("Application Password form still works from Advanced / legacy", async () => {
+    apiService.connectWordPress.mockImplementation(() => ok(PASSWORD))
+    await show()
+    openAdvanced()
+    fireEvent.click(button("Use an Application Password"))
+    const dialog = await screen.findByRole("dialog")
+    for (const [label, value] of [["Website URL", "https://example.com"], ["WordPress Username", "admin"], ["Application Password", "abcd efgh"]]) fireEvent.change(within(dialog).getByLabelText(label), { target: { value } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Connect" }))
+    await waitFor(() => expect(apiService.connectWordPress).toHaveBeenCalledWith("p1", { siteUrl: "https://example.com", username: "admin", applicationPassword: "abcd efgh" }))
   })
 
-  test("WordPress connected, both plugins missing: both rows show a 'Not Installed' badge", () => {
-    pluginStatusData = NEITHER_PLUGIN
-    capabilitiesData = { ...BRIDGE_NOT_INSTALLED, bridgeRequired: false }
-    render(<ConnectedAccountsCard />)
-
-    expect(within(leadCaptureRow()).getByText("Not Installed")).toBeInTheDocument()
-    expect(within(seoBridgeRow()).getByText("Not Installed")).toBeInTheDocument()
+  test("no project: nothing to connect", async () => {
+    project.activeProjectId = null
+    render(<QueryClientProvider client={new QueryClient()}><ConnectedAccountsCard /></QueryClientProvider>)
+    expect(await screen.findByRole("button", { name: "Connect WordPress" })).toBeDisabled()
   })
 
-  test("Lead Capture installed, SEO Bridge missing: independent states, one connected does not imply the other", () => {
-    pluginStatusData = LEAD_CAPTURE_ONLY
-    capabilitiesData = BRIDGE_NOT_INSTALLED
-    render(<ConnectedAccountsCard />)
+  test("the status cannot be loaded: says so instead of 'Not connected'", async () => {
+    apiService.getWordPressPluginStatus.mockRejectedValue(new Error("down"))
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ConnectedAccountsCard /></QueryClientProvider>)
+    expect(await screen.findByText(/could not be loaded/)).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Connect WordPress" })).not.toBeInTheDocument()
+  })
+})
 
-    const lc = leadCaptureRow()
-    expect(within(lc).getByText("Installed")).toBeInTheDocument()
-    expect(within(lc).getByText("Version 1.2.0")).toBeInTheDocument()
-    expect(within(lc).getByText("2 forms detected")).toBeInTheDocument()
-
-    const sb = seoBridgeRow()
-    expect(within(sb).getByText("Not Installed")).toBeInTheDocument()
-    expect(within(sb).getByRole("button", { name: /Download Odito SEO Bridge/i })).toBeInTheDocument()
+describe("connected through the plugin", () => {
+  test("version, what can be applied, forms; no notice", async () => {
+    await show({ status: VIA_PLUGIN, plugin: plugin() })
+    expect(screen.getByText(/Odito plugin 2\.0\.0/)).toBeInTheDocument()
+    expect(screen.queryByTestId("wordpress-notice")).not.toBeInTheDocument()
+    expect(apiService.getWordPressCapabilities).not.toHaveBeenCalled()
+    openDetails()
+    expect(await screen.findByText("Can apply: Title, Meta description")).toBeInTheDocument()
+    expect(screen.getByText("Rank Math")).toBeInTheDocument()
+    expect(screen.getByText("2 forms detected")).toBeInTheDocument()
   })
 
-  test("SEO Bridge installed, Lead Capture missing: independent states", () => {
-    pluginStatusData = NEITHER_PLUGIN
-    capabilitiesData = bridgeCaps()
-    render(<ConnectedAccountsCard />)
-
-    const lc = leadCaptureRow()
-    expect(within(lc).getByText("Not Installed")).toBeInTheDocument()
-    expect(within(lc).getByRole("button", { name: /Get Pairing Token/i })).toBeInTheDocument()
-
-    const sb = seoBridgeRow()
-    expect(within(sb).getByText("Active")).toBeInTheDocument()
-    expect(within(sb).getByText("Version 1.0.0")).toBeInTheDocument()
-    expect(within(sb).getByText("Provider:")).toBeInTheDocument()
-    expect(within(sb).getByText("Rank Math")).toBeInTheDocument()
+  test("Check connection asks the plugin, never the password", async () => {
+    await show({ status: { ...VIA_PLUGIN, applicationPassword: SAVED }, plugin: plugin() })
+    fireEvent.click(button("Check connection"))
+    expect(await screen.findByText("The connection works.")).toBeInTheDocument()
+    expect(apiService.verifyWordPressConnection).toHaveBeenCalledWith("p1", "plugin")
   })
 
-  test("both plugins installed and active", () => {
-    pluginStatusData = LEAD_CAPTURE_ONLY
-    capabilitiesData = bridgeCaps()
-    render(<ConnectedAccountsCard />)
-
-    expect(screen.queryByText("Not Installed")).not.toBeInTheDocument()
-    expect(within(leadCaptureRow()).getByText("Installed")).toBeInTheDocument()
-    expect(within(seoBridgeRow()).getByText("Active")).toBeInTheDocument()
+  test("a check the site refuses shows the reason and the steps right away", async () => {
+    await show({ status: VIA_PLUGIN, plugin: plugin() })
+    apiService.verifyWordPressConnection.mockImplementation(() => { state.plugin = plugin({ problem: BLOCKED }); return Promise.reject(new Error("blocked")) })
+    fireEvent.click(button("Check connection"))
+    const notice = await screen.findByTestId("wordpress-notice")
+    expect(notice).toHaveTextContent("Your site is blocking Odito")
+    expect(within(notice).getAllByRole("listitem").map((l) => l.textContent)).toEqual(BLOCKED.steps)
+    expect(within(notice).getByRole("button", { name: "Check again" })).toBeInTheDocument()
+    expect(screen.getByText("Blocked by your site")).toBeInTheDocument()
+    openDetails()
+    expect(screen.getByText("Available once Odito can reach your site.")).toBeInTheDocument()
+    expect(apiService.getWordPressCapabilities).not.toHaveBeenCalled()
   })
 
-  test("SEO Bridge installed but INACTIVE in WordPress: distinct badge, no capabilities offered", () => {
-    capabilitiesData = bridgeCaps({ bridgeActive: false, capabilities: null })
-    render(<ConnectedAccountsCard />)
-
-    const sb = seoBridgeRow()
-    expect(within(sb).getByText("Inactive")).toBeInTheDocument()
-    expect(within(sb).getByText("Odito SEO Bridge is installed but inactive. Activate it in WordPress.")).toBeInTheDocument()
-    expect(within(sb).queryByText(/Can auto-apply:/)).not.toBeInTheDocument()
+  test("wrong clock, missing permission and an old plugin each say what to do", async () => {
+    await show({ status: VIA_PLUGIN, plugin: plugin({ problem: { code: "SITE_CLOCK_WRONG", title: "Your site's clock is wrong", message: "It is 10 minutes behind.", steps: ["Ask your hosting provider."] } }) })
+    expect(screen.getByTestId("wordpress-notice")).toHaveTextContent(/clock is wrong.*10 minutes behind.*hosting provider/)
+  })
+  test("not allowed yet: steps in WordPress, no pointless check button", async () => {
+    await show({ plugin: plugin({ allowed: false }) })
+    const notice = screen.getByTestId("wordpress-notice")
+    expect(notice).toHaveTextContent("Allow Odito to apply fixes")
+    expect(within(notice).queryByRole("button")).not.toBeInTheDocument()
+  })
+  test("old plugin: download", async () => {
+    await show({ plugin: plugin({ allowed: false, needsUpdate: true }, { pluginVersion: "1.4.0" }) })
+    fireEvent.click(within(screen.getByTestId("wordpress-notice")).getByRole("button", { name: "Download the Odito plugin" }))
+    await waitFor(() => expect(apiService.downloadWordPressPlugin).toHaveBeenCalledTimes(1))
   })
 
-  test("Rank Math detected via the Bridge", () => {
-    capabilitiesData = bridgeCaps({ provider: "rank_math", providerLabel: "Rank Math" })
-    render(<ConnectedAccountsCard />)
-    expect(within(seoBridgeRow()).getByText("Rank Math")).toBeInTheDocument()
+  test("Disconnect says what stops, and ends the plugin connection only", async () => {
+    await show({ status: { ...VIA_PLUGIN, applicationPassword: SAVED }, plugin: plugin() })
+    fireEvent.click(button("Disconnect"))
+    const dialog = await screen.findByRole("alertdialog")
+    expect(dialog).toHaveTextContent("leads are no longer collected")
+    expect(apiService.disconnectWordPressPlugin).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect" }))
+    await waitFor(() => expect(apiService.disconnectWordPressPlugin).toHaveBeenCalledWith("p1"))
+    expect(apiService.disconnectWordPress).not.toHaveBeenCalled()
   })
 
-  test("Yoast SEO detected via the Bridge", () => {
-    capabilitiesData = bridgeCaps({ provider: "yoast", providerLabel: "Yoast SEO" })
-    render(<ConnectedAccountsCard />)
-    expect(within(seoBridgeRow()).getByText("Yoast SEO")).toBeInTheDocument()
+  test("Advanced: replace the key, and remove a saved password without touching the plugin", async () => {
+    await show({ status: { ...VIA_PLUGIN, applicationPassword: SAVED }, plugin: plugin() })
+    const advanced = openAdvanced()
+    fireEvent.click(within(advanced).getByRole("button", { name: "Replace the key" }))
+    expect(await within(advanced).findByText(/next time the plugin checks in/)).toBeInTheDocument()
+    fireEvent.click(within(advanced).getByRole("button", { name: "Remove password" }))
+    const dialog = await screen.findByRole("alertdialog")
+    expect(dialog).toHaveTextContent("The Odito plugin stays connected.")
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove password" }))
+    await waitFor(() => expect(apiService.disconnectWordPress).toHaveBeenCalledWith("p1"))
+    expect(apiService.disconnectWordPressPlugin).not.toHaveBeenCalled()
   })
+})
 
-  test("SEOPress detected via the Bridge — canonical stays unsupported even though title/description are writable", () => {
-    capabilitiesData = bridgeCaps({
-      provider: "seopress", providerLabel: "SEOPress", providers: ["seopress"],
-      capabilities: { title: { read: true, write: true }, metaDescription: { read: true, write: true }, canonical: { read: false, write: false } },
-    })
-    render(<ConnectedAccountsCard />)
-
-    const sb = seoBridgeRow()
-    expect(within(sb).getByText("SEOPress")).toBeInTheDocument()
-    const canAutoApply = within(sb).getByText(/Can auto-apply:/)
-    expect(canAutoApply.textContent).toContain("Title")
-    expect(canAutoApply.textContent).toContain("Meta description")
-    expect(canAutoApply.textContent).not.toContain("Canonical")
-  })
-
-  test("AIOSEO detected via the Bridge", () => {
-    capabilitiesData = bridgeCaps({ provider: "aioseo", providerLabel: "AIOSEO", providers: ["aioseo"] })
-    render(<ConnectedAccountsCard />)
-    expect(within(seoBridgeRow()).getByText("AIOSEO")).toBeInTheDocument()
-  })
-
-  test("multiple SEO plugins detected: badge reads 'Multiple Plugins', automatic fixes disabled, never guesses a provider", () => {
-    capabilitiesData = {
-      connected: true, provider: "multiple", providerLabel: "Multiple SEO plugins detected",
-      providers: ["rank_math", "yoast"], ambiguous: true, capabilities: null,
-      bridgeRequired: false, bridgeInstalled: true, bridgeActive: true, bridgeVersion: "1.0.0", bridgeVersionSupported: true,
-    }
-    render(<ConnectedAccountsCard />)
-
-    const sb = seoBridgeRow()
-    expect(within(sb).getByText("Multiple Plugins")).toBeInTheDocument()
-    expect(within(sb).getByText("Multiple SEO plugins detected.")).toBeInTheDocument()
-    expect(within(sb).getByText("Rank Math, Yoast SEO")).toBeInTheDocument()
-    expect(within(sb).getByText("Automatic SEO fixes are disabled until one provider is selected.")).toBeInTheDocument()
-  })
-
-  test("Bridge 404 (not installed) is treated as a normal missing-plugin state, not a fatal WordPress connection error", () => {
-    pluginStatusData = LEAD_CAPTURE_ONLY
-    capabilitiesData = BRIDGE_NOT_INSTALLED
-    render(<ConnectedAccountsCard />)
-
-    // WordPress connection itself still reads as fully connected.
+describe("connected with an Application Password", () => {
+  test("still works, and offers the plugin", async () => {
+    await show({ status: PASSWORD })
     expect(screen.getByText("My Site")).toBeInTheDocument()
-    expect(within(seoBridgeRow()).getByText("Not Installed")).toBeInTheDocument()
-    expect(screen.queryByText(/error/i)).not.toBeInTheDocument()
+    expect(screen.getByText("Connected")).toBeInTheDocument()
+    fireEvent.click(within(screen.getByTestId("wordpress-notice")).getByRole("button", { name: "Connect the plugin" }))
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Create a pairing token")
   })
-
-  test("Bridge version is displayed once installed and active", () => {
-    capabilitiesData = bridgeCaps({ bridgeVersion: "1.4.2" })
-    render(<ConnectedAccountsCard />)
-    expect(within(seoBridgeRow()).getByText("Version 1.4.2")).toBeInTheDocument()
+  test("checking the password does not name the plugin", async () => {
+    await show({ status: PASSWORD })
+    fireEvent.click(within(openAdvanced()).getByRole("button", { name: "Check password" }))
+    await waitFor(() => expect(apiService.verifyWordPressConnection).toHaveBeenCalledWith("p1", undefined))
   })
-
-  test("Bridge version incompatible: 'Update Required' badge, capabilities withheld, prompts an update instead of offering auto-apply", () => {
-    capabilitiesData = bridgeCaps({ bridgeVersion: "0.9.0", bridgeVersionSupported: false, capabilities: null })
-    render(<ConnectedAccountsCard />)
-
-    const sb = seoBridgeRow()
-    expect(within(sb).getByText("Update Required")).toBeInTheDocument()
-    expect(within(sb).getByText("Please update Odito SEO Bridge to continue using automatic SEO fixes.")).toBeInTheDocument()
-    expect(within(sb).queryByText(/Can auto-apply:/)).not.toBeInTheDocument()
+  test("a refused password is explained", async () => {
+    await show({ status: { ...PASSWORD, connected: false, status: "verification_failed", lastError: "Wrong password.", applicationPassword: { ...SAVED, status: "verification_failed" } } })
+    expect(screen.getByTestId("wordpress-notice")).toHaveTextContent("Wrong password.")
+    expect(within(openAdvanced()).getByText("Not working")).toBeInTheDocument()
   })
-
-  test("Download Odito SEO Bridge button uses the existing apiService.downloadSeoBridgePlugin — no other download mechanism", () => {
-    capabilitiesData = BRIDGE_NOT_INSTALLED
-    render(<ConnectedAccountsCard />)
-
-    const downloadButton = within(seoBridgeRow()).getByRole("button", { name: /Download Odito SEO Bridge/i })
-    fireEvent.click(downloadButton)
-    expect(apiService.downloadSeoBridgePlugin).toHaveBeenCalledTimes(1)
-    expect(apiService.downloadWordPressPlugin).not.toHaveBeenCalled()
-  })
-
-  test("installed Bridge older than the shipped one (1.1.0 vs latest): shows versions, an 'Update Available' badge and a working Download", () => {
-    capabilitiesData = bridgeCaps({ bridgeVersion: "1.1.0", latestBridgeVersion: "1.3.0", bridgeUpdateAvailable: true })
-    render(<ConnectedAccountsCard />)
-
-    const sb = seoBridgeRow()
-    expect(within(sb).getByText("Update Available")).toBeInTheDocument()
-    expect(within(sb).getByText("Version 1.1.0")).toBeInTheDocument()
-    expect(within(sb).getByText("Update available: 1.1.0 → 1.3.0")).toBeInTheDocument()
-    fireEvent.click(within(sb).getByRole("button", { name: /Download latest Odito SEO Bridge/i }))
-    expect(apiService.downloadSeoBridgePlugin).toHaveBeenCalledTimes(1)
-  })
-
-  test("Bridge already current: no update prompt, plain 'Active' badge", () => {
-    capabilitiesData = bridgeCaps({ bridgeVersion: "1.3.0", latestBridgeVersion: "1.3.0", bridgeUpdateAvailable: false })
-    render(<ConnectedAccountsCard />)
-
-    const sb = seoBridgeRow()
-    expect(within(sb).getByText("Active")).toBeInTheDocument()
-    expect(within(sb).queryByTestId("seo-bridge-update")).not.toBeInTheDocument()
-    expect(within(sb).queryByRole("button", { name: /Download/i })).not.toBeInTheDocument()
-  })
-
-  test("a Bridge below the compatibility floor also gets the Download button", () => {
-    capabilitiesData = bridgeCaps({ bridgeVersion: "0.9.0", latestBridgeVersion: "1.3.0", bridgeUpdateAvailable: true, bridgeVersionSupported: false, capabilities: null })
-    render(<ConnectedAccountsCard />)
-
-    expect(within(seoBridgeRow()).getByRole("button", { name: /Download latest Odito SEO Bridge/i })).toBeInTheDocument()
-  })
-
-  test("while Bridge capabilities are loading, the SEO Bridge row shows a checking indicator instead of stale or guessed data", () => {
-    capabilitiesLoading = true
-    capabilitiesData = null
-    render(<ConnectedAccountsCard />)
-
-    const sb = seoBridgeRow()
-    expect(within(sb).getByText("Checking...")).toBeInTheDocument()
-    expect(within(sb).getByText("Loading...")).toBeInTheDocument()
+  test.each([
+    ["several SEO plugins", { ...CAPS, ambiguous: true, providers: ["rank_math", "yoast"] }, /more than one SEO plugin: Rank Math, Yoast SEO/],
+    ["no plugin on the site", { ...CAPS, bridgeInstalled: false, bridgeActive: false }, /Install and activate the Odito plugin/],
+    ["an older one", { ...CAPS, bridgeUpdateAvailable: true }, /deactivate it afterwards/],
+  ])("SEO fixes: %s", async (_name, caps, text) => {
+    await show({ status: PASSWORD, caps })
+    openDetails()
+    expect(await screen.findByText(text)).toBeInTheDocument()
   })
 })

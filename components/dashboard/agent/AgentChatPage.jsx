@@ -210,7 +210,7 @@ function ChatBody({ projectId, host, tools, runId, ask, draft, setDraft, maxProp
       onError: (e) => { setStartError(agentErrorMessage(e)); if (fromAsk) openRun(null, { replace: true }) },
     })
   }
-  // Without WordPress + the Bridge (or a connected Wix site) a change request is refused before any work, so the Fix
+  // Without WordPress + the Odito plugin (or a connected Wix site) a change request is refused before any work, so the Fix
   // issues suggestions ask for the same fixes as step-by-step instructions the owner applies (never blocked).
   const canChange = canChangeSite(tools)
   const send = () => {

@@ -519,7 +519,7 @@ export default function DIYRenderer({
                   borderLeft: "3px solid var(--b)",
                 }}>
                   This SEO field cannot currently be modified by Odito on this WordPress site. Install the
-                  Odito SEO Bridge plugin to enable WordPress editing for {wordPressProviderLabel || "this SEO plugin"}.
+                  Odito plugin to enable WordPress editing for {wordPressProviderLabel || "this SEO plugin"}.
                 </div>
               )}
 

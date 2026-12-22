@@ -217,7 +217,7 @@ describe("IssueDetailView — WordPress apply-fix gating (recommendation linkage
     renderIssueDetailView()
 
     expect(screen.queryByText("Apply via WordPress")).not.toBeInTheDocument()
-    expect(screen.getByText(/Install the Odito SEO Bridge plugin/)).toBeInTheDocument()
+    expect(screen.getByText(/Install the Odito plugin/)).toBeInTheDocument()
   })
 
   test("no task exists yet for this URL: Apply via WordPress is not offered", () => {

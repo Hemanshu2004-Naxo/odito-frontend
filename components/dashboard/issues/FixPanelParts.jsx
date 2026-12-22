@@ -30,7 +30,7 @@ export function ErrorBox({ info, onRefresh, onRetry, onCheck, checking }) {
     <div role="alert" data-testid="fix-error" className={`rounded-lg border p-3 text-[12px] leading-relaxed ${TONES[info.tone] || TONES.bad}`}>
       <div className="mb-1 flex items-center gap-1.5 font-bold"><AlertTriangle size={13} /> {info.title}</div>
       <p>{info.message}</p>
-      {info.updatePlugin && <p className="mt-1.5">Download the current Odito SEO Bridge from the WordPress integration settings and upload it on your site.</p>}
+      {info.updatePlugin && <p className="mt-1.5">Download the current Odito plugin under Settings → Connected accounts → WordPress and upload it on your site.</p>}
       <div className="mt-2 flex gap-2">
         {info.refreshPreview && <button type="button" className={BTN} onClick={onRefresh}>Review refreshed preview</button>}
         {info.retry && onRetry && <button type="button" className={BTN} onClick={onRetry}>Try again</button>}

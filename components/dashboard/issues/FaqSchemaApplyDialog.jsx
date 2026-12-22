@@ -15,7 +15,7 @@ export default function FaqSchemaApplyDialog({ jsonLd, ...props }) {
       description={
         <>
           Only this page changes. The schema contains just the {pairs ? pairs.length : ""} question{pairs?.length === 1 ? "" : "s"} and
-          answers detected on the page — nothing was added or reworded. The Odito SEO Bridge prints it in the page&apos;s
+          answers detected on the page — nothing was added or reworded. The Odito plugin prints it in the page&apos;s
           &lt;head&gt;; your post content is not edited.
         </>
       }

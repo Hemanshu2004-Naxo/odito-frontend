@@ -9,7 +9,7 @@ import { describeAuthorFixError } from "./authorSchemaFix"
 import { BODY, BTN, CARD, ERROR_TEXT, ErrorNotice, INPUT, INSET, LABEL, META, PRIMARY, useAfterDelay } from "./authorFixUi"
 
 // "Complete your author profile": the facts Odito never invents. Saved as the author's WordPress profile through the
-// Odito SEO Bridge, then the fix preview runs again with them. Validation is blur-first: nothing is marked wrong while
+// Odito plugin, then the fix preview runs again with them. Validation is blur-first: nothing is marked wrong while
 // typing in a field never left, an error clears as soon as the field is focused, and Save is never disabled.
 // Unsaved changes are kept in this browser (per project and author) until they are saved or discarded.
 

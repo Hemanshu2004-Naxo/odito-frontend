@@ -228,7 +228,7 @@ describe("the media-library target is unchanged (regression)", () => {
     expect(screen.queryByTestId("alt-rendered-now")).not.toBeInTheDocument()
     fireEvent.change(box(), { target: { value: AI } })
     expect(await screen.findByRole("checkbox", { name: /I approve setting attachment #42's alt text to the text above/ }, slow)).toBeInTheDocument()
-    expect(screen.getByTestId("alt-concurrency-note")).toHaveTextContent(/Odito SEO Bridge 1.5.0/)
+    expect(screen.getByTestId("alt-concurrency-note")).toHaveTextContent(/does not have the current Odito plugin/)
   })
 })
 

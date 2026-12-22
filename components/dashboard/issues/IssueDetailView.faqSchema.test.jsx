@@ -215,7 +215,7 @@ describe("IssueDetailView — FAQ schema: Apply via WordPress", () => {
     wpCapabilitiesData = { ...BRIDGE_WITH_FAQ, bridgeInstalled: false, bridgeActive: false, bridgeRequired: true, faqSchemaSupported: false }
     renderView()
 
-    await waitFor(() => expect(screen.getByText(/requires the Odito SEO Bridge plugin/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/requires the Odito plugin/)).toBeInTheDocument())
     expect(screen.queryByText("Apply via WordPress")).not.toBeInTheDocument()
   })
 
@@ -224,7 +224,7 @@ describe("IssueDetailView — FAQ schema: Apply via WordPress", () => {
     wpCapabilitiesData = { ...BRIDGE_WITH_FAQ, faqSchemaSupported: false }
     renderView()
 
-    await waitFor(() => expect(screen.getByText(/requires Odito SEO Bridge 1\.2\.0 or newer/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/requires a newer version of the Odito plugin/)).toBeInTheDocument())
     expect(screen.queryByText("Apply via WordPress")).not.toBeInTheDocument()
   })
 
@@ -233,7 +233,7 @@ describe("IssueDetailView — FAQ schema: Apply via WordPress", () => {
     wpCapabilitiesData = { ...BRIDGE_WITH_FAQ, faqSchemaSupported: false, bridgeVersion: "1.1.0", bridgeRequirements: { faq_schema: "2.4.0" } }
     renderView()
 
-    await waitFor(() => expect(screen.getByText(/requires Odito SEO Bridge 2\.4\.0 or newer \(this site has 1\.1\.0\)/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/requires a newer version of the Odito plugin/)).toBeInTheDocument())
   })
 
   test("without backend requirements it never invents a version number", async () => {
@@ -241,7 +241,7 @@ describe("IssueDetailView — FAQ schema: Apply via WordPress", () => {
     wpCapabilitiesData = { ...BRIDGE_WITH_FAQ, faqSchemaSupported: false, bridgeRequirements: undefined }
     renderView()
 
-    await waitFor(() => expect(screen.getByText(/requires a newer version of Odito SEO Bridge/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/requires a newer version of the Odito plugin/)).toBeInTheDocument())
     expect(screen.queryByText(/\d+\.\d+\.\d+ or newer/)).not.toBeInTheDocument()
   })
 

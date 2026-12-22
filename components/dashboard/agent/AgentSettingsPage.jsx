@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowUpCircle, Check, Download, Loader2, Plug } from 'lucide-react'
+import { ArrowUpCircle, Check, Download, Loader2, Plug, ShieldAlert } from 'lucide-react'
 import apiService from '@/lib/apiService'
 import { Button } from '@/components/ui/button'
 import { useAgentPolicies, useSetAgentPolicy, useAgentRuns } from '@/hooks/useAgent'
@@ -12,8 +12,9 @@ import AgentShell from './AgentShell'
 import { Card, Pill, LoadingRows, ErrorNote, StateCard, TableHead } from './parts'
 
 /**
- * Design 5 "States" -> Setup ("Install the Odito SEO Bridge plugin") / Update ("Bridge plugin out of date") /
- * Connect WordPress. Shown on the chat home and in Settings; null when WordPress + Bridge are fine.
+ * Design 5 "States" -> Setup ("Install the Odito plugin") / Update ("Odito plugin out of date") / Connect WordPress /
+ * the site refuses Odito (blocked, wrong clock, not allowed any more). Shown on the chat home and in Settings; null when
+ * WordPress and the plugin are fine. `tools.bridge` is the plugin's fix engine; its version is not the plugin's version.
  */
 export function BridgeState({ tools, compact = false }) {
   const [busy, setBusy] = useState(false)
@@ -23,7 +24,7 @@ export function BridgeState({ tools, compact = false }) {
   const bridge = tools.bridge || {}
   const site = siteConnection(tools)
   const wrap = (node) => <div className={compact ? 'w-full max-w-[780px]' : ''}>{node}</div>
-  // A Wix site: WordPress and the Bridge do not apply. Connected Wix needs no card; otherwise offer Connect Wix.
+  // A Wix site: WordPress and the Odito plugin do not apply. Connected Wix needs no card; otherwise offer Connect Wix.
   if (site.isWix) {
     if (site.wixConnected) return null
     return wrap(
@@ -41,25 +42,35 @@ export function BridgeState({ tools, compact = false }) {
       </StateCard>,
     )
   }
+  // Before "install the plugin": an unreachable site also looks like one without the plugin.
+  const problem = tools.connections.wordpress.problem
+  if (problem) {
+    return wrap(
+      <StateCard tone="poor" icon={ShieldAlert} compact={compact} testId="agent-state-site-problem" title={problem.title || 'Odito cannot use your site right now'} safe="Nothing on your site was changed"
+        actions={<Button asChild size="sm"><Link href="/app/settings/profile">{problem.steps?.length ? 'See how to fix it' : 'Open WordPress settings'}</Link></Button>}>
+        {problem.message}
+      </StateCard>,
+    )
+  }
   if (bridge.ok) return null
   const download = async () => {
     setBusy(true); setError(null)
-    try { await apiService.downloadSeoBridgePlugin() } catch (e) { setError(agentErrorMessage(e, 'The plugin could not be downloaded. Try again.')) } finally { setBusy(false) }
+    try { await apiService.downloadWordPressPlugin() } catch (e) { setError(agentErrorMessage(e, 'The plugin could not be downloaded. Try again.')) } finally { setBusy(false) }
   }
   const old = bridge.installed
   return wrap(
     <StateCard
       tone="fair" icon={old ? ArrowUpCircle : Plug} compact={compact} testId="agent-state-bridge"
-      title={old ? `Bridge plugin out of date${bridge.version ? ` (v${bridge.version})` : ''}` : 'Install the Odito SEO Bridge plugin'}
+      title={old ? 'Odito plugin out of date' : 'Install the Odito plugin'}
       safe="Nothing on your site changes until you install it"
       actions={(
         <>
-          <Button variant="accent" size="sm" onClick={download} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}{old ? 'Download the update' : 'Install plugin'}{bridge.latestVersion ? ` (v${bridge.latestVersion})` : ''}</Button>
+          <Button variant="accent" size="sm" onClick={download} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}{old ? 'Download the update' : 'Download the plugin'}</Button>
           <Button asChild variant="outline" size="sm"><Link href="/app/settings/profile">WordPress settings</Link></Button>
         </>
       )}
     >
-      The agent can read your issues and Google data now. To propose changes on WordPress it needs the Odito SEO Bridge {bridge.requiredVersion} or newer{old ? (bridge.version ? `; your site has ${bridge.version}` : '; your site\'s copy does not report a version (an old build)') : ''}. In WordPress: Plugins → Add New → Upload Plugin, then activate it.
+      The agent can read your issues and Google data now. To propose changes on WordPress it needs the current Odito plugin{old ? '; your site has an older version' : ''}. In WordPress: Plugins → Add New → Upload Plugin, then activate it.{old ? ' If you still have the separate Odito SEO Bridge plugin, deactivate it.' : ''}
       {error && <span role="alert" className="mt-1 block font-bold text-poor-ink">{error}</span>}
     </StateCard>,
   )
@@ -70,9 +81,9 @@ const STATUS = { ok: 'bg-good-surface text-good-ink', fair: 'bg-fair-surface tex
 function connectionRows(tools) {
   const c = tools?.connections || {}
   const b = tools?.bridge || {}
-  const wpStatus = !c.wordpress?.connected ? ['Not connected', 'off'] : b.ok ? ['Connected · up to date', 'ok'] : ['Connected · Bridge needs an update', 'fair']
+  const wpStatus = !c.wordpress?.connected ? ['Not connected', 'off'] : c.wordpress.problem ? [c.wordpress.problem.title || 'Connection problem', 'fair'] : b.ok ? ['Connected · up to date', 'ok'] : ['Connected · plugin needs an update', 'fair']
   return [
-    { key: 'wp', name: 'WordPress', initial: 'W', color: '#21759B', sub: c.wordpress?.connected ? (b.installed ? `Odito SEO Bridge plugin${b.version ? ` v${b.version}` : ' (version unknown)'}` : 'Bridge plugin not installed') : 'Your website', use: 'Read pages; propose alt text, meta tags, canonical tags and FAQ schema. Required for every change.', status: wpStatus, href: '/app/settings/profile', btn: c.wordpress?.connected ? 'Manage' : 'Connect' },
+    { key: 'wp', name: 'WordPress', initial: 'W', color: '#21759B', sub: c.wordpress?.connected ? (b.installed ? 'Odito plugin' : c.wordpress.problem ? 'Site not reachable' : 'Odito plugin not installed') : 'Your website', use: 'Read pages; propose alt text, meta tags, canonical tags and FAQ schema. Required for every change.', status: wpStatus, href: '/app/settings/profile', btn: c.wordpress?.connected ? 'Manage' : 'Connect' },
     { key: 'sc', name: 'Search Console', initial: 'G', color: '#4256D6', sub: 'Google Search Console', use: 'Read clicks, queries and index status', status: c.searchConsole?.connected ? ['Connected · read only', 'ok'] : ['Not connected', 'off'], href: '/app/google-visibility/search-console', btn: c.searchConsole?.connected ? 'Manage' : 'Connect' },
     { key: 'bp', name: 'Business Profile', initial: 'B', color: '#16A34A', sub: 'Google Business Profile', use: 'Read reviews and write reply drafts. You post replies yourself.', status: c.businessProfile?.connected ? ['Connected · read + drafts', 'ok'] : ['Not connected', 'off'], href: '/app/google-visibility/business-profile', btn: c.businessProfile?.connected ? 'Manage' : 'Connect' },
   ]
@@ -82,7 +93,7 @@ const KIND = { read: ['Read', 'muted'], propose: ['Write', 'info'], draft: ['Dra
 const RISK = { low: ['Low', 'good'], medium: ['Medium', 'fair'], high: ['High', 'poor'] }
 const REASON = {
   TOOL_DISABLED: 'Turned off (Never)',
-  BRIDGE_REQUIRED: 'Needs the Odito SEO Bridge plugin',
+  BRIDGE_REQUIRED: 'Needs the Odito plugin',
   PLAN_NOT_ALLOWED: 'Not in your plan',
 }
 const CONN_NAME = { wordpress: 'WordPress', search_console: 'Search Console', business_profile: 'Business Profile' }

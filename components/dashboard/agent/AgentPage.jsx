@@ -108,7 +108,7 @@ export default function AgentPage() {
                 Without WordPress the agent can read your issues but cannot propose changes to your pages. Connect it in <a className="font-bold text-indigo underline" href="/app/settings/profile">Settings → Connected accounts</a>.
               </Notice>
             )}
-            {tools && conn?.wordpress?.connected && <BridgeNotice bridge={tools.bridge} />}
+            {tools && conn?.wordpress?.connected && <BridgeNotice bridge={tools.bridge} problem={conn.wordpress.problem} />}
           </div>
           <AgentComposer
             projectId={projectId}

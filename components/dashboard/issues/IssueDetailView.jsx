@@ -495,15 +495,10 @@ export default function IssueDetailView({
   )
   // Specific, capability-driven reason shown instead of an Apply option when
   // the connected site's Bridge can't apply FAQ schema (never a generic message).
-  // The minimum version is NEVER hardcoded here: it comes from the backend's
-  // BRIDGE_CAPABILITY_MIN_VERSIONS (capabilities.bridgeRequirements), the same
-  // table the Bridge changelog is tested against, so this text cannot drift.
-  const requiredBridgeVersion = isSchemaChannel ? wpCapabilities?.bridgeRequirements?.[schemaChannel.requirementKey] || null : null
-  const installedBridgeVersion = wpCapabilities?.bridgeVersion || null
   const wpSchemaChannelUnsupportedReason = (isSchemaChannel && wpCapabilities?.connected && !wpCapabilities?.[schemaChannel.capabilityFlag])
     ? (wpCapabilities?.bridgeInstalled
-      ? `Applying ${WORDPRESS_FIELD_LABEL[wordPressFieldType]} through WordPress requires ${requiredBridgeVersion ? `Odito SEO Bridge ${requiredBridgeVersion} or newer` : "a newer version of Odito SEO Bridge"}${installedBridgeVersion ? ` (this site has ${installedBridgeVersion})` : ""}. Update the plugin on this WordPress site, then try again.`
-      : `Applying ${WORDPRESS_FIELD_LABEL[wordPressFieldType]} through WordPress requires the Odito SEO Bridge plugin. Install and activate it on this WordPress site, then try again.`)
+      ? `Applying ${WORDPRESS_FIELD_LABEL[wordPressFieldType]} through WordPress requires a newer version of the Odito plugin. Update it on this WordPress site, then try again.`
+      : `Applying ${WORDPRESS_FIELD_LABEL[wordPressFieldType]} through WordPress requires the Odito plugin. Install and activate it on this WordPress site, then try again.`)
     : null
   // Shown next to the (hidden) Apply option when the Bridge is simply too
   // old — the exact naxonify.com situation found during live verification:

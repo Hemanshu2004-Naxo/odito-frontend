@@ -26,7 +26,7 @@ const WHO = {
   you: { label: "You", pill: "bg-teal-surface text-[#07657A] dark:text-teal-ink" },
   update: { label: "Update plugin", pill: "bg-fair-surface text-fair-ink" },
 }
-// Where the owner downloads the newest Odito SEO Bridge (Settings -> Connected accounts -> WordPress).
+// Where the owner downloads the newest Odito plugin (Settings -> Connected accounts -> WordPress).
 export const BRIDGE_UPDATE_HREF = "/app/settings/profile"
 const PAGE_STEP = 5
 const PAGES_SHOWN = 50
