@@ -31,6 +31,7 @@ export function useSchemaTypeActions(projectId, checkId) {
   const opts = { retry: false, onSuccess: show, onError: settled }
   return {
     issuesChanged,
+    retry: useMutation({ ...opts, mutationFn: () => agentService.retrySchemaTypeCheck(projectId, checkId).then(data) }),
     preview: useMutation({ ...opts, mutationFn: (body) => agentService.previewSchemaTypes(projectId, checkId, body).then(data) }),
     apply: useMutation({ ...opts, mutationFn: (pages) => agentService.applySchemaTypes(projectId, checkId, pages).then(data) }),
     // the existing per-page rollback; the server then checks the page again

@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 vi.mock("next/link", () => ({ default: ({ href, children, ...p }) => <a href={href} {...p}>{children}</a> }))
-vi.mock("@/services/agentService", () => ({ default: { getSchemaTypeCheck: vi.fn(), previewSchemaTypes: vi.fn(), applySchemaTypes: vi.fn() } }))
+vi.mock("@/services/agentService", () => ({ default: { getSchemaTypeCheck: vi.fn(), previewSchemaTypes: vi.fn(), applySchemaTypes: vi.fn(), retrySchemaTypeCheck: vi.fn() } }))
 vi.mock("@/lib/apiService", () => ({ default: { rollbackAuthorSchemaFix: vi.fn() } }))
 
 import agentService from "@/services/agentService"
@@ -46,6 +46,24 @@ describe("SchemaTypeCard", () => {
     expect(screen.getByText("Shall I generate the correct schema for these 2 pages?")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Generate all" }))
     await waitFor(() => expect(agentService.previewSchemaTypes).toHaveBeenCalledWith("p1", "c1", {}))
+  })
+
+  const blocked = (slug) => page(slug, { state: "failed", blocked: true, check: null, error: { code: "ANALYZER_OUTDATED", message: "Down." } })
+  test("page-type service down: one message and Try again instead of a row per page", async () => {
+    show(VIEW(["a", "b", "c"].map(blocked), { problem: { message: "Down.", pages: 3 } }))
+    expect(await screen.findAllByText("Down.")).toHaveLength(1)
+    expect(screen.queryByRole("table")).toBeNull()
+    expect(screen.queryByText(/nothing Odito can change/)).toBeNull()
+    agentService.retrySchemaTypeCheck.mockResolvedValue(ok(VIEW(PAGES())))
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByRole("table")).toBeInTheDocument()
+    expect(agentService.retrySchemaTypeCheck).toHaveBeenCalledWith("p1", "c1")
+  })
+  test("only some pages blocked: the others keep their rows and choices", async () => {
+    show(VIEW([page("policy"), blocked("b")], { problem: { message: "Down.", pages: 1 } }))
+    expect(await screen.findByText("1 page could not be checked")).toBeInTheDocument()
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2)
+    expect(screen.getByRole("button", { name: "Generate all" })).toBeInTheDocument()
   })
 
   test("Choose pages offers only fixable pages; Not now changes nothing", async () => {

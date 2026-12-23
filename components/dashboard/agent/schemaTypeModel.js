@@ -49,6 +49,7 @@ export function rowStatus(p) {
 export function reportOf(view) {
   const out = { fixed: [], undone: [], failed: [], skipped: [] }
   for (const p of view.pages) {
+    if (p.blocked) continue // said once, above the list
     if (p.outcome === "fixed") out.fixed.push({ page: p, reason: `Now ${typesText(p.chosenType ? [p.chosenType] : p.check?.recommended)}. Checked on your live page.${p.recheck === "skipped" ? " The issue count updates with the next audit." : ""}` })
     else if (p.outcome === "undone") out.undone.push({ page: p, reason: "The original schema is back." })
     else if (p.outcome === "failed") out.failed.push({ page: p, reason: p.fixError?.message || p.message || "The change could not be applied." })

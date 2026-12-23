@@ -54,7 +54,7 @@ function CheckTable({ view, choosing, picked, onPick }) {
           <th className={TH}>Page</th><th className={TH}>What it is</th><th className={TH}>Current schema</th><th className={TH}>Recommended</th><th className={TH}>Reason</th><th className={TH}>Confidence</th>
         </tr></thead>
         <tbody>
-          {view.pages.map((p) => {
+          {view.pages.filter((p) => !p.blocked).map((p) => {
             const c = p.check
             return (
               <tr key={p.url} className="border-b border-line-row last:border-0">
@@ -154,11 +154,12 @@ export default function SchemaTypeCard({ projectId, checkId }) {
   const fixable = fixablePages(view)
   const ready = readyPages(view)
   const selected = ready.filter((p) => !dropped.has(p.url))
-  const error = act.preview.error || act.apply.error || act.undo.error
+  const error = act.preview.error || act.apply.error || act.undo.error || act.retry.error
   const busy = act.preview.isPending || act.apply.isPending || view.job.running
   const generate = (urls) => act.preview.mutate(urls ? { urls } : {})
   const review = view.pages.filter((p) => p.check?.verdict === "needs_review").length
   const report = reportOf(view)
+  const allBlocked = view.pages.every((p) => p.blocked)
 
   return (
     <section aria-label="Schema type check" data-testid="schema-type-card" className="flex min-w-0 flex-col gap-4 rounded-[18px] border border-line bg-card p-4">
@@ -177,6 +178,13 @@ export default function SchemaTypeCard({ projectId, checkId }) {
         </Notice>
       )}
 
+      {view.problem && !view.job.running && (
+        <Notice tone="fair" title={allBlocked ? "Page types could not be checked" : `${pagesWord(view.problem.pages)} could not be checked`}
+          action={<Button size="sm" disabled={act.retry.isPending} onClick={() => act.retry.mutate()}>{act.retry.isPending ? "Checking…" : "Try again"}</Button>}>
+          {view.problem.message}
+        </Notice>
+      )}
+
       <p role="status" className={cn("m-0 flex items-center gap-2 text-[14px] font-bold", !view.job.running && "sr-only")}>
         {view.job.running && <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{progressText(view)}</>}
       </p>
@@ -190,7 +198,7 @@ export default function SchemaTypeCard({ projectId, checkId }) {
             <ReportGroup title="Skipped" tone="warn" rows={report.skipped} />
           </div>
         )
-        : <CheckTable view={view} choosing={choosing && phase === "table"} picked={picked} onPick={(u) => setPicked((s) => toggle(s, u))} />}
+        : !allBlocked && <CheckTable view={view} choosing={choosing && phase === "table"} picked={picked} onPick={(u) => setPicked((s) => toggle(s, u))} />}
 
       {["table", "report"].includes(phase) && view.site.ready && fixable.length > 0 && (paused
         ? <p className="m-0 flex flex-wrap items-center gap-3 text-[14px]">Nothing was changed. <Button variant="outline" size="sm" onClick={() => setPaused(false)}>Show the choices again</Button></p>
@@ -212,7 +220,7 @@ export default function SchemaTypeCard({ projectId, checkId }) {
             {review > 0 && <p className="m-0 text-[13px] text-text-soft">{pagesWord(review)} marked &quot;Needs review&quot; {review === 1 ? "is" : "are"} not included.</p>}
           </div>
         ))}
-      {phase === "table" && !fixable.length && view.pages.every((p) => ["checked", "failed"].includes(p.state)) && <p className="m-0 text-[14px]">There is nothing Odito can change here right now. The reason is in each row.</p>}
+      {phase === "table" && !allBlocked && !fixable.length && view.pages.every((p) => ["checked", "failed"].includes(p.state)) && <p className="m-0 text-[14px]">There is nothing Odito can change here right now. The reason is in each row.</p>}
 
       {(phase === "review" || (phase === "preview" && ready.length > 0)) && (
         <div className="flex flex-col gap-3 border-t border-line pt-4">
