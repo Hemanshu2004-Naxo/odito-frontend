@@ -58,7 +58,7 @@ function CheckTable({ view, choosing, picked, onPick }) {
             const c = p.check
             return (
               <tr key={p.url} className="border-b border-line-row last:border-0">
-                {choosing && <td className={TD}>{canPick.has(p.url) && <Checkbox checked={picked.has(p.url)} onCheckedChange={() => onPick(p.url)} aria-label={`Choose ${pathOf(p.url)}`} />}</td>}
+                {choosing && <td className={TD}><Checkbox checked={canPick.has(p.url) && picked.has(p.url)} disabled={!canPick.has(p.url)} onCheckedChange={() => onPick(p.url)} aria-label={canPick.has(p.url) ? `Choose ${pathOf(p.url)}` : `${pathOf(p.url)} cannot be chosen: ${rowStatus(p).label}`} /></td>}
                 <td className={TD}>
                   <a href={p.url} target="_blank" rel="noopener noreferrer" className="mb-1.5 block break-words font-bold text-indigo hover:text-indigo-hover">{pathOf(p.url)}</a>
                   <Status page={p} />

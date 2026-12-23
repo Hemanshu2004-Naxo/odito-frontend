@@ -66,10 +66,14 @@ describe("SchemaTypeCard", () => {
     expect(screen.getByRole("button", { name: "Generate all" })).toBeInTheDocument()
   })
 
-  test("Choose pages offers only fixable pages; Not now changes nothing", async () => {
+  test("Choose pages: every row has a checkbox, only fixable pages can be ticked; Not now changes nothing", async () => {
     show(VIEW(PAGES()))
     fireEvent.click(await screen.findByRole("button", { name: "Choose pages" }))
-    expect(screen.getAllByRole("checkbox")).toHaveLength(2)
+    expect(screen.getAllByRole("checkbox")).toHaveLength(4)
+    expect(screen.getAllByRole("checkbox").filter((b) => !b.disabled)).toHaveLength(2)
+    const review = screen.getByRole("checkbox", { name: /package-testing.*cannot be chosen: Needs review/ })
+    fireEvent.click(review)
+    expect(review).not.toBeChecked()
     fireEvent.click(screen.getByRole("checkbox", { name: /contact/ }))
     fireEvent.click(screen.getByRole("button", { name: "Generate 1 page" }))
     await waitFor(() => expect(agentService.previewSchemaTypes).toHaveBeenCalledWith("p1", "c1", { urls: [U("contact")] }))
