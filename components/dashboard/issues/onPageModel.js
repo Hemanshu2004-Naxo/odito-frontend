@@ -35,6 +35,7 @@ export function whoFixes(issueCode, autoFixIds, overrides = null, agentFixIds = 
 /** The Who-fixes pill text: "Auto-fix (n of m pages)" when only some pages can be fixed automatically. */
 export function whoLabel(who, override = null) {
   if (PLUGIN_STATES[who]) return PLUGIN_STATES[who]
+  if (who === "auto" && override?.paste) return "Ready to paste" // the chat gives the schema; the plugin cannot write it here
   if (who === "auto" && override && override.totalPages > 0 && override.autoPages < override.totalPages) {
     return `Auto-fix (${override.autoPages} of ${override.totalPages} pages)`
   }

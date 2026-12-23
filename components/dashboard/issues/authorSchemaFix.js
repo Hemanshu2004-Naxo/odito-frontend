@@ -37,6 +37,8 @@ const SCHEMA_FIELD_LABELS = {
   knowsAbout: "topics", description: "bio", sameAs: "profile links", worksFor: "employer",
 }
 
+const SERVICE_FIELD_LABELS = { url: "address", serviceType: "service type", areaServed: "area served" }
+
 const SEO_PLUGIN_LABELS = { rank_math: "Rank Math", yoast: "Yoast SEO", none: "no SEO plugin" }
 const BUILDER_LABELS = { gutenberg: "the block editor", classic: "the classic editor", divi: "Divi" }
 
@@ -131,6 +133,9 @@ export function schemaChangesOf(ops) {
       out.push({ key: `${op.entity}:${op.node_id}`, title: `${op.create ? "Adds" : "Updates"} ${who}`, fields })
     } else if (op.op === "jsonld.set_type") {
       out.push({ key: `type:${op.node_id}`, title: `Changes the page type from ${(op.from || []).join(", ") || "none"} to ${op.to}`, fields: [], nodeId: op.node_id })
+    } else if (op.op === "jsonld.service_node") {
+      const fields = Object.entries(op.fields || {}).map(([k, v]) => ({ field: SERVICE_FIELD_LABELS[k] || k, value: short(v) }))
+      out.push({ key: `service:${op.node_id}`, title: `${op.create ? "Adds a Service item" : "Completes the Service item"} and links the page to it`, fields, nodeId: op.node_id })
     } else if (op.op === "jsonld.remove_node") {
       const fields = Object.entries(op.preview || {}).map(([k, v]) => ({ field: SCHEMA_FIELD_LABELS[k] || k, value: short(v) }))
       out.push({ key: `remove:${op.node_id}`, title: `Removes a ${(op.types || []).join(", ") || "schema"} item that does not belong on this page`, fields, removed: true, nodeId: op.node_id })

@@ -20,8 +20,9 @@ const VIEW = (pages, over = {}) => ({ id: "c1", issueCode: "invalid_schema_type"
 const PAGES = () => [
   page("policy"), page("contact", {}, { label: "Contact page", recommended: ["ContactPage"] }),
   page("package-testing", {}, { label: "Service page", verdict: "needs_review", needsReview: true, confidence: "low", note: "Odito is not sure what this page is." }),
-  page("blog", {}, { label: "Blog list", verdict: "manual", note: "Blog list pages are manual for now." }),
+  page("blog", {}, { label: "Blog list", verdict: "manual", note: "WordPress builds this list." }),
 ]
+const paste = { code: "<script>{}</script>", steps: ["Delete the Article schema.", "Copy the code below."] }
 const ok = (data) => ({ success: true, data })
 const show = (view) => {
   agentService.getSchemaTypeCheck.mockResolvedValue(ok(view))
@@ -37,15 +38,39 @@ describe("SchemaTypeCard", () => {
     expect(screen.queryByText(/Shall I generate/)).toBeNull()
   })
 
-  test("table with every column, manual reason and the first question; needs review is not counted", async () => {
+  test("table with every column, manual reason and the first question; needs your OK is not counted", async () => {
     show(VIEW(PAGES()))
     const table = await screen.findByRole("table")
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Page", "What it is", "Current schema", "Recommended", "Reason", "Confidence"])
-    expect(within(table).getByText("Needs review")).toBeInTheDocument()
-    expect(within(table).getByText("Blog list pages are manual for now.")).toBeInTheDocument()
+    expect(within(table).getByText("Needs your OK")).toBeInTheDocument()
+    expect(within(table).getByText("WordPress builds this list.")).toBeInTheDocument()
     expect(screen.getByText("Shall I generate the correct schema for these 2 pages?")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Generate all" }))
     await waitFor(() => expect(agentService.previewSchemaTypes).toHaveBeenCalledWith("p1", "c1", {}))
+  })
+
+  const service = (slug, over = {}, c = {}) => page(slug, over, { label: "Service page", recommended: ["WebPage", "Service"], addsService: true, ...c })
+  test("older plugin: service pages say Update plugin and cannot be chosen; the others still can", async () => {
+    show(VIEW([page("policy"), service("seo", { needsUpdate: true })], { update: { pages: 1, message: "Needs Odito plugin 2.2.0 or newer." } }))
+    expect(await screen.findByText("Update plugin for 1 page")).toBeInTheDocument()
+    expect(screen.getByText("Shall I generate the correct schema for this page?")).toBeInTheDocument()
+    expect(within(screen.getByRole("table")).getByText("Update plugin")).toBeInTheDocument()
+  })
+  test("unclear service: asks for the name, fills nothing in, and sends the answer for that page only", async () => {
+    show(VIEW([service("houston", { question: { heading: "Houston Local SEO", answer: null } }, { verdict: "needs_answer", note: "Unclear." })]))
+    const input = await screen.findByLabelText("Which service is /houston/ about?")
+    expect(input).toHaveValue("")
+    expect(screen.getByRole("button", { name: "Prepare this page" })).toBeDisabled()
+    expect(screen.queryByText(/nothing Odito can change/)).toBeNull()
+    fireEvent.change(input, { target: { value: "Software Development" } })
+    fireEvent.click(screen.getByRole("button", { name: "Prepare this page" }))
+    await waitFor(() => expect(agentService.previewSchemaTypes).toHaveBeenCalledWith("p1", "c1", { urls: [U("houston")], services: { [U("houston")]: "Software Development" } }))
+  })
+  test("service preview: the new Service item is shown as new, and WebPage + Service is the chosen type", async () => {
+    show(VIEW([service("seo", { outcome: "ready", plan: plan("seo", { nodes: [{ nodeId: "a", before: { "@type": "Article" }, after: null }, { nodeId: "s", before: null, after: { "@type": "Service", name: "SEO Services" } }] }) })]))
+    expect(await screen.findByText("Before: not on the page")).toBeInTheDocument()
+    expect(screen.getByText("After: Service")).toBeInTheDocument()
+    expect(screen.getByRole("combobox")).toHaveDisplayValue("WebPage + Service")
   })
 
   const blocked = (slug) => page(slug, { state: "failed", blocked: true, check: null, error: { code: "ANALYZER_OUTDATED", message: "Down." } })
@@ -71,7 +96,7 @@ describe("SchemaTypeCard", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Choose pages" }))
     expect(screen.getAllByRole("checkbox")).toHaveLength(4)
     expect(screen.getAllByRole("checkbox").filter((b) => !b.disabled)).toHaveLength(2)
-    const review = screen.getByRole("checkbox", { name: /package-testing.*cannot be chosen: Needs review/ })
+    const review = screen.getByRole("checkbox", { name: /package-testing.*cannot be chosen: Needs your OK/ })
     fireEvent.click(review)
     expect(review).not.toBeChecked()
     fireEvent.click(screen.getByRole("checkbox", { name: /contact/ }))
@@ -81,6 +106,39 @@ describe("SchemaTypeCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Not now" }))
     expect(screen.getByText(/Nothing was changed/)).toBeInTheDocument()
     expect(agentService.applySchemaTypes).not.toHaveBeenCalled()
+  })
+
+  test("no dead ends: every page that needs a change has ready code with steps; correct pages are folded away", async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue() } })
+    show(VIEW([page("policy", { paste }), page("blog", { paste }, { verdict: "manual", note: "WordPress builds this list." }), page("home", {}, { verdict: "correct" })]))
+    const items = await screen.findAllByTestId("schema-paste")
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent("/blog/")
+    expect(within(items[0]).getByText("Delete the Article schema.")).toBeInTheDocument()
+    fireEvent.click(within(items[0]).getByText("Copy code"))
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(paste.code))
+    expect(screen.getByText("1 page already has the correct schema type")).toBeInTheDocument()
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3)
+  })
+  test("needs your OK: prepared on its own, unticked and outside Apply all", async () => {
+    show(VIEW(PAGES()))
+    fireEvent.click(await screen.findByRole("button", { name: "Prepare schema for /package-testing/" }))
+    await waitFor(() => expect(agentService.previewSchemaTypes).toHaveBeenCalledWith("p1", "c1", { urls: [U("package-testing")] }))
+    cleanup()
+    const p = reviewPages(); p[2] = { ...p[2], outcome: "ready", taskId: "t3", plan: plan("package-testing") }
+    show(VIEW(p))
+    expect(await screen.findByRole("button", { name: "Apply all (2)" })).toBeEnabled()
+    const box = screen.getByRole("checkbox", { name: "Apply /package-testing/" })
+    expect(box).not.toBeChecked()
+    fireEvent.click(box)
+    fireEvent.click(screen.getByRole("button", { name: "Apply selected (3)" }))
+    await waitFor(() => expect(agentService.applySchemaTypes.mock.calls[0][2].map((x) => x.url)).toContain(U("package-testing")))
+  })
+  test("a page that could not be read can be tried again", async () => {
+    show(VIEW([page("policy"), page("b", { state: "failed", check: null, error: { code: "X", message: "Could not read." } })]))
+    agentService.retrySchemaTypeCheck.mockResolvedValue(ok(VIEW(PAGES())))
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(agentService.retrySchemaTypeCheck).toHaveBeenCalled())
   })
 
   const reviewPages = () => { const p = PAGES(); p[0] = page("policy", { outcome: "ready", taskId: "t1", plan: plan("policy") }); p[1] = page("contact", { outcome: "ready", taskId: "t2", plan: plan("contact") }, { recommended: ["ContactPage"] }); return p }
@@ -113,16 +171,16 @@ describe("SchemaTypeCard", () => {
     p[1] = page("contact", { outcome: "failed", taskId: "t2", fixError: { code: "X", message: "WordPress refused the change." } })
     show(VIEW(p))
     const report = await screen.findByTestId("schema-report")
-    for (const t of ["Fixed", "Failed", "Skipped", "WordPress refused the change.", "Blog list pages are manual for now."]) expect(within(report).getByText(t)).toBeInTheDocument()
+    for (const t of ["Fixed", "Failed", "Skipped", "WordPress refused the change.", "WordPress builds this list."]) expect(within(report).getByText(t)).toBeInTheDocument()
     fireEvent.click(within(report).getByRole("button", { name: /Undo .*policy/ }))
     await waitFor(() => expect(apiService.rollbackAuthorSchemaFix).toHaveBeenCalledWith("t1", { issueKeys: ["invalid_schema_type"] }))
   })
 
-  test.each([["connect", "Connect the Odito plugin"], ["update", "Update the Odito plugin"], ["allow", "Allow Odito to apply fixes"]])("plugin not usable (%s): the step and JSON-LD to copy, no generate or apply", async (action, title) => {
-    const p = PAGES(); p[0].jsonLd = '{"@type":"WebPage"}'
+  test.each([["connect", "Connect the Odito plugin"], ["update", "Update the Odito plugin"], ["allow", "Allow Odito to apply fixes"]])("plugin not usable (%s): the step and ready schema to paste, no generate or apply", async (action, title) => {
+    const p = PAGES(); p[0].paste = paste
     show(VIEW(p, { site: { state: action, ready: false, action, title, message: "Reason." } }))
     expect(await screen.findByRole("link", { name: title })).toHaveAttribute("href", "/app/settings/profile")
-    expect(screen.getByText("Show JSON-LD to copy")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Copy code" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Generate all" })).toBeNull()
   })
 })
