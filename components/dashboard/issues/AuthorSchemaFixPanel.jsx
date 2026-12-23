@@ -240,7 +240,7 @@ const AuthorSchemaFixPanel = memo(function AuthorSchemaFixPanel({ projectId, tas
     if (submitting.current || busy) return
     if (!approved) { document.getElementById("author-fix-approve")?.focus(); return }
     submitting.current = true
-    apply.mutate({ planId: model.id, fingerprint: model.fingerprint, needsApproval: model.needsApproval }, { onSettled: () => { submitting.current = false; setApproved(false) } })
+    apply.mutate({ planId: model.id, fingerprint: model.fingerprint }, { onSettled: () => { submitting.current = false; setApproved(false) } })
   }
   const askRollback = (issue, el) => { returnFocus.current = el; setConfirm({ issueKeys: [issue.key], title: `Roll back "${issue.label}"?`, label: "Roll back fix" }) }
   const askRollbackAll = (el) => { returnFocus.current = el; setConfirm({ all: true, title: `Roll back every fix Odito made on ${pathOf(model.pageUrl)}?`, label: "Roll back all fixes" }) }
@@ -319,7 +319,7 @@ const AuthorSchemaFixPanel = memo(function AuthorSchemaFixPanel({ projectId, tas
               </label>
               <p className={META}>Nothing has changed yet. If the page changes before you apply, Odito makes a new plan and asks again.</p>
               <button type="button" className={`${PRIMARY} mt-4 w-full`} onClick={submit} disabled={apply.isPending}>
-                {slowApply ? <><Loader2 size={16} className={SPIN} aria-hidden="true" /> Applying to WordPress…</> : model.needsApproval ? `Approve and apply ${model.writableCount} ${model.writableCount === 1 ? "fix" : "fixes"}` : `Apply ${model.writableCount} ${model.writableCount === 1 ? "fix" : "fixes"}`}
+                {slowApply ? <><Loader2 size={16} className={SPIN} aria-hidden="true" /> Applying to WordPress…</> : `Approve and apply ${model.writableCount} ${model.writableCount === 1 ? "fix" : "fixes"}`}
               </button>
             </div>
           )}

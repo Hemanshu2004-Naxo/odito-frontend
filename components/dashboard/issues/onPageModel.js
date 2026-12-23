@@ -19,19 +19,22 @@ export function normalizeSeverity(sev) {
  * fix panels instead of keeping a second list here.
  *
  * `overrides` (per issue code) come from the server for the author & schema issues, where the answer depends on the
- * site: { who: 'auto'|'you'|'update', autoPages, totalPages, reason, pages: [{ url, supported, reason }] }.
+ * site: { who: 'auto'|'you'|'update'|'allow'|'connect'|'offline', autoPages, totalPages, reason, pages: [{ url, supported, reason }] }.
  * Such an issue with no override yet (still loading, or the check failed) shows "You": never an Auto-fix Odito may not do.
  */
+/** The plugin states that stop an automatic fix: each has its own words, never a plain "You". */
+export const PLUGIN_STATES = Object.freeze({ connect: "Connect plugin", update: "Update plugin", allow: "Allow fixes", offline: "Plugin not answering" })
+
 export function whoFixes(issueCode, autoFixIds, overrides = null, agentFixIds = null) {
   const o = overrides?.[issueCode]
-  if (o && ["auto", "you", "update"].includes(o.who)) return o.who
+  if (o && (o.who === "auto" || o.who === "you" || PLUGIN_STATES[o.who])) return o.who
   if (agentFixIds?.has(issueCode)) return "you"
   return autoFixIds?.has(issueCode) ? "auto" : "you"
 }
 
 /** The Who-fixes pill text: "Auto-fix (n of m pages)" when only some pages can be fixed automatically. */
 export function whoLabel(who, override = null) {
-  if (who === "update") return "Update plugin"
+  if (PLUGIN_STATES[who]) return PLUGIN_STATES[who]
   if (who === "auto" && override && override.totalPages > 0 && override.autoPages < override.totalPages) {
     return `Auto-fix (${override.autoPages} of ${override.totalPages} pages)`
   }
@@ -107,8 +110,8 @@ export function filterIssueRows(rows, { severity = "all", category = "all", who 
   return rows.filter((r) => {
     if (severity !== "all" && r.severity !== severity) return false
     if (category !== "all" && r.category !== category) return false
-    // "You" includes "Update plugin": until the plugin is updated, the owner does the fix.
-    if (who !== "all" && r.who !== who && !(who === "you" && r.who === "update")) return false
+    // "You" includes the plugin states: until the owner has done that step, Odito cannot fix it.
+    if (who !== "all" && r.who !== who && !(who === "you" && PLUGIN_STATES[r.who])) return false
     if (q && !`${r.title} ${r.detail} ${r.category}`.toLowerCase().includes(q)) return false
     return true
   })

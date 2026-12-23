@@ -106,10 +106,10 @@ const unwrap = (fallback) => (response) => {
 export const usePreviewAuthorFix = (projectId, taskId) =>
   useAction(projectId, taskId, () => apiService.previewAuthorSchemaFix(taskId).then(unwrap("The preview could not be started")))
 
-/** Approve (bound to the fingerprint on screen) when the plan needs it, then apply. */
+/** Approve (bound to the fingerprint on screen), then apply. The server refuses every apply without this approval. */
 export const useApplyAuthorFix = (projectId, taskId) =>
-  useAction(projectId, taskId, async ({ planId, fingerprint, needsApproval }) => {
-    if (needsApproval) await apiService.approveAuthorSchemaFix(taskId, { planId, fingerprint }).then(unwrap("The approval could not be saved"))
+  useAction(projectId, taskId, async ({ planId, fingerprint }) => {
+    await apiService.approveAuthorSchemaFix(taskId, { planId, fingerprint }).then(unwrap("The approval could not be saved"))
     return apiService.applyAuthorSchemaFix(taskId, { planId }).then(unwrap("The fixes could not be applied"))
   })
 

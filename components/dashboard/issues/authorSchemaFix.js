@@ -6,7 +6,7 @@ export const AUTHOR_FIX_ISSUE_IDS = Object.freeze([
 ])
 
 export const ISSUE_LABELS = {
-  invalid_schema_type: "Page schema type",
+  invalid_schema_type: "Schema type doesn't match page",
   article_schema: "Article schema",
   author_name_bio: "Author name and bio",
   person_schema_linked: "Author expertise in schema",

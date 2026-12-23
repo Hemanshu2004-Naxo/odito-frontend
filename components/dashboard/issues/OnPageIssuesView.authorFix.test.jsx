@@ -57,6 +57,19 @@ describe('Who fixes for the author & schema issues', () => {
     expect(filterIssueRows(withO, { who: 'you' }).map((r) => r.code)).toEqual(['heading_hierarchy_skipped', 'invalid_schema_type'])
   })
 
+  it.each([['connect', 'Connect plugin'], ['update', 'Update plugin'], ['allow', 'Allow fixes'], ['offline', 'Plugin not answering']])(
+    'plugin state "%s" is its own label and step, with the reason; the page check stays available', (who, label) => {
+      const { onFixWithAgent } = setup({ whoOverrides: { ...overrides, invalid_schema_type: { who, autoPages: 0, totalPages: 1, reason: `Because ${who}.`, pages: [] } } })
+      const row = rowOf('Invalid schema type')
+      expect(within(row).getAllByText(label).length).toBeGreaterThan(0)
+      expect(within(row).queryByText('See how')).toBeNull()
+      expect(within(row).queryByText('You')).toBeNull()
+      fireEvent.click(within(row).getByRole('button', { expanded: false }))
+      expect(screen.getByText(new RegExp(`Because ${who}\\.`))).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Check these pages with AI' }))
+      expect(onFixWithAgent).toHaveBeenCalledWith('invalid_schema_type')
+    })
+
   it('"Fix with AI" opens the AI Agent for the issue (not the issue page)', () => {
     const { onOpenIssue, onFixWithAgent } = setup()
     const row = rowOf('Author photo missing')

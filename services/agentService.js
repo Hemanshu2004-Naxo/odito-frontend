@@ -35,6 +35,12 @@ export const agentService = {
     issueCode,
     ...(Array.isArray(pageUrls) && pageUrls.length ? { pageUrls } : {}),
   }),
+  /** Schema type check of all affected pages (author-fix chat, issue invalid_schema_type). refresh: read the plugin state again. */
+  getSchemaTypeCheck: (projectId, checkId, { refresh = false } = {}) => apiService.get(`${base(projectId)}/schema-type-checks/${encodeURIComponent(checkId)}${refresh ? '?refresh=1' : ''}`),
+  /** Before/after for these pages (all fixable ones without urls); types: { [url]: page type } = the owner's edits. */
+  previewSchemaTypes: (projectId, checkId, { urls, types } = {}) => apiService.post(`${base(projectId)}/schema-type-checks/${encodeURIComponent(checkId)}/preview`, { ...(urls ? { urls } : {}), ...(types ? { types } : {}) }),
+  /** pages: [{ url, planId, fingerprint }] = the exact versions the owner approved. */
+  applySchemaTypes: (projectId, checkId, pages) => apiService.post(`${base(projectId)}/schema-type-checks/${encodeURIComponent(checkId)}/apply`, { pages }),
   /** Chats: one item per conversation (title = first request, latestRun = status). */
   listConversations: (projectId, { page = 1, limit = 30 } = {}) => apiService.get(`${base(projectId)}/conversations${qs({ page, limit })}`),
   /** One chat's runs, oldest first. Accepts the id of any run in the chat. */

@@ -10,7 +10,7 @@ import { ChoiceChip } from "@/components/ui/choice-chip"
 import { cn } from "@/lib/utils"
 import {
   buildIssueRows, buildPageRows, categoriesOf, filterIssueRows, filterPageRows, pageIsAutoFixable, pageNameFromUrl, pathOf, percentOf,
-  quickWin, severityStats,
+  PLUGIN_STATES, quickWin, severityStats,
 } from "./onPageModel"
 import RulesUpdatedNote from "./RulesUpdatedNote"
 import { askAgentHref } from "@/components/dashboard/agent/AskAgent"
@@ -24,7 +24,7 @@ export const SEV = {
 const WHO = {
   auto: { label: "Auto-fix", pill: "bg-indigo-surface text-indigo" },
   you: { label: "You", pill: "bg-teal-surface text-[#07657A] dark:text-teal-ink" },
-  update: { label: "Update plugin", pill: "bg-fair-surface text-fair-ink" },
+  ...Object.fromEntries(Object.entries(PLUGIN_STATES).map(([k, label]) => [k, { label, pill: "bg-fair-surface text-fair-ink" }])),
 }
 // Where the owner downloads the newest Odito plugin (Settings -> Connected accounts -> WordPress).
 export const BRIDGE_UPDATE_HREF = "/app/settings/profile"
@@ -88,12 +88,16 @@ function SeeHowPage({ row, page, source, className = SEE_HOW_PAGE }) {
   )
 }
 
-/** "Update Odito plugin to fix automatically": a link to where the newest Bridge is downloaded. */
-function UpdatePluginLink({ className, reason }) {
+const PLUGIN_STEP_LABEL = {
+  connect: "Connect the Odito plugin to fix automatically", update: "Update Odito plugin to fix automatically",
+  allow: "Allow Odito to apply fixes, to fix automatically", offline: "The Odito plugin is not answering: check the connection",
+}
+/** The one step that makes this fix automatic (connect, update, allow): Settings -> Connected accounts -> WordPress shows how. */
+function PluginStepLink({ who = "update", className, reason }) {
   return (
-    <Link href={BRIDGE_UPDATE_HREF} title={reason || undefined} aria-label="Update Odito plugin to fix automatically"
+    <Link href={BRIDGE_UPDATE_HREF} title={reason || undefined} aria-label={PLUGIN_STEP_LABEL[who]}
       className={cn("inline-flex h-9 items-center justify-center rounded-md border border-line bg-card px-2 text-[12px] font-bold text-foreground hover:border-line-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40", className)}>
-      Update plugin
+      {who === "offline" ? "Check connection" : PLUGIN_STATES[who]}
     </Link>
   )
 }
@@ -113,8 +117,15 @@ function AffectedPages({ projectId, row, onOpen, onFixWithAgent, agentBusy, toAg
         <span className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-text-faint">Affected pages</span>
         {row.agentFix && row.whoReason && (
           <p className="text-[13px] text-text-soft">
-            {row.whoReason}{row.who === "update" && <> <Link href={BRIDGE_UPDATE_HREF} className="font-bold text-indigo hover:text-indigo-hover">Get the update</Link></>}
+            {row.whoReason}{PLUGIN_STATES[row.who] && <> <Link href={BRIDGE_UPDATE_HREF} className="font-bold text-indigo hover:text-indigo-hover">{row.who === "update" ? "Get the update" : "Open plugin settings"}</Link></>}
           </p>
+        )}
+        {/* The schema check only reads the public pages, so it works before the plugin can apply anything. */}
+        {row.code === "invalid_schema_type" && PLUGIN_STATES[row.who] && onFixWithAgent && (
+          <button type="button" onClick={() => onFixWithAgent(row.code)} disabled={agentBusy}
+            className="h-9 self-start rounded-[9px] border border-line-hover bg-card px-3 text-[13px] font-bold text-indigo hover:bg-indigo-surface focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
+            Check these pages with AI
+          </button>
         )}
         {isLoading && list.length === 0 && <span className="text-[13px] text-text-faint">Loading pages…</span>}
         {list.slice(0, shown).map((p) => (
@@ -203,8 +214,8 @@ function IssueRow({ row, totalPages, projectId, expanded, onToggle, onOpen, onFi
           <span className="block h-[5px] rounded-[3px] bg-meter-track"><span className={cn("block h-[5px] rounded-[3px]", SEV[row.severity].bar)} style={{ width: `${pct}%` }} /></span>
         </span>
         <span title={(manualOnly ? condition.reason : row.whoReason) || undefined}><WhoPill who={manualOnly ? "you" : row.who} label={manualOnly ? undefined : row.whoLabel} /></span>
-        {row.who === "update" ? (
-          <UpdatePluginLink reason={row.whoReason} />
+        {PLUGIN_STATES[row.who] ? (
+          <PluginStepLink who={row.who} reason={row.whoReason} />
         ) : !auto ? (
           <Link href={askAgentHref(agentIssueOf(row, source))} data-testid="onpage-issue-seehow"
             aria-label={`See how to fix ${row.title}: ask the AI Agent`}
@@ -263,7 +274,7 @@ function PageRow({ page, expanded, onToggle, onOpen, onFixWithAgent, agentBusy, 
               {(() => {
                 // Author & schema rows answer per page: this page may be on an editor Odito does not fix.
                 const pageWho = (q.agentFix && q.who === "auto" && !pageIsAutoFixable(q, page.url)) || conditionOf(q.code)?.fixable === false ? "you" : q.who
-                if (pageWho === "update") return <><WhoPill who="update" /><UpdatePluginLink className="h-8" reason={q.whoReason} /></>
+                if (PLUGIN_STATES[pageWho]) return <><WhoPill who={pageWho} /><PluginStepLink who={pageWho} className="h-8" reason={q.whoReason} /></>
                 const toAgent = pageWho === "auto" && canAgent(q)
                 if (pageWho !== "auto") {
                   return <><WhoPill who={pageWho} /><SeeHowPage row={q} page={{ url: page.url }} source={source} className="inline-flex h-8 items-center rounded-[9px] bg-ink px-3 text-[12px] font-bold text-white hover:bg-ink-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40" /></>

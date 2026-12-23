@@ -163,7 +163,7 @@ describe("panel", () => {
     expect(screen.getByTestId("author-fix-manual-multiple_h1_tags")).toHaveTextContent("Change the site title in your theme header")
     expect(screen.getByTestId("author-fix-issue-author_name_bio")).toHaveTextContent("Odito needs the author's real name, short bio.")
     expect(screen.getByTestId("author-fix-issue-article_schema")).toHaveTextContent("Updates Article")
-    expect(screen.getByTestId("author-fix-quiet")).toHaveTextContent("Page schema type (not applicable)")
+    expect(screen.getByTestId("author-fix-quiet")).toHaveTextContent("Schema type doesn't match page (not applicable)")
     expect(screen.getByTestId("author-box-offer")).toHaveTextContent("Complete the author profile first")
     expect(screen.getByRole("switch", { name: /author box/i })).toBeDisabled()
   })
@@ -220,12 +220,13 @@ describe("panel", () => {
     expect(apiService.reverifyAuthorSchemaFix).not.toHaveBeenCalled()
   })
 
-  test("apply is never silent: without the tick the click focuses the approval; with it, apply sends only the plan id", async () => {
+  test("apply is never silent: without the tick the click focuses the approval; with it, the version on screen is approved, then applied", async () => {
     apiService.getAuthorSchemaFix.mockResolvedValue(respond({ plan: plan() }))
+    apiService.approveAuthorSchemaFix.mockResolvedValue(respond({ plan: plan({ status: "approved" }) }))
     apiService.applyAuthorSchemaFix.mockResolvedValue(respond({ code: "VERIFYING", plan: plan({ status: "verifying" }) }))
     renderPanel()
     const card = await screen.findByTestId("author-fix-approval")
-    const button = within(card).getByRole("button", { name: "Apply 2 fixes" })
+    const button = within(card).getByRole("button", { name: "Approve and apply 2 fixes" })
     expect(button).toBeEnabled()
     fireEvent.click(button)
     expect(apiService.applyAuthorSchemaFix).not.toHaveBeenCalled()
@@ -233,7 +234,7 @@ describe("panel", () => {
     fireEvent.click(within(card).getByRole("checkbox"))
     fireEvent.click(button)
     await waitFor(() => expect(apiService.applyAuthorSchemaFix).toHaveBeenCalledWith("task-1", { planId: "plan-1" }))
-    expect(apiService.approveAuthorSchemaFix).not.toHaveBeenCalled()
+    expect(apiService.approveAuthorSchemaFix).toHaveBeenCalledWith("task-1", { planId: "plan-1", fingerprint: FP })
   })
 
   test("a plan waiting for approval (more than 5 headings): approve with the fingerprint on screen, then apply", async () => {
