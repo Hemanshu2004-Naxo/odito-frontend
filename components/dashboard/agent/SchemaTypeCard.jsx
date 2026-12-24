@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { Check, Copy, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -12,7 +12,7 @@ import { useSchemaTypeActions, useSchemaTypeCheck } from "@/hooks/useSchemaTypeC
 import { cn } from "@/lib/utils"
 import { ErrorNote, LoadingRows, Notice } from "./parts"
 import {
-  SETTINGS_HREF, approvalsFor, canApply, cardPhase, confidenceLabel, fixablePages, generatedPages, isCopyOnly, isCorrect, isReview, nextStep, progressText, questionPages, reportOf, rowStatus, serviceEdit, serviceForm, typesText,
+  SETTINGS_HREF, approvalsFor, canApply, cardPhase, confidenceLabel, fixablePages, fixedPages, fixedText, generatedPages, hasService, isCopyOnly, isCorrect, isReview, nextStep, openPages, progressText, questionPages, resultText, rowStatus, serviceEdit, serviceForm, targetTypes, typesText,
 } from "./schemaTypeModel"
 
 /**
@@ -63,17 +63,18 @@ const TD = "px-3 py-3 align-top text-[13px] leading-[1.45]"
 const questionId = (url) => `service-question-${url}`
 
 /** The one thing to do for this page, in the table's last column. */
-function RowAction({ page, busy, onGenerate }) {
+function RowAction({ page, busy, onGenerate, onUndo, undoing }) {
   const path = pathOf(page.url)
   if (["ready", "changed", "draft"].includes(page.outcome)) return <span className="text-text-soft">Review below</span>
   if (page.fixState) return <span className="text-text-soft">Generating…</span>
   if (page.question) return <a href={`#${questionId(page.url)}`} className="font-bold text-indigo hover:text-indigo-hover">Answer below</a>
   if (isCopyOnly(page)) return <CopyButton text={page.paste.code} path={path} />
+  if (page.plan?.canUndo) return <UndoButton page={page} undoing={undoing} onUndo={onUndo} /> // written but not confirmed: undo it before a new try
   if (["fix", "needs_review"].includes(page.check?.verdict)) return <Button variant="outline" size="sm" disabled={busy} onClick={onGenerate} aria-label={`Generate schema for ${path}`}>Generate</Button>
   return "–"
 }
 
-function CheckTable({ view, pages, choosing, picked, onPick, busy, onGenerate }) {
+function CheckTable({ view, pages, choosing, picked, onPick, busy, onGenerate, onUndo, undoing }) {
   const canPick = new Set(fixablePages(view).map((p) => p.url))
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Pages and their schema type">
@@ -85,6 +86,7 @@ function CheckTable({ view, pages, choosing, picked, onPick, busy, onGenerate })
         <tbody>
           {pages.map((p) => {
             const c = p.check
+            const result = resultText(p)
             return (
               <tr key={p.url} className="border-b border-line-row last:border-0">
                 {choosing && <td className={TD}><Checkbox checked={canPick.has(p.url) && picked.has(p.url)} disabled={!canPick.has(p.url)} onCheckedChange={() => onPick(p.url)} aria-label={canPick.has(p.url) ? `Choose ${pathOf(p.url)}` : `${pathOf(p.url)} cannot be chosen: ${rowStatus(p).label}`} /></td>}
@@ -96,12 +98,13 @@ function CheckTable({ view, pages, choosing, picked, onPick, busy, onGenerate })
                   <span className="font-bold">{c?.label || "–"}</span>
                   <span className="mt-1 block text-text-soft">{c?.reason || p.error?.message}</span>
                   {c?.note && c.note !== c.reason && <span className="mt-1 block text-text-soft">{c.note.replace(c.reason, "").trim()}</span>}
+                  {result && <span className={cn("mt-1 block font-bold", result.bad ? "text-poor-ink" : "text-text-soft")}>{result.text}</span>}
                   {isCopyOnly(p) && <CopyItem page={p} />}
                 </td>
                 <td className={TD}>{c ? typesText(c.currentTypes) : "–"}{c?.source && <span className="block text-[12px] text-text-soft">from {c.source}</span>}</td>
-                <td className={cn(TD, "font-bold")}>{c ? (c.verdict === "correct" ? "No change" : typesText(c.recommended)) : "–"}</td>
+                <td className={cn(TD, "font-bold")}>{c ? (c.verdict === "correct" ? "No change" : typesText(targetTypes(p))) : "–"}</td>
                 <td className={TD}>{confidenceLabel(c?.confidence)}</td>
-                <td className={TD}><RowAction page={p} busy={busy} onGenerate={() => onGenerate(p.url)} /></td>
+                <td className={TD}><RowAction page={p} busy={busy} onGenerate={() => onGenerate(p.url)} onUndo={onUndo} undoing={undoing} /></td>
               </tr>
             )
           })}
@@ -156,7 +159,7 @@ function PreviewPage({ page, view, picked, onPick, onPrepare, onApply, onRefresh
   const [editing, setEditing] = useState(false)
   const path = pathOf(page.url)
   const { preview } = page
-  const adds = page.check?.addsService // "WebPage + Service" is one choice; a plain type drops the Service item
+  const adds = page.check?.addsService || hasService(page) // "WebPage + Service" is one choice; a plain type drops the Service item
   const current = page.chosenType || (adds ? "recommended" : page.check?.recommended?.[0])
   const step = nextStep(view, page)
   const codeOnly = !view.site.ready && !view.site.action // no plugin step can help on this site: the owner adds the code
@@ -209,7 +212,7 @@ function ServiceQuestion({ page, busy, onAnswer }) {
       <p id={`${id}-hint`} className="m-0 mt-1 text-[13px] text-text-soft">{page.question.heading ? `Its heading says "${page.question.heading}", but the text describes something else.` : "The page does not name its service clearly."} Your answer becomes the service name in the schema.</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <Input id={id} aria-describedby={`${id}-hint`} value={name} maxLength={90} onChange={(e) => setName(e.target.value)} className="min-w-[200px] flex-1" />
-        <Button type="submit" disabled={busy || !name.trim()}>Generate schema</Button>
+        <Button type="submit" disabled={busy || !name.trim()}>{page.fixState ? "Generating…" : "Generate schema"}</Button>
       </div>
     </form>
   )
@@ -230,22 +233,8 @@ function ExistingServiceQuestion({ page, busy, onAnswer }) {
   )
 }
 
-function ReportGroup({ title, tone, rows, onUndo, undoing }) {
-  if (!rows.length) return null
-  return (
-    <section>
-      <h4 className="m-0 mb-1 text-[14px] font-extrabold"><span className={cn("mr-2 inline-block rounded-full px-2 py-1 text-[12px] leading-none", TONE[tone])}>{rows.length}</span>{title}</h4>
-      <ul className="m-0 list-none p-0">
-        {rows.map(({ page, reason }) => (
-          <li key={page.url} className="flex flex-wrap items-center gap-3 border-t border-line-row py-2.5">
-            <span className="min-w-[200px] flex-1 text-[13px]"><strong className="block break-words">{pathOf(page.url)}</strong><span className="text-text-soft">{reason}</span></span>
-            {isCopyOnly(page) && <CopyButton text={page.paste.code} path={pathOf(page.url)} />}
-            {page.plan?.canUndo && <Button variant="outline" size="sm" disabled={!!undoing} onClick={() => onUndo(page)} aria-label={`Undo ${pathOf(page.url)}`}>{undoing === page.taskId ? "Undoing…" : "Undo"}</Button>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
+function UndoButton({ page, undoing, onUndo }) {
+  return <Button variant="outline" size="sm" disabled={!!undoing} onClick={() => onUndo(page)} aria-label={`Undo ${pathOf(page.url)}`}>{undoing && undoing === page.taskId ? "Undoing…" : "Undo"}</Button>
 }
 
 const toggle = (set, url) => { const next = new Set(set); if (next.has(url)) next.delete(url); else next.add(url); return next }
@@ -260,7 +249,16 @@ export default function SchemaTypeCard({ projectId, checkId }) {
   const view = q.data
   const phase = cardPhase(view)
   const { issuesChanged } = act
-  useEffect(() => { setPaused(false); setChoosing(false); if (phase === "report") issuesChanged() }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  const lastPhase = useRef(null)
+  const previews = useRef(null)
+  useEffect(() => {
+    const from = lastPhase.current
+    lastPhase.current = phase
+    setPaused(false); setChoosing(false)
+    if (from === "apply") issuesChanged()
+    // the owner just generated: bring the result to them, it can be a long way below the button
+    if (from === "preview" && phase === "review") { previews.current?.focus({ preventScroll: true }); previews.current?.scrollIntoView?.({ block: "start" }) }
+  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (q.isLoading) return <LoadingRows label="Loading the page check" rows={3} />
   if (!view) return <ErrorNote message={q.error?.message || "Could not load the page check."} onRetry={() => q.refetch()} />
@@ -279,10 +277,12 @@ export default function SchemaTypeCard({ projectId, checkId }) {
   const busy = act.preview.isPending || act.apply.isPending || view.job.running
   const generate = (urls) => act.preview.mutate(urls ? { urls } : {})
   const prepare = (url, body, onSuccess) => act.preview.mutate({ urls: [url], ...body }, { onSuccess })
-  const rows = view.pages.filter((p) => !p.blocked && !isCorrect(p))
+  const rows = openPages(view)
+  const fixed = fixedPages(view)
+  const undo = (p) => act.undo.mutate({ taskId: p.taskId })
+  const undoing = act.undo.isPending ? act.undo.variables?.taskId : null
   // when nothing on screen can be applied, the shared next step replaces the Apply buttons
   const blockedStep = generated.length > 0 && !ready.length ? nextStep(view, generated[0]) : null
-  const report = reportOf(view)
   const allBlocked = view.pages.every((p) => p.blocked)
 
   return (
@@ -323,17 +323,21 @@ export default function SchemaTypeCard({ projectId, checkId }) {
         {view.job.running && <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{progressText(view)}</>}
       </p>
 
-      {phase === "report"
-        ? (
-          <div className="flex flex-col gap-4" data-testid="schema-report">
-            <ReportGroup title="Fixed" tone="ok" rows={report.fixed} undoing={act.undo.isPending ? act.undo.variables?.taskId : null} onUndo={(p) => act.undo.mutate({ taskId: p.taskId })} />
-            <ReportGroup title="Undone" tone="muted" rows={report.undone} />
-            <ReportGroup title="Failed" tone="bad" rows={report.failed} undoing={act.undo.isPending ? act.undo.variables?.taskId : null} onUndo={(p) => act.undo.mutate({ taskId: p.taskId })} />
-            <ReportGroup title="Skipped" tone="warn" rows={report.skipped} />
-          </div>
-        )
-        : !allBlocked && rows.length > 0 && <CheckTable view={view} pages={rows} choosing={choosing && phase === "table"} picked={picked} onPick={(u) => setPicked((s) => toggle(s, u))} busy={busy} onGenerate={(u) => generate([u])} />}
+      {!allBlocked && rows.length > 0 && <CheckTable view={view} pages={rows} choosing={choosing && phase === "table"} picked={picked} onPick={(u) => setPicked((s) => toggle(s, u))} busy={busy} onGenerate={(u) => generate([u])} onUndo={undo} undoing={undoing} />}
 
+      {fixed.length > 0 && (
+        <details key={rows.length ? "some" : "all"} open={!rows.length} data-testid="schema-fixed" className="text-[13px]">
+          <summary className="cursor-pointer font-bold text-good-ink">{pagesWord(fixed.length)} fixed and checked on your live site</summary>
+          <ul className="m-0 mt-2 list-none p-0">
+            {fixed.map((p) => (
+              <li key={p.url} className="flex flex-wrap items-center gap-3 border-t border-line-row py-2.5">
+                <span className="min-w-[200px] flex-1"><strong className="block break-words">{pathOf(p.url)}</strong><span className="text-text-soft">{fixedText(p)}</span></span>
+                {p.plan?.canUndo && <UndoButton page={p} undoing={undoing} onUndo={undo} />}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {correct.length > 0 && !["check", "loading"].includes(phase) && (
         <details className="text-[13px]">
           <summary className="cursor-pointer font-bold text-good-ink">{pagesWord(correct.length)} already {correct.length === 1 ? "has" : "have"} the correct schema type</summary>
@@ -341,7 +345,7 @@ export default function SchemaTypeCard({ projectId, checkId }) {
         </details>
       )}
 
-      {["table", "report"].includes(phase) && fixable.length > 0 && (paused
+      {phase === "table" && fixable.length > 0 && (paused
         ? <p className="m-0 flex flex-wrap items-center gap-3 text-[14px]">Nothing was changed. <Button variant="outline" size="sm" onClick={() => setPaused(false)}>Show the choices again</Button></p>
         : (
           <div className="flex flex-col gap-3">
@@ -354,14 +358,14 @@ export default function SchemaTypeCard({ projectId, checkId }) {
                 </>
                 : <>
                   <Button disabled={busy} onClick={() => generate(null)}>Generate all</Button>
-                  {fixable.length > 1 && phase === "table" && <Button variant="outline" disabled={busy} onClick={() => setChoosing(true)}>Choose pages</Button>}
+                  {fixable.length > 1 && <Button variant="outline" disabled={busy} onClick={() => setChoosing(true)}>Choose pages</Button>}
                   <Button variant="ghost" disabled={busy} onClick={() => setPaused(true)}>Not now</Button>
                 </>}
             </div>
             {review.length > 0 && <p className="m-0 text-[13px] text-text-soft">{pagesWord(review.length)} marked &quot;Needs review&quot; {review.length === 1 ? "is" : "are"} not included. Use Generate in {review.length === 1 ? "its" : "their"} row if you want {review.length === 1 ? "it" : "them"}.</p>}
           </div>
         ))}
-      {!view.job.running && questions.map((p) => (p.question.kind === "existing"
+      {questions.map((p) => (p.question.kind === "existing"
         ? <ExistingServiceQuestion key={p.url} page={p} busy={busy} onAnswer={(choice) => prepare(p.url, { existing: { [p.url]: choice } })} />
         : <ServiceQuestion key={p.url} page={p} busy={busy} onAnswer={(name) => prepare(p.url, { services: { [p.url]: name } })} />
       ))}
@@ -372,7 +376,7 @@ export default function SchemaTypeCard({ projectId, checkId }) {
 
       {["review", "preview"].includes(phase) && generated.length > 0 && (
         <div className="flex flex-col gap-3 border-t border-line pt-4">
-          <h4 className="m-0 text-[15px] font-extrabold">Before and after</h4>
+          <h4 ref={previews} tabIndex={-1} className="m-0 scroll-mt-4 text-[15px] font-extrabold focus:outline-none">Before and after</h4>
           {paused
             ? <p className="m-0 flex flex-wrap items-center gap-3 text-[14px]">Nothing was applied. <Button variant="outline" size="sm" onClick={() => setPaused(false)}>Show the choices again</Button></p>
             : <>
@@ -381,10 +385,10 @@ export default function SchemaTypeCard({ projectId, checkId }) {
               <div className="flex flex-wrap gap-2">
                 <NextStep step={blockedStep} busy={busy} onRetry={() => act.refreshSite.mutate()} onGenerate={() => generate(generated.map((p) => p.url))} />
                 {applyAll.length > 0 && <Button disabled={busy || !view.site.ready} onClick={() => act.apply.mutate(approvalsFor(applyAll))}>Apply all ({applyAll.length})</Button>}
-                {ready.length > 0 && <Button variant="outline" disabled={busy || !view.site.ready || !selected.length || (selected.length === applyAll.length && selected.every((p) => !isReview(p)))} onClick={() => act.apply.mutate(approvalsFor(selected))}>Apply selected ({selected.length})</Button>}
+                {(applyAll.length > 0 || ready.length > 1) && <Button variant="outline" disabled={busy || !view.site.ready || !selected.length || (selected.length === applyAll.length && selected.every((p) => !isReview(p)))} onClick={() => act.apply.mutate(approvalsFor(selected))}>Apply selected ({selected.length})</Button>}
                 <Button variant="ghost" disabled={busy} onClick={() => setPaused(true)}>Cancel</Button>
               </div>
-              {ready.length > 0 && <p className="m-0 text-[13px] text-text-soft">Other schema on these pages stays as it is. You can undo each page.</p>}
+              {ready.length > 0 && <p className="m-0 text-[13px] text-text-soft">{applyAll.length === 0 && "Use \"Apply to website\" on the page below when it looks right. "}Other schema on these pages stays as it is. You can undo each page.</p>}
             </>}
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {generated.map((p) => (
@@ -393,9 +397,6 @@ export default function SchemaTypeCard({ projectId, checkId }) {
             ))}
           </ul>
         </div>
-      )}
-      {view.pages.some((p) => p.fixError) && phase !== "report" && !view.job.running && (
-        <ul className="m-0 list-none p-0 text-[13px] text-poor-ink" role="alert">{view.pages.filter((p) => p.fixError).map((p) => <li key={p.url}><strong>{pathOf(p.url)}</strong>: {p.fixError.message}</li>)}</ul>
       )}
       {error && <p role="alert" className="m-0 text-[13px] font-bold text-poor-ink">{error.message}</p>}
     </section>

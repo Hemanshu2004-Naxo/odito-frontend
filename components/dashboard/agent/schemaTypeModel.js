@@ -15,7 +15,6 @@ export function cardPhase(view) {
   if (!view) return "loading"
   if (view.job.running) return view.job.kind // check | preview | apply
   if (view.pages.some((p) => GENERATED.includes(p.outcome))) return "review"
-  if (view.pages.some((p) => ["fixed", "undone", "failed"].includes(p.outcome))) return "report"
   return "table"
 }
 
@@ -71,16 +70,24 @@ export function rowStatus(p) {
   return VERDICT[p.check?.verdict] || { label: "–", tone: "muted" }
 }
 
-/** Fixed / Skipped / Failed, every page exactly once, each with its reason. */
-export function reportOf(view) {
-  const out = { fixed: [], undone: [], failed: [], skipped: [] }
-  for (const p of view.pages) {
-    if (p.blocked || isCorrect(p)) continue // each said once, outside this list
-    if (p.outcome === "fixed") out.fixed.push({ page: p, reason: `Now ${typesText(p.chosenType ? [p.chosenType] : p.check?.recommended)}. Checked on your live page.${p.recheck === "skipped" ? " The issue count updates with the next audit." : ""}` })
-    else if (p.outcome === "undone") out.undone.push({ page: p, reason: "The original schema is back." })
-    else if (p.outcome === "failed") out.failed.push({ page: p, reason: p.fixError?.message || p.message || "The change could not be applied." })
-    else if (p.state === "failed") out.failed.push({ page: p, reason: p.error?.message || "Odito could not read this page." })
-    else out.skipped.push({ page: p, reason: p.check?.note || (p.outcome === "skipped" ? p.message : null) || "You did not choose this page." })
-  }
-  return out
+const isService = (n) => [].concat(n?.["@type"] || []).includes("Service")
+/** Does the generated schema add or change a Service item? Before generating: what the check expects. */
+export const hasService = (p) => (p.preview ? p.preview.nodes.some((n) => isService(n.after)) : Boolean(p.check?.addsService))
+/** The types the page gets: once generated, what was really generated (a Service that had to be left out is not promised). */
+export function targetTypes(p) {
+  if (p.chosenType) return [p.chosenType]
+  const types = p.check?.recommended || []
+  return p.preview && !hasService(p) && !p.check?.keeps?.includes("Service") ? types.filter((t) => t !== "Service") : types
+}
+/** Finished pages leave the table: they are listed once, folded, with Undo. */
+export const fixedPages = (view) => view.pages.filter((p) => p.outcome === "fixed")
+export const fixedText = (p) => `Now ${typesText(targetTypes(p))}. Checked on your live page.${p.recheck === "skipped" ? " The issue count updates with the next audit." : ""}`
+/** Every page that still needs something: the table's rows, each with its own action. */
+export const openPages = (view) => view.pages.filter((p) => !p.blocked && !isCorrect(p) && p.outcome !== "fixed")
+/** What happened to an open page the last time: { text, bad } or null. */
+export function resultText(p) {
+  if (p.outcome === "undone") return { text: "The original schema is back.", bad: false }
+  if (p.outcome === "failed") return { text: p.fixError?.message || p.message || "The change could not be applied.", bad: true }
+  if (p.outcome === "skipped" && p.message) return { text: p.message, bad: false }
+  return null
 }
