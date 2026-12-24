@@ -124,7 +124,7 @@ function AffectedPages({ projectId, row, onOpen, onFixWithAgent, agentBusy, toAg
         {row.code === "invalid_schema_type" && PLUGIN_STATES[row.who] && onFixWithAgent && (
           <button type="button" onClick={() => onFixWithAgent(row.code)} disabled={agentBusy}
             className="h-9 self-start rounded-[9px] border border-line-hover bg-card px-3 text-[13px] font-bold text-indigo hover:bg-indigo-surface focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
-            Check these pages with AI
+            Generate schema with AI
           </button>
         )}
         {isLoading && list.length === 0 && <span className="text-[13px] text-text-faint">Loading pages…</span>}
@@ -137,7 +137,8 @@ function AffectedPages({ projectId, row, onOpen, onFixWithAgent, agentBusy, toAg
               )}
             </span>
             {row.agentFix ? (
-              pageIsAutoFixable(row, p.url) ? (
+              // the schema chat generates for every page and names the plugin step itself
+              pageIsAutoFixable(row, p.url) || row.code === "invalid_schema_type" ? (
                 <button type="button" onClick={() => onFixWithAgent?.(row.code, [p.url])} disabled={agentBusy}
                   className="h-8 rounded-[9px] bg-indigo px-3 text-[12px] font-bold text-white hover:bg-indigo-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">
                   Fix with AI

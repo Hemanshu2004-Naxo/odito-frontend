@@ -9,8 +9,9 @@ import { currentLinkHref } from "./active-route"
  * One labelled group inside a top-level sidebar group (design reference:
  * "SITE AUDIT", "RANKINGS & TRAFFIC" …).
  *
- * Label: 11px / 800 uppercase, +0.07em, muted, 10px 10px 4px padding, with an
- * optional mint-green "New" pill. Links: text-only, 34px, 9px radius, 13px /
+ * The label is a heading, not a link, and has to look like one: 11px / 800
+ * uppercase in ink, an optional "New" pill, then a hairline to the right edge.
+ * Its links hang below it, indented on their own vertical rule. Links: text-only, 34px, 9px radius, 13px /
  * 500 grey; the current one ink-filled, white, 800. An item's `children` sit
  * under it indented (26px, 12.5px) — reference: Business Profile › Reviews.
  *
@@ -28,17 +29,18 @@ export function SidebarSection({ section }) {
   return (
     <div className="flex flex-col gap-px" data-sidebar-section={section.id}>
       {section.label && (
-        <span className="flex items-center gap-1.5 px-2.5 pt-2.5 pb-1 text-[11px] font-extrabold uppercase tracking-[0.07em] text-sidebar-label">
-          {section.label}
+        <div className="flex cursor-default select-none items-center gap-1.5 pt-3.5 pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.07em] text-sidebar-foreground">
+          <span className="whitespace-nowrap">{section.label}</span>
           {section.isNew && (
             <span className="rounded-full bg-good-surface-strong px-1.5 py-px text-[10px] tracking-normal normal-case text-good-ink-strong">
               New
             </span>
           )}
-        </span>
+          <span className="ml-1 h-px min-w-2 flex-1 bg-sidebar-foreground/20" aria-hidden="true" />
+        </div>
       )}
       <nav
-        className="flex flex-col gap-px"
+        className={cn("flex flex-col gap-px", section.label && "ml-1 border-l-[1.5px] border-sidebar-foreground/20 pl-2")}
         aria-label={section.ariaLabel || section.label || "Navigation"}
       >
         {links.map((link) => {

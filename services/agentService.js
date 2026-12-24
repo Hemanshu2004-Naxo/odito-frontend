@@ -39,8 +39,8 @@ export const agentService = {
   getSchemaTypeCheck: (projectId, checkId, { refresh = false } = {}) => apiService.get(`${base(projectId)}/schema-type-checks/${encodeURIComponent(checkId)}${refresh ? '?refresh=1' : ''}`),
   /** "Try again": reads the pages that could not be checked once more. */
   retrySchemaTypeCheck: (projectId, checkId) => apiService.post(`${base(projectId)}/schema-type-checks/${encodeURIComponent(checkId)}/restart`, {}),
-  /** Before/after for these pages (all fixable ones without urls); types: { [url]: page type } = the owner's edits. */
-  previewSchemaTypes: (projectId, checkId, { urls, types, services } = {}) => apiService.post(`${base(projectId)}/schema-type-checks/${encodeURIComponent(checkId)}/preview`, { ...(urls ? { urls } : {}), ...(types ? { types } : {}), ...(services ? { services } : {}) }),
+  /** Before/after for these pages (all fixable ones without urls); types: { [url]: page type }, services, edits: { [url]: service fields | null }, existing: { [url]: 'complete' | 'keep' } = the owner's choices. */
+  previewSchemaTypes: (projectId, checkId, { urls, types, services, edits, existing } = {}) => apiService.post(`${base(projectId)}/schema-type-checks/${encodeURIComponent(checkId)}/preview`, { ...(urls ? { urls } : {}), ...(types ? { types } : {}), ...(services ? { services } : {}), ...(edits ? { edits } : {}), ...(existing ? { existing } : {}) }),
   /** pages: [{ url, planId, fingerprint }] = the exact versions the owner approved. */
   applySchemaTypes: (projectId, checkId, pages) => apiService.post(`${base(projectId)}/schema-type-checks/${encodeURIComponent(checkId)}/apply`, { pages }),
   /** Chats: one item per conversation (title = first request, latestRun = status). */

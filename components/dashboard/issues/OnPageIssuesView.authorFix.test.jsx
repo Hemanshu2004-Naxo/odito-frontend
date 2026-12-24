@@ -66,7 +66,7 @@ describe('Who fixes for the author & schema issues', () => {
       expect(within(row).queryByText('You')).toBeNull()
       fireEvent.click(within(row).getByRole('button', { expanded: false }))
       expect(screen.getByText(new RegExp(`Because ${who}\\.`))).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Check these pages with AI' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Generate schema with AI' }))
       expect(onFixWithAgent).toHaveBeenCalledWith('invalid_schema_type')
     })
 

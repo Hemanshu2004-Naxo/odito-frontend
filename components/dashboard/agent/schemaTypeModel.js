@@ -7,11 +7,14 @@ export const confidenceLabel = (c) => CONFIDENCE[c] || "–"
 export const typesText = (types) => (types?.length ? types.join(" + ") : "None")
 const pages = (n) => `${n} ${n === 1 ? "page" : "pages"}`
 
+/** Outcomes with a before/after on screen; a draft was made while the plugin cannot apply it yet. */
+const GENERATED = ["ready", "changed", "draft"]
+const DONE = ["fixed", ...GENERATED]
 /** The card's one state, first match wins. */
 export function cardPhase(view) {
   if (!view) return "loading"
   if (view.job.running) return view.job.kind // check | preview | apply
-  if (view.pages.some((p) => ["ready", "changed"].includes(p.outcome))) return "review"
+  if (view.pages.some((p) => GENERATED.includes(p.outcome))) return "review"
   if (view.pages.some((p) => ["fixed", "undone", "failed"].includes(p.outcome))) return "report"
   return "table"
 }
@@ -24,24 +27,36 @@ export function progressText(view) {
   return `Applying ${now} of ${pages(total)}`
 }
 
-export const fixablePages = (view) => view.pages.filter((p) => p.state === "checked" && p.check?.verdict === "fix" && !p.needsUpdate && !["fixed", "ready", "changed"].includes(p.outcome))
+export const fixablePages = (view) => view.pages.filter((p) => p.state === "checked" && p.check?.verdict === "fix" && !DONE.includes(p.outcome))
 /** Pages Odito is not sure about: prepared one by one after the owner's OK, never with "all". */
 export const isReview = (p) => p.check?.verdict === "needs_review"
-export const reviewPages = (view) => view.pages.filter((p) => p.state === "checked" && isReview(p) && !p.needsUpdate && !["fixed", "ready", "changed"].includes(p.outcome))
+export const reviewPages = (view) => view.pages.filter((p) => p.state === "checked" && isReview(p) && !DONE.includes(p.outcome))
 export const isCorrect = (p) => p.check?.verdict === "correct" && !p.outcome
-/** Every page that still needs a change comes with ready schema; pages the plugin cannot write come first. */
-export const pastePages = (view) => view.pages.filter((p) => p.paste).sort((a, b) => (b.check?.verdict === "manual") - (a.check?.verdict === "manual"))
+/** Pages the plugin cannot write: ready code with steps instead of a preview. */
+export const isCopyOnly = (p) => p.check?.verdict === "manual" && Boolean(p.paste) && !p.outcome
 /** Service pages whose service is unclear: the owner names it, Odito never guesses. */
-export const questionPages = (view) => view.pages.filter((p) => p.question && !p.needsUpdate && !["fixed", "ready", "changed"].includes(p.outcome))
-export const readyPages = (view) => view.pages.filter((p) => ["ready", "changed"].includes(p.outcome) && p.plan)
+export const questionPages = (view) => view.pages.filter((p) => p.question && !DONE.includes(p.outcome))
+/** Pages with a before/after to review. */
+export const generatedPages = (view) => view.pages.filter((p) => GENERATED.includes(p.outcome) && p.preview)
+/** Can this generated page be applied now? A draft never can. */
+export const canApply = (view, p) => view.site.ready && ["ready", "changed"].includes(p.outcome) && Boolean(p.plan)
+/** What takes the place of "Apply to website": { label, action } or null when it can be applied. action "retry" = ask the plugin again. */
+export function nextStep(view, p) {
+  if (canApply(view, p)) return null
+  if (!view.site.ready) return { label: view.site.action === "retry" ? "Check again" : view.site.title, action: view.site.action }
+  return p.needsUpdate ? { label: "Update plugin", action: "update" } : { label: "Generate again", action: "generate" }
+}
+/** The text fields of the edit form <-> the service the server returns. */
+export const serviceForm = (s) => ({ name: s.name, description: s.description, serviceType: s.serviceType, areaServed: s.areaServed.join(", ") })
+export const serviceEdit = (f) => ({ ...f, areaServed: f.areaServed.split(",").map((a) => a.trim()).filter(Boolean) })
 /** What the server needs to record the approval of the exact version on screen. */
 export const approvalsFor = (list) => list.map((p) => ({ url: p.url, planId: p.plan.id, fingerprint: p.plan.fingerprint }))
 
 const VERDICT = {
-  fix: { label: "Can be fixed", tone: "info" },
+  fix: { label: "Ready to generate", tone: "info" },
   correct: { label: "Already correct", tone: "ok" },
-  manual: { label: "Ready to paste", tone: "info" },
-  needs_review: { label: "Needs your OK", tone: "warn" },
+  manual: { label: "Copy schema", tone: "info" },
+  needs_review: { label: "Needs review", tone: "warn" },
   needs_answer: { label: "Needs your answer", tone: "warn" },
 }
 export function rowStatus(p) {
@@ -51,7 +66,8 @@ export function rowStatus(p) {
   if (p.outcome === "fixed") return { label: "Fixed", tone: "ok" }
   if (p.outcome === "undone") return { label: "Undone", tone: "muted" }
   if (p.outcome === "failed") return { label: "Not applied", tone: "bad" }
-  if (p.needsUpdate) return { label: "Update plugin", tone: "warn" }
+  if (GENERATED.includes(p.outcome)) return { label: "Generated", tone: "info" }
+  if (p.check?.verdict === "manual" && !p.paste) return { label: "Needs a change by you", tone: "warn" }
   return VERDICT[p.check?.verdict] || { label: "–", tone: "muted" }
 }
 
@@ -64,7 +80,7 @@ export function reportOf(view) {
     else if (p.outcome === "undone") out.undone.push({ page: p, reason: "The original schema is back." })
     else if (p.outcome === "failed") out.failed.push({ page: p, reason: p.fixError?.message || p.message || "The change could not be applied." })
     else if (p.state === "failed") out.failed.push({ page: p, reason: p.error?.message || "Odito could not read this page." })
-    else out.skipped.push({ page: p, reason: (p.needsUpdate ? "Needs a newer Odito plugin." : null) || p.check?.note || (p.outcome === "skipped" ? p.message : null) || "You did not choose this page." })
+    else out.skipped.push({ page: p, reason: p.check?.note || (p.outcome === "skipped" ? p.message : null) || "You did not choose this page." })
   }
   return out
 }

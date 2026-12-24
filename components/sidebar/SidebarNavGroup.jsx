@@ -8,8 +8,9 @@ import { SidebarSection } from "./SidebarSection"
 /**
  * A top-level collapsible sidebar group from the odito.ai design reference
  * (the "SEO" row): a 42px button (18px icon, 14px / 600 label, chevron
- * that turns 180° when open) over its sections, which sit in a column
- * indented 21px with a 1.5px rule down the left.
+ * that turns 180° when open) over its sections. Labelled sections (SEO) each
+ * draw their own heading and rule; an unlabelled one (Social Media) sits in a
+ * column indented 21px with a 1.5px rule down the left.
  *
  * Open by default. `invisible` on the closed panel keeps its links out of
  * the tab order; grid-rows 0fr→1fr animates height without measuring.
@@ -20,6 +21,7 @@ export function SidebarNavGroup({ group, defaultOpen = true }) {
   const [open, setOpen] = useState(defaultOpen)
   const panelId = useId()
   const Icon = group.icon
+  const hasHeadings = group.sections.some((s) => s.label)
 
   return (
     <div>
@@ -49,7 +51,12 @@ export function SidebarNavGroup({ group, defaultOpen = true }) {
         )}
       >
         <div id={panelId} className="min-h-0 overflow-hidden">
-          <div className="mt-0.5 mb-1.5 ml-[21px] flex flex-col gap-px border-l-[1.5px] border-sidebar-rule pl-3">
+          <div
+            className={cn(
+              "mt-0.5 mb-1.5 ml-[21px] flex flex-col gap-px",
+              !hasHeadings && "border-l-[1.5px] border-sidebar-rule pl-3"
+            )}
+          >
             {group.sections.map((section) => (
               <SidebarSection key={section.id} section={section} />
             ))}
