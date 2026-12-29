@@ -7,7 +7,7 @@ import { useProject } from "@/contexts/ProjectContext"
 import { useGoogleAioRuns } from "@/hooks/useGoogleAioVisibility"
 import { PageHeader, Panel, EmptyState, ErrorNote, PageSkeleton, StatusMark } from "../shared/parts"
 import { NoProject } from "./GoogleAioDashboard"
-import { PAGE_BASE, DEVICES, QUESTIONS_PER_RUN, errorText, formatCost, formatDateTime, num, pct, processedCount } from "./format"
+import { PAGE_BASE, DEVICES, QUESTIONS_PER_RUN, errorText, formatCost, formatDateTime, num, countOf, processedCount } from "./format"
 
 const PAGE_SIZE = 10
 
@@ -25,9 +25,9 @@ export default function HistoryContent() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="History" description="Every Google AI Overview run for this project, newest first. Each run asked five questions." />
+      <PageHeader title="History" description="Every Google AI Overview run for this project, newest first." />
       {error ? <ErrorNote>Could not load the history. Try again.</ErrorNote> : null}
-      {!runs.length && !error ? <EmptyState title="No runs yet">Run the five questions from the overview to start the history.</EmptyState> : null}
+      {!runs.length && !error ? <EmptyState title="No runs yet">Run your questions from the overview to start the history.</EmptyState> : null}
       {runs.length ? (
         <Panel>
           <div className="overflow-x-auto">
@@ -45,9 +45,9 @@ export default function HistoryContent() {
                     <td className="py-2.5 pr-3"><div>{formatDateTime(r.createdAt)}</div><div className="text-xs text-text-faint">{r.location?.name || "—"} · {DEVICES[r.location?.device] || "—"} · v{r.questionSetVersion}</div></td>
                     <td className="py-2.5 pr-3"><StatusMark status={r.status} />{r.failureCode && r.status !== "completed" ? <div className="text-xs text-text-faint">{errorText(r.failureCode)}</div> : null}</td>
                     <td className="py-2.5 pr-3 tabular-nums">{processedCount(r.questionStats)}/{r.progress?.total ?? QUESTIONS_PER_RUN}<div className="text-xs text-text-faint">{r.questionStats?.succeeded ?? 0} searched{r.questionStats?.failed ? ` · ${r.questionStats.failed} failed` : ""}{r.questionStats?.skipped ? ` · ${r.questionStats.skipped} not sent` : ""}</div></td>
-                    <td className="py-2.5 pr-3 tabular-nums">{pct(r.metrics?.aiOverview?.rate)}</td>
-                    <td className="py-2.5 pr-3 tabular-nums">{pct(r.metrics?.brandMention?.rate)}</td>
-                    <td className="py-2.5 pr-3 tabular-nums">{pct(r.metrics?.websiteCitation?.rate)}</td>
+                    <td className="py-2.5 pr-3 tabular-nums">{countOf(r.metrics?.aiOverview)}</td>
+                    <td className="py-2.5 pr-3 tabular-nums">{countOf(r.metrics?.brandMention)}</td>
+                    <td className="py-2.5 pr-3 tabular-nums">{countOf(r.metrics?.websiteCitation)}</td>
                     <td className="py-2.5 pr-3 tabular-nums">{num(r.metrics?.uniqueCitedPages?.count)}</td>
                     <td className="py-2.5 pr-3 tabular-nums">{formatCost(r.totalCost)}</td>
                     <td className="py-2.5 text-right"><Button variant="ghost" size="sm" asChild><Link href={`${PAGE_BASE}/results?runId=${r.id}`}>Evidence</Link></Button></td>

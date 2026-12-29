@@ -102,6 +102,21 @@ describe("business profile panel", () => {
     expect(h.saveProfile.mutate).toHaveBeenCalledWith({ targetCity: "mumbai", services: ["LASIK", "Retina care"] })
   })
 
+  test("a missing country blocks 'Ready for questions' and is named; optional empty fields are listed apart", () => {
+    h.profile = { isLoading: false, data: { data: profileDto({ project: { country: null }, completeness: { ready: false, missingRequired: ["country"], missingProfile: ["industry", "country"] } }) } }
+    render(createElement(BusinessProfilePanel, { projectId: "p1" }))
+    expect(screen.queryByText("Ready for questions")).toBeNull()
+    expect(screen.getByRole("button", { name: "Generate draft questions" }).disabled).toBe(true)
+    const box = screen.getByTestId("profile-missing")
+    expect(box.textContent).toContain("Needed before questions can be written: Target country")
+    expect(box.textContent).toContain("Also empty: Industry")
+  })
+
+  test("a complete profile shows no missing list", () => {
+    render(createElement(BusinessProfilePanel, { projectId: "p1" }))
+    expect(screen.queryByTestId("profile-missing")).toBeNull()
+  })
+
   test("server field errors are shown next to the field and the input is kept", () => {
     h.saveProfile = { mutate: vi.fn(), isPending: false, isSuccess: false, error: apiError(422, "x", { code: "INVALID_PROFILE", fields: { subIndustry: "Contains a web address or text that is not allowed" } }) }
     render(createElement(BusinessProfilePanel, { projectId: "p1" }))

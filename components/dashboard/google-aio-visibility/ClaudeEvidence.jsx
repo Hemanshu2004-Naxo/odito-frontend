@@ -58,7 +58,7 @@ function FoundPages({ found }) {
 /**
  * Claude's answer to one question (the `claude` part of the evidence): same question, answered by Claude with web search. Shown under
  * Google's AI Overview. Everything is rendered as TEXT (React escapes it), links only for http(s) URLs, and a failed or unsent question
- * is described as such: it is left out of Claude's percentages, never counted as "not mentioned".
+ * is described as such: it is left out of Claude's counts, never counted as "not mentioned".
  *
  * @param {{ c: any }} props  `evidence.claude` from the API (null when the run did not ask Claude)
  */
@@ -73,17 +73,21 @@ export default function ClaudeEvidence({ c }) {
         <h3 className="m-0 text-sm font-semibold">Claude&apos;s answer</h3>
         <Pill tone={s.tone}>{s.label}</Pill>
         {c.model ? <Pill>{c.model}</Pill> : null}
+        {succeeded && c.searchLocation?.set === false ? <Pill tone="warn">Claude location not set</Pill> : null}
         {succeeded ? <span className="text-xs text-text-faint">retrieved {formatDateTime(c.retrievedAt)}</span> : null}
       </div>
 
       {succeeded ? (
         <>
+          {c.searchLocation?.set === false ? <p className="text-xs text-text-faint">The data provider cannot search from this project&apos;s country for Claude, so no country or city was sent. The answer may not reflect what customers there see.</p> : null}
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-            <div><dt className="text-text-faint">Business mentioned</dt><dd><Yes v={c.brandMentioned} />{c.mentionStatus === "ambiguous" ? <span className="ml-1 text-xs text-text-faint">(name too generic to confirm)</span> : null}</dd></div>
-            <div><dt className="text-text-faint">Your website cited</dt><dd>{c.referencesStatus === "unavailable" ? <span className="text-text-faint">No source links returned</span> : <Yes v={c.websiteCited} />}</dd></div>
+            <div><dt className="text-text-faint">Business mentioned</dt><dd><Yes v={c.brandMentioned} />{c.mentionStatus === "possible" ? <span className="ml-1 text-xs text-text-faint">(a similar name that may be another company; not counted)</span> : c.mentionStatus === "ambiguous" ? <span className="ml-1 text-xs text-text-faint">(name too generic to confirm)</span> : null}</dd></div>
+            <div><dt className="text-text-faint">Your website cited</dt><dd>{c.searched === false ? <span className="text-text-faint">Claude answered without searching the web</span> : c.referencesStatus === "unavailable" ? <span className="text-text-faint">No source links returned</span> : <Yes v={c.websiteCited} />}</dd></div>
             <div><dt className="text-text-faint">Sources listed</dt><dd className="font-medium tabular-nums">{c.referenceCount}</dd></div>
             <div><dt className="text-text-faint">Web searches Claude ran</dt><dd className="font-medium tabular-nums">{c.usage?.webSearchCalls ?? "—"}</dd></div>
+            {c.searchLocation?.set ? <div><dt className="text-text-faint">Claude searched from</dt><dd className="font-medium">{[c.searchLocation.city, c.searchLocation.country].filter(Boolean).join(", ")}</dd></div> : null}
             <div><dt className="text-text-faint">Provider cost</dt><dd className="font-medium tabular-nums">{c.cost == null ? "Not reported" : `${c.cost.toFixed(4)}${c.costUnit ? ` ${c.costUnit}` : ""}`}</dd></div>
+            {Array.isArray(c.companies) ? <div className="col-span-2"><dt className="text-text-faint">Businesses named</dt><dd>{c.companies.length ? c.companies.join(", ") : "None"}</dd></div> : null}
             {c.competitors?.length ? (
               <div className="col-span-2">
                 <dt className="text-text-faint">Competitors</dt>
@@ -142,7 +146,7 @@ export default function ClaudeEvidence({ c }) {
         <div className="rounded-lg border border-line p-3 text-sm">
           <p className="font-medium">{c.status === "failed" ? "The Claude request failed." : c.status === "skipped" ? "This question was not sent to Claude." : "This question has not been sent to Claude yet."}</p>
           {c.errorCode ? <p className="mt-1 text-text-faint" data-testid="claude-error">{c.skipCause ? `${errorText(c.errorCode)} (${errorText(c.skipCause)})` : errorText(c.errorCode)}</p> : null}
-          {c.status !== "pending" && c.status !== "running" ? <p className="mt-1 text-xs text-text-faint">It is left out of Claude&apos;s percentages rather than counted as “not mentioned”.{c.retryable ? " Use Retry failed to ask it again." : ""}</p> : null}
+          {c.status !== "pending" && c.status !== "running" ? <p className="mt-1 text-xs text-text-faint">It is left out of Claude&apos;s counts rather than counted as “not mentioned”.{c.retryable ? " Use Retry failed to ask it again." : ""}</p> : null}
           {c.diagnostics ? (
             <details className="mt-3 text-xs text-text-faint">
               <summary className="cursor-pointer font-medium text-foreground">Provider diagnostics</summary>

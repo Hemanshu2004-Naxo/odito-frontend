@@ -7,7 +7,7 @@ import { PAGE_BASE, SET_SIZE } from "./format"
 
 /**
  * Questions: the shared, versioned question workflow (profile -> draft -> review -> approve) re-labelled for Google AI Overview, plus the
- * five questions the next run would actually ask.
+ * questions the next run would actually ask.
  */
 export default function QuestionsContent() {
   const { activeProject } = useProject()

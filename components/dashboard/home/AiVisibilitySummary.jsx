@@ -126,7 +126,7 @@ export default function AiVisibilitySummary({ projectId }) {
       <section aria-labelledby="aiv-h" className={cn(shell, "flex flex-wrap items-center justify-between gap-3")} data-testid="aiv-empty">
         <div className="flex flex-col gap-0.5">
           <h3 id="aiv-h" className="m-0 text-[17px]">AI Visibility</h3>
-          <span className="text-[13px] text-text-soft">{error ? "Could not load the Google AI Overview results." : "No Google AI Overview run yet. Run your five questions to see how Google's AI Overviews treat your business."}</span>
+          <span className="text-[13px] text-text-soft">{error ? "Could not load the Google AI Overview results." : "No Google AI Overview run yet. Run your questions to see how Google's AI Overviews treat your business."}</span>
         </div>
         <Link href={PAGE_BASE} className="text-[13px] font-bold text-indigo hover:text-indigo-hover">Open AI Visibility →</Link>
       </section>

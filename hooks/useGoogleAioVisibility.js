@@ -17,11 +17,11 @@ export function useGoogleAioSummary(projectId) {
     enabled: !!projectId,
     staleTime: staleTimes.DYNAMIC,
     // Fallback for a missed socket event: poll only while a run is in progress.
-    refetchInterval: (query) => (ACTIVE.includes(query.state.data?.data?.active?.status) ? 5000 : false),
+    refetchInterval: (query) => { const d = query.state.data?.data; return ACTIVE.includes(d?.active?.status) ? 5000 : ['waiting', 'working', 'delayed'].includes(d?.auto?.status) ? 15000 : false },
   })
 }
 
-/** The five questions the next run would ask, and where. Never makes a paid request. */
+/** The questions the next run would ask, and where. Never makes a paid request. */
 export function useQuestionSelection(projectId, device = 'desktop') {
   return useQuery({
     queryKey: keys.selection(projectId, device),
@@ -50,7 +50,7 @@ export function useGoogleAioRun(projectId, runId) {
   })
 }
 
-/** The (at most five) stored observations of one run. */
+/** The stored observations of one run. */
 export function useRunEvidence(projectId, runId, { enabled = true } = {}) {
   return useQuery({
     queryKey: keys.evidenceRun(projectId, runId),

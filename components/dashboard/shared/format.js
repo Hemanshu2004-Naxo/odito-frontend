@@ -55,6 +55,14 @@ export const MISSING_INFO_TEXT = {
   requirements: 'Requirements',
   buying_requirements: 'Buying requirements',
 }
+/** Profile fields the server reports as empty (completeness.missingRequired blocks questions; missingProfile does not). */
+export const PROFILE_FIELD_TEXT = {
+  business_or_services: 'Kind of business or at least one service',
+  country: 'Target country',
+  industry: 'Industry',
+  sub_industry: 'Kind of business',
+  target_city: 'Main target city',
+}
 export const MISSING_INFO_EFFECT = {
   business_category: 'Questions that ask about a kind of provider are skipped.',
   services: 'Service-specific questions are skipped.',

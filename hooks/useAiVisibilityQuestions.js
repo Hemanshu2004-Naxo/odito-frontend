@@ -83,6 +83,8 @@ export function useSaveBusinessProfile(projectId) {
       qc.setQueryData(queryKeys.aiVisibilityQuestions.profile(projectId), response)
       qc.invalidateQueries({ queryKey: [...queryKeys.aiVisibilityQuestions.all(projectId), 'set'] })
       refreshLists(qc, projectId)
+      // An automatic run that waited for this answer continues.
+      qc.invalidateQueries({ queryKey: queryKeys.googleAioVisibility.summary(projectId) })
       // The Google AI Overview run preview (questions, country, city, location code) is built from this profile.
       qc.invalidateQueries({ queryKey: [...queryKeys.googleAioVisibility.all(projectId), 'selection'] })
     },
@@ -138,6 +140,22 @@ export function useUpdateQuestion(projectId, setId) {
       toast: ({ changes }) => changes?.text === undefined,
     },
   })
+}
+
+/** Save edited automatic questions as a new version ({ version, questions }). */
+export function useEditApprovedQuestions(projectId) {
+  const qc = useQueryClient()
+  const inFlight = useRef(false)
+  const m = useMutation({
+    mutationFn: (body) => aiVisibilityQuestionService.editApproved(projectId, body),
+    onSuccess: (response) => {
+      storeSet(qc, projectId, response)
+      refreshLists(qc, projectId)
+      qc.invalidateQueries({ queryKey: [...queryKeys.googleAioVisibility.all(projectId), 'selection'] })
+    },
+    onSettled: () => { inFlight.current = false },
+  })
+  return singleFlight(m, inFlight)
 }
 
 export function useApproveQuestionSet(projectId, setId) {

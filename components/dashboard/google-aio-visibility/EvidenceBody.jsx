@@ -54,10 +54,11 @@ export default function EvidenceBody({ e }) {
       {succeeded && e.aiOverviewPresent ? (
         <>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-            <div><dt className="text-text-faint">Business mentioned</dt><dd><Yes v={e.brandMentioned} />{e.mentionStatus === "ambiguous" ? <span className="ml-1 text-xs text-text-faint">(name too generic to confirm)</span> : null}</dd></div>
+            <div><dt className="text-text-faint">Business mentioned</dt><dd><Yes v={e.brandMentioned} />{e.mentionStatus === "possible" ? <span className="ml-1 text-xs text-text-faint">(a similar name that may be another company; not counted)</span> : e.mentionStatus === "ambiguous" ? <span className="ml-1 text-xs text-text-faint">(name too generic to confirm)</span> : null}</dd></div>
             <div><dt className="text-text-faint">Your website cited</dt><dd>{e.referencesStatus === "unavailable" ? <span className="text-text-faint">No source links returned</span> : <Yes v={e.websiteCited} />}</dd></div>
             <div><dt className="text-text-faint">Sources listed</dt><dd className="font-medium tabular-nums">{e.referenceCount}</dd></div>
             <div><dt className="text-text-faint">Provider cost</dt><dd className="font-medium tabular-nums">{e.cost == null ? "Not reported" : `${e.cost.toFixed(4)}${e.costUnit ? ` ${e.costUnit}` : ""}`}</dd></div>
+            {Array.isArray(e.companies) ? <div className="col-span-2"><dt className="text-text-faint">Businesses named</dt><dd>{e.companies.length ? e.companies.join(", ") : "None"}</dd></div> : null}
             {e.competitors?.length ? (
               <div className="col-span-2">
                 <dt className="text-text-faint">Competitors</dt>
@@ -108,7 +109,7 @@ export default function EvidenceBody({ e }) {
         <section className="rounded-lg border border-line p-3 text-sm">
           <p className="font-medium">{e.status === "failed" ? "The search request failed." : e.status === "skipped" ? "This question was never sent." : e.status === "cancelled" ? "The run was cancelled before this question was sent." : "This question has not been searched yet."}</p>
           {reasonText(e) || e.errorClass ? <p className="mt-1 text-text-faint">{reasonText(e) || ERROR_CLASS_TEXT[e.errorClass]}</p> : null}
-          {e.status !== "pending" ? <p className="mt-1 text-xs text-text-faint">It is left out of the percentages rather than counted as “no AI Overview”.{e.retryable ? " A later run may succeed." : ""}</p> : null}
+          {e.status !== "pending" ? <p className="mt-1 text-xs text-text-faint">It is left out of the counts rather than counted as “no AI Overview”.{e.retryable ? " A later run may succeed." : ""}</p> : null}
           {e.diagnostics ? (
             <details className="mt-3 text-xs text-text-faint">
               <summary className="cursor-pointer font-medium text-foreground">Provider diagnostics</summary>

@@ -13,8 +13,12 @@ import RunDialog from "./RunDialog"
 import QuestionResultsTable from "./QuestionResultsTable"
 import AioMetricBoxes from "./AioMetricBoxes"
 import ClaudeMetricBoxes from "./ClaudeMetricBoxes"
+import AutoStatusCard from "./AutoStatusCard"
+import VisibilityHeadline from "./VisibilityHeadline"
+import TrendPanel from "./TrendPanel"
+import EditQuestionsDialog from "./EditQuestionsDialog"
 import {
-  PAGE_BASE, QUESTIONS_PER_RUN, LIMITATION_TEXT, METRIC_HELP, DEVICES, errorText, formatCost, formatDateTime, isActiveStatus,
+  PAGE_BASE, runSize, limitText, LIMITATION_TEXT, METRIC_HELP, DEVICES, errorText, formatCost, formatDateTime, isActiveStatus,
 } from "./format"
 
 export function NoProject() {
@@ -26,9 +30,9 @@ function MetricHelp() {
     <details className="rounded-[14px] border border-line bg-card px-4 py-3 text-[13px]">
       <summary className="cursor-pointer font-bold">What these numbers mean</summary>
       <dl className="mt-3 space-y-2 text-text-soft">
-        <div><dt className="font-bold text-foreground">AI Overview appearance</dt><dd>{METRIC_HELP.aiOverview}</dd></div>
-        <div><dt className="font-bold text-foreground">Brand mention rate</dt><dd>{METRIC_HELP.brandMention}</dd></div>
-        <div><dt className="font-bold text-foreground">Website citation rate</dt><dd>{METRIC_HELP.websiteCitation}</dd></div>
+        <div><dt className="font-bold text-foreground">AI Overviews shown</dt><dd>{METRIC_HELP.aiOverview}</dd></div>
+        <div><dt className="font-bold text-foreground">Names your business</dt><dd>{METRIC_HELP.brandMention}</dd></div>
+        <div><dt className="font-bold text-foreground">Links to your website</dt><dd>{METRIC_HELP.websiteCitation}</dd></div>
         <div><dt className="font-bold text-foreground">Unique cited pages</dt><dd>{METRIC_HELP.uniquePages}</dd></div>
         <div><dt className="font-bold text-foreground">Questions processed</dt><dd>{METRIC_HELP.questions}</dd></div>
       </dl>
@@ -67,36 +71,43 @@ export default function GoogleAioDashboard() {
   const cancel = useCancelGoogleAioRun(projectId)
   const [profileOpen, setProfileOpen] = useState(false)
   const [runOpen, setRunOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
 
   const overview = summary?.data?.overview || null
   const active = summary?.data?.active || null
   const latest = summary?.data?.latest || null
+  const auto = summary?.data?.auto || null
+  const limit = summary?.data?.limit || null
   const approved = approvedData?.data || null
   const { data: runData } = useGoogleAioRun(projectId, overview?.runId)
   const run = runData?.data || null
   const profile = profileData?.data
 
   // The page buttons live in the shell header; they are memoised so the header is not re-applied on every render.
+  const size = runSize(approved)
+  const automatic = Boolean(approved?.automatic)
   const inFlight = Boolean(active && isActiveStatus(active.status))
   const headerActions = useMemo(() => (
     <>
       <Button variant="outline" onClick={() => setProfileOpen(true)}>Business profile</Button>
-      <Button variant="outline" asChild><Link href={`${PAGE_BASE}/questions`}>Questions</Link></Button>
-      <Button variant="accent" onClick={() => setRunOpen(true)} disabled={!approved || inFlight}>{inFlight ? "Run in progress" : "Run 5 questions"}</Button>
+      {automatic ? <Button variant="outline" onClick={() => setEditOpen(true)}>Edit questions</Button> : <Button variant="outline" asChild><Link href={`${PAGE_BASE}/questions`}>Questions</Link></Button>}
+      <Button variant="accent" onClick={() => setRunOpen(true)} disabled={!approved || inFlight || limit?.reached}>{inFlight ? "Run in progress" : `Run ${size} questions`}</Button>
     </>
-  ), [approved, inFlight])
+  ), [approved, automatic, size, inFlight, limit?.reached])
 
   if (!projectId) return <NoProject />
   if (isLoading || approvedLoading) return <PageSkeleton />
 
   const newerApproved = approved && overview && approved.version !== overview.questionSetVersion
+  // While the automatic check is on its way, or waits for an answer, its own card says so: no "set this up yourself" next to it.
+  const autoBusy = Boolean(auto && ["waiting", "working", "delayed", "needs_input"].includes(auto.status))
   const failedLatest = latest && !overview && latest.status !== "completed" ? latest : null
 
   return (
     <div className="flex flex-col gap-[18px]">
       <PageHeader
         title="AI Visibility"
-        description="Whether Google's AI Overviews appear for the questions your customers search, name your business and link to your website."
+        description="Whether AI answers from Google and Claude name your business and link to your website."
         actions={headerActions}
       />
 
@@ -106,22 +117,25 @@ export default function GoogleAioDashboard() {
         <ErrorNote>Two different cities are on record for this project. <button type="button" className="underline underline-offset-2" onClick={() => setProfileOpen(true)}>Confirm the target city</button> so Google is searched from the right place.</ErrorNote>
       ) : null}
 
+      <AutoStatusCard projectId={projectId} auto={auto} running={inFlight} />
+      {limit?.reached && !inFlight ? <Notice tone="warn">{limitText("ACCOUNT_DAILY_LIMIT")} You can start a run again {formatDateTime(limit.availableAt)}.</Notice> : null}
+
       {inFlight ? <LiveRunProgress active={active} live={live} onCancel={(id) => cancel.mutate(id)} cancelling={cancel.isPending} /> : null}
 
-      {!overview ? (
+      {!overview && autoBusy ? null : !overview ? (
         <EmptyState
           title="No Google AI Overview run yet"
-          action={approved ? <Button onClick={() => setRunOpen(true)} disabled={inFlight}>Run 5 questions</Button> : <Button asChild><Link href={`${PAGE_BASE}/questions`}>Set up questions</Link></Button>}
+          action={approved ? <Button onClick={() => setRunOpen(true)} disabled={inFlight}>Run {size} questions</Button> : <Button asChild><Link href={`${PAGE_BASE}/questions`}>Set up questions</Link></Button>}
         >
           {approved
-            ? `Odito will search Google for ${QUESTIONS_PER_RUN} of your approved questions and record what Google shows. Nothing is estimated before the first run.`
-            : "Confirm your business profile, generate a question set and approve it. Then Odito searches Google for five of those questions."}
+            ? `Odito will search Google for ${size} of your approved questions and record what Google shows. Nothing is estimated before the first run.`
+            : "Confirm your business profile, generate a question set and approve it. Then Odito asks Google those questions."}
         </EmptyState>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-text-faint">
             <StatusMark status={overview.status} />
-            <span>Last run {formatDateTime(overview.completedAt)}</span>
+            <span>{overview.trigger === "manual" || !overview.trigger ? "Last run" : "Last automatic run"} {formatDateTime(overview.completedAt)}</span>
             <span>Questions v{overview.questionSetVersion}</span>
             {overview.location ? <span>{overview.location.name} · {DEVICES[overview.location.device] || overview.location.device}</span> : null}
             <Link href={`${PAGE_BASE}/history`} className="font-bold text-indigo underline-offset-4 hover:underline">History</Link>
@@ -131,22 +145,26 @@ export default function GoogleAioDashboard() {
           {run?.failureCode && run.status !== "completed" ? <ErrorNote>{errorText(run.failureCode)}</ErrorNote> : null}
           {failedLatest ? <ErrorNote>{errorText(failedLatest.failureCode) || "The latest run failed."}</ErrorNote> : null}
 
+          <VisibilityHeadline overview={overview} />
+          {(overview.comparableRuns ?? 0) >= 3 ? <TrendPanel projectId={projectId} version={overview.questionSetVersion} /> : null}
           <AioMetricBoxes overview={overview} />
           <ClaudeMetricBoxes claude={overview.claude} />
           <MetricHelp />
-          {(overview.limitations || []).filter((l) => LIMITATION_TEXT[l]).map((l) => <Notice key={l}>{LIMITATION_TEXT[l]}</Notice>)}
+          {(overview.limitations || []).filter((l) => LIMITATION_TEXT[l] && !(l === "NO_KNOWN_COMPETITORS" && overview.companies?.length)).map((l) => <Notice key={l}>{LIMITATION_TEXT[l]}</Notice>)}
           <QuestionResultsTable projectId={projectId} runId={overview.runId} busy={inFlight} />
           <Competitors overview={overview} />
+          {auto?.nextRepeatAt ? <p className="m-0 text-[13px] text-text-soft">Next automatic check: {new Date(auto.nextRepeatAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}, if you still use this project.</p> : null}
           <p className="m-0 text-[12px] text-text-faint tabular-nums">Provider cost of this run: {overview.claude ? `Google ${formatCost(overview.cost)} · Claude ${formatCost(overview.claude.cost)}` : formatCost(overview.cost)}</p>
         </>
       )}
       {!overview && failedLatest ? <ErrorNote>{errorText(failedLatest.failureCode) || "The latest run failed."}</ErrorNote> : null}
 
-      <p className="m-0 max-w-3xl text-[12px] text-text-faint">
-        A sample of what Google showed for five searches, collected through a data provider. Google's AI Overviews vary by place, device and over time, and a change between runs does not by itself show what caused it.
-      </p>
+      {overview ? <p className="m-0 max-w-3xl text-[12px] text-text-faint">
+        A sample of what these AI services answered, collected through a data provider. Answers vary by place, device and over time, and can differ from what you see in the Claude app. A change between runs does not by itself show what caused it.
+      </p> : null}
 
       <RunDialog open={runOpen} onOpenChange={setRunOpen} projectId={projectId} active={active} onEditProfile={() => { setRunOpen(false); setProfileOpen(true) }} />
+      {automatic ? <EditQuestionsDialog open={editOpen} onOpenChange={setEditOpen} projectId={projectId} set={approved} /> : null}
       <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} projectId={projectId} showGenerate={false} />
     </div>
   )

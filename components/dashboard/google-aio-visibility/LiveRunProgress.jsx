@@ -6,7 +6,7 @@ import { STATUS_LABELS, QUESTIONS_PER_RUN, isActiveStatus } from "./format"
 /**
  * Progress of the run in flight, from the API (`active.progress` / `active.questionStats`, refreshed by the summary query that polls
  * while a run is active) overlaid with the socket's live counters ONLY when they belong to the same run. After a reload or a reconnect
- * the API values are the only source, so the display is always recoverable. Never shows 5/5 before all five questions have settled.
+ * the API values are the only source, so the display is always recoverable. Never shows all as done before every question has settled.
  */
 export function progressNumbers(active, live) {
   const liveMatches = Boolean(live && active && live.runId === active.id)
@@ -27,8 +27,9 @@ export default function LiveRunProgress({ active, live, onCancel, cancelling }) 
   const queued = active.status === "queued"
   const pct = n.total ? Math.round((n.completed / n.total) * 100) : 0
   const working = !queued && n.completed < n.total
-  // After the five Google searches have settled the worker asks Claude the same questions (only for a run that asked for it).
-  const claudeStage = !queued && active.progress?.stage === "claude"
+  // After the Google searches have settled the worker asks Claude the same questions (only for a run that asked for it).
+  const stage = active.progress?.stage
+  const claudeStage = !queued && stage === "claude"
   return (
     <section aria-label="Run progress" className="rounded-[14px] border border-line bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -47,6 +48,10 @@ export default function LiveRunProgress({ active, live, onCancel, cancelling }) 
       <p className="mt-2 text-sm text-text-faint tabular-nums" role="status" aria-live="polite">
         {queued
           ? "Waiting for a worker to pick this run up."
+          : stage === "delayed"
+          ? "Our data provider is not answering right now. The run continues by itself as soon as it is back; you can leave this page."
+          : stage === "waiting"
+          ? `Google is still working on the remaining questions (${n.succeeded} done${n.failed ? ` · ${n.failed} failed` : ""}). This usually takes a few minutes; you can leave this page.`
           : claudeStage
           ? `Google searches finished (${n.succeeded} searched · ${n.failed} failed${n.skipped ? ` · ${n.skipped} not sent` : ""}) · now asking Claude the same questions…`
           : `${working && n.current ? `Searching question ${n.current} of ${n.total} · ` : ""}${n.succeeded} searched · ${n.failed} failed${n.skipped ? ` · ${n.skipped} not sent` : ""}`}

@@ -59,12 +59,27 @@ describe("ClaudeEvidence", () => {
     const { unmount } = render(<ClaudeEvidence c={{ status: "failed", errorCode: "CLAUDE_SEARCH_ENGINE_ERROR", retryable: true, attempts: 2, durationMs: 33000, diagnostics: { httpStatus: null, providerCode: 40101, providerMessage: "Internal SE server error.", attempts: [{ durationMs: 15000 }, { durationMs: 18000 }] } }} />)
     expect(screen.getByText("The Claude request failed.")).toBeTruthy()
     expect(screen.getByTestId("claude-error").textContent).toContain("40101")
-    expect(screen.getByText(/left out of Claude's percentages/).textContent).toContain("Retry failed")
+    expect(screen.getByText(/left out of Claude's counts/).textContent).toContain("Retry failed")
     expect(screen.getByText("Provider diagnostics")).toBeTruthy()
     unmount()
     render(<ClaudeEvidence c={{ status: "skipped", errorCode: "NOT_SENT_PROVIDER_ACCOUNT_ERROR", skipCause: "CLAUDE_INSUFFICIENT_CREDITS" }} />)
     expect(screen.getByText("This question was not sent to Claude.")).toBeTruthy()
     expect(screen.getByTestId("claude-error").textContent).toContain("out of credit")
+  })
+
+  it("labels an answer asked without a location, shows the place when one was sent, and claims nothing for an old answer", () => {
+    const { rerender } = render(<ClaudeEvidence c={{ ...ANSWERED, searchLocation: { set: false, country: null, city: null } }} />)
+    expect(screen.getByText("Claude location not set")).toBeTruthy()
+    rerender(<ClaudeEvidence c={{ ...ANSWERED, searchLocation: { set: true, country: "US", city: "Houston" } }} />)
+    expect(screen.queryByText("Claude location not set")).toBeNull()
+    expect(screen.getByText("Houston, US")).toBeTruthy()
+    rerender(<ClaudeEvidence c={ANSWERED} />)
+    expect(screen.queryByText("Claude location not set")).toBeNull()
+    expect(screen.queryByText("Claude searched from")).toBeNull()
+  })
+
+  it("explains an incomplete Google result as unknown, not as no overview", () => {
+    expect(errorText("GOOGLE_AIO_PARTIAL_RESULTS")).toContain("unknown whether Google showed one")
   })
 
   it("renders nothing for a run that did not ask Claude", () => {
@@ -89,9 +104,9 @@ describe("ClaudeMetricBoxes", () => {
     render(<ClaudeMetricBoxes claude={claude} />)
     const root = screen.getByTestId("claude-kpis")
     expect(root.textContent).toContain("claude-sonnet-4-5")
-    expect(screen.getByTestId("claude-kpis-mention").textContent).toContain("75%")
-    expect(screen.getByTestId("claude-kpis-mention").textContent).toContain("3 of 4 answers")
-    expect(screen.getByTestId("claude-kpis-citation").textContent).toContain("50%")
+    expect(screen.getByTestId("claude-kpis-mention").textContent).toContain("3 of 4")
+    expect(root.textContent).not.toMatch(/\d%/)
+    expect(screen.getByTestId("claude-kpis-citation").textContent).toMatch(/\d of \d/)
     expect(screen.getByTestId("claude-kpis-pages").textContent).toContain("2 citations in total")
     expect(screen.getByTestId("claude-kpis-answers").textContent).toContain("4/5")
     expect(screen.getByTestId("claude-kpis-answers").textContent).toContain("1 failed")
@@ -100,7 +115,6 @@ describe("ClaudeMetricBoxes", () => {
     render(<ClaudeMetricBoxes claude={{ questions: { planned: 5, answered: 0, failed: 5 }, brandMention: { count: 0, denominator: 0, rate: null }, websiteCitation: { count: 0, denominator: 0, rate: null }, uniqueCitedPages: {} }} />)
     expect(screen.getByTestId("claude-kpis-mention").textContent).toContain("—")
     expect(screen.getByTestId("claude-kpis-citation").textContent).toContain("—")
-    expect(screen.getByTestId("claude-kpis-mention").textContent).toContain("No answers to measure yet")
   })
   it("renders nothing when the run did not ask Claude", () => {
     const { container } = render(<ClaudeMetricBoxes claude={null} />)

@@ -10,19 +10,20 @@ import { SelectionDetails } from "./SelectionPanel"
 import { DEVICES, QUESTIONS_PER_RUN, describeStartError } from "./format"
 
 /**
- * Confirm-and-run. Shows exactly what will be asked (the server's five questions and verified location), warns that the searches cost
+ * Confirm-and-run. Shows exactly what will be asked (the server's questions and verified location), warns that the searches cost
  * money, and sends ONLY the device: the server re-validates everything and applies its own location, language and limits. The button is
- * single-flight, so a double click cannot start two runs, and it stays disabled unless the server says exactly five questions are ready.
+ * single-flight, so a double click cannot start two runs, and it stays disabled unless the server says the questions are ready.
  */
 export default function RunDialog({ open, onOpenChange, projectId, active, onEditProfile }) {
   const [device, setDevice] = useState("desktop")
-  // On by default: the same five questions are also asked to Claude (five more paid requests). Untick for a Google-only run.
+  // On by default: the same questions are also asked to Claude (one more paid request each). Untick for a Google-only run.
   const [askClaude, setAskClaude] = useState(true)
   const selection = useQuestionSelection(projectId, device)
   const start = useStartGoogleAioRun(projectId)
   const inFlight = Boolean(active && (active.status === "queued" || active.status === "running"))
   const d = selection.data?.data
-  const ready = Boolean(d?.ready) && d?.questions?.length === QUESTIONS_PER_RUN
+  const size = d?.required ?? QUESTIONS_PER_RUN
+  const ready = Boolean(d?.ready) && d?.questions?.length === size
 
   const run = () => start.mutate({ device, includeClaude: askClaude }, { onSuccess: () => onOpenChange(false) })
 
@@ -32,7 +33,7 @@ export default function RunDialog({ open, onOpenChange, projectId, active, onEdi
         <DialogHeader>
           <DialogTitle>Run Google AI Overview check</DialogTitle>
           <DialogDescription>
-            Odito searches Google for these {QUESTIONS_PER_RUN} questions and records whether Google shows an AI Overview, whether it names your business and whether it links to your website.
+            Odito searches Google for these {size} questions and records whether Google shows an AI Overview, whether it names your business and whether it links to your website.
             Each search is a paid request to the data provider.
           </DialogDescription>
         </DialogHeader>
@@ -48,10 +49,10 @@ export default function RunDialog({ open, onOpenChange, projectId, active, onEdi
             className="mt-0.5 size-4 accent-[var(--ink)]" data-testid="aio-ask-claude"
           />
           <span className="flex flex-col gap-0.5">
-            <span className="font-bold">Also ask Claude the same {QUESTIONS_PER_RUN} questions</span>
+            <span className="font-bold">Also ask Claude the same {size} questions</span>
             <span className="text-[13px] text-text-soft">
               Claude answers with web search, and Odito checks whether it names your business and links your website, next to the Google result.
-              Adds {QUESTIONS_PER_RUN} more paid requests to the run. Untick to run Google only.
+              Adds {size} more paid requests to the run. Untick to run Google only.
             </span>
           </span>
         </label>
@@ -64,7 +65,7 @@ export default function RunDialog({ open, onOpenChange, projectId, active, onEdi
           <Button variant="outline" disabled={start.isPending} onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={run} disabled={start.isPending || inFlight || !ready}>
             {start.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            {start.isPending ? "Starting…" : `Run ${QUESTIONS_PER_RUN} questions`}
+            {start.isPending ? "Starting…" : `Run ${size} questions`}
           </Button>
         </DialogFooter>
       </DialogContent>

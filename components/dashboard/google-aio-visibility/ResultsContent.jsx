@@ -36,7 +36,7 @@ function QuestionCard({ projectId, runId, row, defaultOpen }) {
   )
 }
 
-/** Answers & citations: the stored AI Overview and sources for each of the five questions of one run (the latest finished run, or ?runId=). */
+/** Answers & citations: the stored AI Overview and sources for each question of one run (the latest finished run, or ?runId=). */
 export default function ResultsContent() {
   const { activeProject } = useProject()
   const projectId = activeProject?._id
@@ -54,14 +54,14 @@ export default function ResultsContent() {
     return (
       <div className="space-y-6">
         <PageHeader title="Answers & citations" description="Google's AI Overview and its sources for each question." />
-        <EmptyState title="No results yet" action={<Button asChild><Link href={PAGE_BASE}>Go to the overview</Link></Button>}>Run the five questions first. Results appear here as soon as each question has been searched.</EmptyState>
+        <EmptyState title="No results yet" action={<Button asChild><Link href={PAGE_BASE}>Go to the overview</Link></Button>}>Run your questions first. Results appear here as soon as each question has been searched.</EmptyState>
       </div>
     )
   }
   const rows = evData?.data || []
   return (
     <div className="space-y-6">
-      <PageHeader title="Answers & citations" description="What Google returned for each of the five questions: the AI Overview text and the sources it links to." />
+      <PageHeader title="Answers & citations" description="What Google returned for each question: the AI Overview text and the sources it links to." />
       {runError ? <ErrorNote>{runError.status === 404 ? "That run is not available." : "Could not load the run."}</ErrorNote> : null}
       {run ? (
         <p className="text-sm text-text-faint">

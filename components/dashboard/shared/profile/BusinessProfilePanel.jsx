@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useBusinessProfile, useSaveBusinessProfile, useGenerateDraft } from "@/hooks/useAiVisibilityQuestions"
 import { ErrorNote, Notice, Panel, Pill } from "../parts"
-import { describeQuestionError, MISSING_INFO_TEXT, PROFILE_WARNING_TEXT } from "../format"
+import { describeQuestionError, MISSING_INFO_TEXT, PROFILE_WARNING_TEXT, PROFILE_FIELD_TEXT } from "../format"
+import FieldSource from "./FieldSource"
 import ListField from "../questions/ListField"
 import { LANGUAGES, LIMITS } from "../questions/inputs"
 
@@ -20,6 +21,7 @@ import { LANGUAGES, LIMITS } from "../questions/inputs"
 
 const COUNTRY_CODES = ["AE", "AR", "AT", "AU", "BD", "BE", "BR", "CA", "CH", "CL", "CN", "CO", "CZ", "DE", "DK", "EG", "ES", "FI", "FR", "GB", "GR", "HK", "ID", "IE", "IL", "IN", "IT", "JP", "KE", "KR", "LK", "MX", "MY", "NG", "NL", "NO", "NP", "NZ", "PH", "PK", "PL", "PT", "QA", "RO", "SA", "SE", "SG", "TH", "TR", "TW", "UA", "US", "VN", "ZA"]
 const regionNames = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }) } catch { return null } })()
+const languageNames = (() => { try { return new Intl.DisplayNames(["en"], { type: "language" }) } catch { return null } })()
 // ISO codes with English names (Intl); a code Intl does not know keeps the code as its name.
 export const COUNTRY_OPTIONS = COUNTRY_CODES.map((code) => ({ code, name: regionNames?.of(code) || code })).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -81,7 +83,15 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
   const fieldErrors = save.error?.details?.fields || {}
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }))
   const c = d.completeness
+  const auto = d.autoFill
+  const source = (k) => <FieldSource facts={auto?.sources?.[k]} current={form[k]} />
+  const spam = auto?.site?.suspiciousPages || []
+  // The website can be in any language: keep one we do not list instead of showing another.
+  const languages = LANGUAGES.some((l) => l.value === form.language) ? LANGUAGES : [...LANGUAGES, { value: form.language, label: languageNames?.of(form.language) || form.language }]
   const conflict = c.conflicts?.[0]
+  const required = c.missingRequired || []
+  const alsoEmpty = (c.missingProfile || []).filter((k) => !required.includes(k) && !(k === "sub_industry" && required.includes("business_or_services")))
+  const fieldNames = (keys) => keys.map((k) => PROFILE_FIELD_TEXT[k] || k).join(", ")
 
   const onSave = () => { if (dirty) save.mutate(changes) }
   const onGenerate = () => generate.mutate(undefined, {
@@ -111,10 +121,20 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
           ) : null}
         </section>
 
+        {auto?.site?.pagesRead ? <p className="text-sm text-text-soft">We read {auto.site.pagesRead} {auto.site.pagesRead === 1 ? "page" : "pages"} of your website and filled in what it says. Open a source under a field to check it. Anything you change here stays as you set it.</p> : null}
+        {spam.length ? <Notice tone="warn">{spam.length} {spam.length === 1 ? "page of your website looks" : "pages of your website look"} hacked or full of spam, so we did not use {spam.length === 1 ? "it" : "them"}. Please have your website checked.</Notice> : null}
+
         {conflict ? (
           <ErrorNote>
             Two different cities are on record for this project: “{conflict.values[0]}” and “{conflict.values[1]}”. Confirm the main target city below; questions are not generated until you do.
           </ErrorNote>
+        ) : null}
+
+        {required.length || alsoEmpty.length ? (
+          <div className="space-y-1 rounded-lg border border-line p-3 text-sm" data-testid="profile-missing">
+            {required.length ? <p><span className="font-semibold text-poor-ink">Needed before questions can be written:</span> {fieldNames(required)}</p> : null}
+            {alsoEmpty.length ? <p className="text-text-faint"><span className="font-medium">Also empty:</span> {fieldNames(alsoEmpty)}</p> : null}
+          </div>
         ) : null}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -128,6 +148,7 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
               <option value="">Choose an industry</option>
               {d.industries.map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
             </select>
+            {source("industry")}
             {fieldErrors.industry ? <p role="alert" className="mt-1 text-xs text-poor-ink">{fieldErrors.industry}</p> : null}
           </div>
           <div>
@@ -135,6 +156,7 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
             <Input id="bp-sub" name="subIndustry" autoComplete="off" className="mt-2" value={form.subIndustry} placeholder="e.g. eye hospital…" maxLength={LIMITS.itemLength}
               aria-invalid={fieldErrors.subIndustry ? true : undefined} onChange={(e) => set("subIndustry")(e.target.value)} />
             <p className="mt-1 text-xs text-text-faint">As a customer would say it. Used in every question.</p>
+            {source("subIndustry")}
             {fieldErrors.subIndustry ? <p role="alert" className="mt-1 text-xs text-poor-ink">{fieldErrors.subIndustry}</p> : null}
           </div>
           <div>
@@ -147,6 +169,8 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
                 <button type="button" className="underline underline-offset-2" onClick={() => set("targetCity")(d.suggestions.city.value)}>Use it</button>
               </p>
             ) : <p className="mt-1 text-xs text-text-faint">Where you want to be found. It may differ from where you are listed.</p>}
+            {source("targetCity")}
+            {auto?.websiteCity && form.targetCity && auto.websiteCity.toLowerCase() !== form.targetCity.trim().toLowerCase() ? <p className="mt-1 text-xs text-text-faint">City on your website: {auto.websiteCity}</p> : null}
             {fieldErrors.targetCity ? <p role="alert" className="mt-1 text-xs text-poor-ink">{fieldErrors.targetCity}</p> : null}
           </div>
           <div>
@@ -154,6 +178,7 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
             <Input id="bp-state" name="targetState" autoComplete="address-level1" className="mt-2" value={form.targetState} placeholder="e.g. Maharashtra…" maxLength={LIMITS.itemLength}
               aria-invalid={fieldErrors.targetState ? true : undefined} onChange={(e) => set("targetState")(e.target.value)} />
             <p className="mt-1 text-xs text-text-faint">Only needed when several places share the city's name.</p>
+            {source("targetState")}
             {fieldErrors.targetState ? <p role="alert" className="mt-1 text-xs text-poor-ink">{fieldErrors.targetState}</p> : null}
           </div>
           <div>
@@ -164,12 +189,13 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
               {COUNTRY_OPTIONS.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
             </select>
             <p className="mt-1 text-xs text-text-faint">Google is searched from this country (and city), so results match where your customers are.</p>
+            {source("country")}
             {fieldErrors.country ? <p role="alert" className="mt-1 text-xs text-poor-ink">{fieldErrors.country}</p> : null}
           </div>
           <div>
             <label htmlFor="bp-lang" className="text-sm font-medium">Question language</label>
             <select id="bp-lang" value={form.language} onChange={(e) => set("language")(e.target.value)} className="mt-2 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm">
-              {LANGUAGES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+              {languages.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
             </select>
           </div>
         </div>
@@ -183,8 +209,11 @@ export default function BusinessProfilePanel({ projectId, onGenerated, showGener
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {LISTS.map((f) => (
-            <ListField key={f.key} id={`bp-${f.key}`} label={f.label} hint={f.hint} placeholder={f.placeholder}
-              value={form[f.key]} onChange={set(f.key)} error={fieldErrors[f.key]} disabled={save.isPending} />
+            <div key={f.key}>
+              <ListField id={`bp-${f.key}`} label={f.label} hint={f.hint} placeholder={f.placeholder}
+                value={form[f.key]} onChange={set(f.key)} error={fieldErrors[f.key]} disabled={save.isPending} />
+              {source(f.key)}
+            </div>
           ))}
         </div>
 

@@ -10,9 +10,9 @@ const OVERVIEW = {
   runId: "r1", status: "completed", completedAt: "2026-11-12T11:59:00Z", questionSetVersion: 4, partial: false,
   location: { name: "Parel,Maharashtra,India", device: "desktop" },
   questionsPlanned: 5, questionsAnswered: 5, questionsFailed: 0, questionsSkipped: 0, questionsCancelled: 0,
-  aiOverview: { rate: 0.6, numerator: 3, denominator: 5 },
-  brandMention: { rate: 1, numerator: 3, denominator: 3 },
-  websiteCitation: { rate: 0.3333, numerator: 1, denominator: 3 },
+  aiOverview: { rate: 0.6, count: 3, denominator: 5 },
+  brandMention: { rate: 1, count: 3, denominator: 3 },
+  websiteCitation: { rate: 0.3333, count: 1, denominator: 3 },
   uniqueCitedPages: { count: 1, citationOccurrences: 1 },
 }
 
@@ -24,11 +24,12 @@ describe("AiOverviewSection", () => {
     h.summary.mockReturnValue({ data: { data: { overview: OVERVIEW, active: null } }, isLoading: false, error: null })
     render(<AiOverviewSection projectId="p1" />)
     const boxes = screen.getByTestId("dash-aio-kpis")
-    expect(boxes.textContent).toContain("AI Overview appearance")
-    expect(boxes.textContent).toContain("60%")
-    expect(boxes.textContent).toContain("Brand mention rate")
-    expect(boxes.textContent).toContain("100%")
-    expect(boxes.textContent).toContain("33%")
+    expect(boxes.textContent).toContain("AI Overviews shown")
+    expect(boxes.textContent).toContain("3 of 5")
+    expect(boxes.textContent).not.toMatch(/\d%/)
+    expect(boxes.textContent).toContain("Names your business")
+    expect(boxes.textContent).toContain("3 of 3")
+    expect(boxes.textContent).toContain("1 of 3")
     expect(boxes.textContent).toContain("Unique cited pages")
     expect(boxes.textContent).toContain("5/5")
     expect(screen.getByTestId("dash-aio-kpis-pages").textContent).toContain("1 citations in total")

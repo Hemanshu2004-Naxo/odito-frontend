@@ -27,6 +27,8 @@ export const aiVisibilityQuestionService = {
     { method: 'PATCH', body: JSON.stringify(changes) },
   ),
   approve: (projectId, setId) => apiService.post(`${base(projectId)}/${setId}/approve`, {}),
+  /** Edit the automatic questions: saved as a new version. body: { version, questions: [{ id?, text }] } */
+  editApproved: (projectId, body) => apiService.request(`${base(projectId)}/approved/questions`, { method: 'PUT', body: JSON.stringify(body) }),
   discard: (projectId, setId) => apiService.post(`${base(projectId)}/${setId}/discard`, {}),
 }
 

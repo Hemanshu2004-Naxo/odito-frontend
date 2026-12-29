@@ -61,21 +61,20 @@ describe("overview page", () => {
     render(withPageHeader(<GoogleAioDashboard />))
     expect(screen.getByRole("heading", { name: "AI Visibility" })).toBeInTheDocument()
     expect(screen.getByText("No Google AI Overview run yet")).toBeInTheDocument()
-    expect(screen.queryByText("AI Overview appearance")).toBeNull()
+    expect(screen.queryByText("AI Overviews shown")).toBeNull()
     expect(screen.queryByText("0%")).toBeNull()
   })
 
   test("a finished run shows the five figures computed by the server, with their denominators", () => {
     h.summary = { isLoading: false, data: { data: { latest: null, active: null, overview: overview() } } }
     render(withPageHeader(<GoogleAioDashboard />))
-    expect(screen.getAllByText("AI Overview appearance")[0]).toBeInTheDocument()
-    expect(screen.getByText("80%")).toBeInTheDocument()
-    expect(screen.getByText("4 of 5 questions")).toBeInTheDocument()
-    expect(screen.getAllByText("Brand mention rate")[0]).toBeInTheDocument()
-    expect(screen.getByText("2 of 4 overviews")).toBeInTheDocument()
-    expect(screen.getAllByText("Website citation rate")[0]).toBeInTheDocument()
-    expect(screen.getByText("33%")).toBeInTheDocument()
-    expect(screen.getByText("1 of 3 overviews with sources")).toBeInTheDocument()
+    expect(screen.getAllByText("AI Overviews shown")[0]).toBeInTheDocument()
+    expect(screen.getByText("4 of 5")).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\d%/) // one run is never shown as a percentage
+    expect(screen.getAllByText("Names your business")[0]).toBeInTheDocument()
+    expect(screen.getAllByText("2 of 4")[0]).toBeInTheDocument()
+    expect(screen.getAllByText("Links to your website")[0]).toBeInTheDocument()
+    expect(screen.getAllByText("1 of 3")[0]).toBeInTheDocument()
     expect(screen.getAllByText("Unique cited pages")[0]).toBeInTheDocument()
     expect(screen.getByTestId("aio-kpi-pages")).toHaveTextContent("2")
     expect(screen.getAllByText("Questions processed")[0]).toBeInTheDocument()
@@ -243,7 +242,7 @@ describe("evidence", () => {
     render(<EvidenceBody e={{ ...base, status: "failed", observation: "request_failed", aiOverviewPresent: null, errorCode: "GOOGLE_AIO_TIMEOUT", retryable: true }} />)
     expect(screen.getByText("The search request failed.")).toBeInTheDocument()
     expect(screen.getByText("The request timed out.")).toBeInTheDocument()
-    expect(screen.getByText(/left out of the percentages/)).toBeInTheDocument()
+    expect(screen.getByText(/left out of the counts/)).toBeInTheDocument()
     expect(screen.queryByText("Google showed no AI Overview for this search.")).toBeNull()
   })
 
@@ -282,12 +281,12 @@ describe("answers & citations and routes", () => {
 describe("history", () => {
   test("lists the Google runs with their processed counts, status and reasons", () => {
     h.runs = { isLoading: false, data: { data: [
-      { id: "r1", status: "completed", createdAt: "2026-10-28T10:00:00Z", questionSetVersion: 2, location: { name: "Nashik,Maharashtra,India", device: "desktop" }, questionStats: { succeeded: 5, failed: 0 }, progress: { total: 5 }, metrics: { aiOverview: { rate: 0.8 }, brandMention: { rate: 0.5 }, websiteCitation: { rate: 0.33 }, uniqueCitedPages: { count: 2 } }, totalCost: { amount: 0.056, unit: "USD", unknownCount: 0 } },
+      { id: "r1", status: "completed", createdAt: "2026-10-28T10:00:00Z", questionSetVersion: 2, location: { name: "Nashik,Maharashtra,India", device: "desktop" }, questionStats: { succeeded: 5, failed: 0 }, progress: { total: 5 }, metrics: { aiOverview: { rate: 0.8, count: 4, denominator: 5 }, brandMention: { rate: 0.5 }, websiteCitation: { rate: 0.33 }, uniqueCitedPages: { count: 2 } }, totalCost: { amount: 0.056, unit: "USD", unknownCount: 0 } },
       { id: "r0", status: "failed", failureCode: "GOOGLE_AIO_AUTH_FAILED", createdAt: "2026-10-27T10:00:00Z", questionSetVersion: 2, location: { name: "Nashik,Maharashtra,India", device: "mobile" }, questionStats: { succeeded: 0, failed: 1 }, progress: { total: 5 }, metrics: null, totalCost: null },
     ], meta: { totalPages: 1 } } }
     render(withPageHeader(<HistoryContent />))
     const rows = screen.getAllByRole("row")
-    expect(within(rows[1]).getByText("80%")).toBeInTheDocument()
+    expect(within(rows[1]).getByText("4 of 5")).toBeInTheDocument()
     expect(within(rows[1]).getByText("5/5")).toBeInTheDocument()
     expect(within(rows[2]).getByText("The data provider rejected the server credentials.")).toBeInTheDocument()
     expect(screen.getAllByRole("link", { name: "Evidence" })[0]).toHaveAttribute("href", "/app/google-ai-overview/results?runId=r1")
@@ -349,7 +348,7 @@ describe("helpers and navigation", () => {
     expect(basis({ count: 0, denominator: 0 }, "overviews")).toBe("No overviews to measure yet")
   })
   test("start errors are explained in plain language", () => {
-    expect(describeStartError({ status: 422, details: { code: "NOT_ENOUGH_QUESTIONS" } })).toMatch(/fewer than five/)
+    expect(describeStartError({ status: 422, details: { code: "NOT_ENOUGH_QUESTIONS" } })).toMatch(/too few usable questions/)
     expect(describeStartError({ status: 409 })).toMatch(/already in progress/)
   })
   test("AI Visibility sits in the AI search group with its three pages reachable, and nothing in the sidebar links to ChatGPT Visibility", () => {
