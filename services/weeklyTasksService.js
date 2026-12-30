@@ -14,6 +14,10 @@ export const weeklyTasksService = {
   generate: (projectId) => apiService.post(`${p(projectId)}/weekly-plans/generate`, {}),
   /** One week (read-only history view): { plan, tasks }. */
   getPlan: (projectId, planId) => apiService.get(`${p(projectId)}/weekly-plans/${encodeURIComponent(planId)}`),
+  /** This week's narrated video of every task on the board: { video: { status, progress, step, videoUrl, shareUrl, stale, error, … } }. */
+  getVideo: (projectId) => apiService.get(`${p(projectId)}/weekly-plans/current/video`),
+  /** Make the video (returns the existing one when the tasks have not changed, unless regenerate). */
+  createVideo: (projectId, regenerate = false) => apiService.post(`${p(projectId)}/weekly-plans/current/video`, regenerate ? { regenerate: true } : {}),
   /** Public one-click unsubscribe from the weekly email (signed token from the email link; no sign-in needed). */
   unsubscribe: (token) => apiService.post('/weekly-email/unsubscribe', { token }),
   getTask: (projectId, taskId) => apiService.get(t(projectId, taskId)),

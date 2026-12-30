@@ -11,7 +11,29 @@ export const weeklyKeys = Object.freeze({
   settings: (projectId) => ['weekly-tasks', projectId, 'settings'],
   history: (projectId) => ['weekly-tasks', projectId, 'history'],
   plan: (projectId, planId) => ['weekly-tasks', projectId, 'plan', planId],
+  video: (projectId) => ['weekly-tasks', projectId, 'video'],
 })
+
+const VIDEO_IN_FLIGHT = new Set(['PENDING', 'PROCESSING'])
+
+/** This week's video; polls every 3 s while it is being made. */
+export function useWeeklyVideo(projectId, enabled = true) {
+  return useQuery({
+    queryKey: weeklyKeys.video(projectId),
+    queryFn: () => weeklyTasksService.getVideo(projectId),
+    enabled: !!projectId && enabled,
+    staleTime: 10_000,
+    refetchInterval: (query) => (VIDEO_IN_FLIGHT.has(query.state.data?.video?.status) ? 3_000 : false),
+  })
+}
+
+export function useCreateWeeklyVideo(projectId) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (regenerate = false) => weeklyTasksService.createVideo(projectId, regenerate),
+    onSuccess: (data) => qc.setQueryData(weeklyKeys.video(projectId), { success: true, video: data.video }),
+  })
+}
 
 /** This week's plan (null until generated) + last week's open tasks that were not carried. */
 export function useWeeklyPlan(projectId) {
@@ -63,6 +85,7 @@ export function useWeeklyAction(projectId, taskId) {
     if (data?.task && data?.changes) qc.setQueryData(weeklyKeys.task(projectId, taskId), data)
     else qc.invalidateQueries({ queryKey: weeklyKeys.task(projectId, taskId) })
     qc.invalidateQueries({ queryKey: weeklyKeys.current(projectId) })
+    qc.invalidateQueries({ queryKey: weeklyKeys.video(projectId) }) // "tasks changed since this video"
   }
   const statusChange = (status, errorMessage, extra) => ({
     group: () => `weekly:${projectId}`,
@@ -70,7 +93,7 @@ export function useWeeklyAction(projectId, taskId) {
     patches: (vars) => weeklyStatusPatches(projectId, taskId, status, typeof extra === 'function' ? extra(vars) : extra),
     reconcile: (data) => { if (data?.task && data?.changes) qc.setQueryData(weeklyKeys.task(projectId, taskId), data) },
     // The task is refetched too when the answer didn't carry it, and after a refusal (it may have changed on the server).
-    invalidate: (_vars, data) => [weeklyKeys.current(projectId), ...(data?.task && data?.changes ? [] : [weeklyKeys.task(projectId, taskId)])],
+    invalidate: (_vars, data) => [weeklyKeys.current(projectId), weeklyKeys.video(projectId), ...(data?.task && data?.changes ? [] : [weeklyKeys.task(projectId, taskId)])],
     errorMessage,
   })
   // One scope per task: its status changes reach the server in the order they were clicked.

@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   getCurrent: vi.fn(), listPlans: vi.fn(), generate: vi.fn(), getTask: vi.fn(),
   preview: vi.fn(), approve: vi.fn(), apply: vi.fn(), undo: vi.fn(), markDone: vi.fn(), unmark: vi.fn(),
   skip: vi.fn(), snooze: vi.fn(), agent: vi.fn(), getSettings: vi.fn(), putSettings: vi.fn(), getPlan: vi.fn(), unsubscribe: vi.fn(),
+  getVideo: vi.fn(), createVideo: vi.fn(),
 }))
 vi.mock('@/services/weeklyTasksService', () => ({ default: api, weeklyTasksService: api }))
 vi.mock('@/lib/apiService', () => ({ default: {} }))
@@ -151,13 +152,30 @@ describe('WeeklyBoard', () => {
     fireEvent.click(screen.getByTestId('weekly-tab-carried'))
     expect(within(screen.getByTestId('col-carried')).getByText('Carried title task')).toBeTruthy()
     expect(screen.queryByTestId('col-this-week')).toBeNull()
-    fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('tablist', { name: 'Weekly tasks' }), { key: 'ArrowRight' })
     expect(screen.getByTestId('weekly-tab-done').getAttribute('aria-selected')).toBe('true')
     expect(within(screen.getByTestId('col-done')).getByText('Posted on 2026-12-01')).toBeTruthy()
     expect(within(screen.getByTestId('weekly-hidden')).getByText(/Skipped and snoozed \(1\)/)).toBeTruthy()
     const header = usePageHeader.mock.calls.at(-1)[0]
     render(header.meta)
     expect(screen.getByTestId('weekly-range').textContent).toBe('30 Nov – 6 Dec · IST')
+  })
+  it('Tasks / Video tabs: tasks show by default, Video shows only the video', async () => {
+    api.getCurrent.mockResolvedValue(CURRENT)
+    api.getVideo.mockResolvedValue({ video: { status: null, stale: false } })
+    wrap(<WeeklyBoard />)
+    expect(await screen.findByTestId('col-this-week')).toBeTruthy()
+    expect(screen.getByTestId('weekly-view-tasks').getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByTestId('weekly-view-tasks').textContent).toBe('Tasks4')
+    expect(screen.queryByTestId('weekly-video')).toBeNull()
+    fireEvent.click(screen.getByTestId('weekly-view-video'))
+    expect(screen.getByTestId('weekly-view-video').getAttribute('aria-selected')).toBe('true')
+    expect(await screen.findByTestId('weekly-video')).toBeTruthy()
+    expect(screen.queryByTestId('col-this-week')).toBeNull()
+    expect(screen.queryByTestId('weekly-hidden')).toBeNull()
+    fireEvent.keyDown(screen.getByRole('tablist', { name: 'This week views' }), { key: 'ArrowRight' })
+    expect(screen.getByTestId('weekly-view-tasks').getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByTestId('col-this-week')).toBeTruthy()
   })
   it('a task opens like a dropdown inside its card (one at a time) and closes again', async () => {
     api.getCurrent.mockResolvedValue(CURRENT)
