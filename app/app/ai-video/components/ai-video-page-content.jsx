@@ -23,6 +23,13 @@ import {
   HelpCircle
 } from 'lucide-react';
 
+/** What to tell the user when the video job failed, by the backend's failureReason code. */
+export function videoFailureMessage(reason) {
+  if (reason === 'VOICE_QUOTA') return 'The voice service is out of credits, so the narration could not be recorded. Top up the voice service, then generate the video again.';
+  if (reason === 'VOICE_UNAVAILABLE') return 'The voice service is not available right now, so the narration could not be recorded. Check the voice service settings, then generate the video again.';
+  return 'Video generation failed. Please try again.';
+}
+
 export default function AIVideoPageContent() {
   const { activeProject, projects, isLoading: projectsLoading, setActiveProject } = useProject();
   const router = useRouter();
@@ -107,7 +114,7 @@ export default function AIVideoPageContent() {
         const jobResponse = await getJobStatus(jobId);
         
         if (jobResponse.success && jobResponse.data) {
-          const { status, progress: jobProgress = 0, currentStep: step = '', result_data } = jobResponse.data;
+          const { status, progress: jobProgress = 0, currentStep: step = '', result_data, failureReason } = jobResponse.data;
           
           console.log('Job status update:', { jobId, status, progress: jobProgress, currentStep: step });
           setVideoStatus(status);
@@ -138,10 +145,11 @@ export default function AIVideoPageContent() {
           
           // Check for failure
           if (status === 'failed') {
-            console.error('Video generation failed');
+            // An expected outcome shown on the page, not a crash: warn, so Next.js does not raise its error overlay.
+            console.warn('Video generation failed', { jobId, failureReason });
             clearInterval(interval);
             setPollingInterval(null);
-            setVideoError('Video generation failed. Please try again.');
+            setVideoError(videoFailureMessage(failureReason));
             setVideoLoading(false);
             setLastProgressUpdate(null);
             localStorage.removeItem(`videoJob_${activeProject._id}`);
@@ -389,7 +397,7 @@ export default function AIVideoPageContent() {
             AI Video Report
           </h1>
           <p className="text-sm text-muted-foreground mt-1.5">
-            Generate an automated narrated overview report of your project's AI visibility and SEO metrics
+            Generate an automated narrated overview report of your project&apos;s AI visibility and SEO metrics
           </p>
         </div>
 
@@ -418,7 +426,7 @@ export default function AIVideoPageContent() {
             What is the AI Video Report?
           </h3>
           <p className="text-base leading-relaxed text-muted-foreground max-w-[840px] pt-0.5">
-            This module parses your entire domain's SEO scorecards, Core Web Vitals, and search intent structures. It then generates a structured script, matches it with professional voice narration, and renders a slide summary presentation perfect for sharing with stakeholders.
+            This module parses your entire domain&apos;s SEO scorecards, Core Web Vitals, and search intent structures. It then generates a structured script, matches it with professional voice narration, and renders a slide summary presentation perfect for sharing with stakeholders.
           </p>
         </div>
       </div>

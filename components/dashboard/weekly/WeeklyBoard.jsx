@@ -9,9 +9,10 @@ import { useWeeklyPlan, useGenerateWeeklyPlan } from '@/hooks/useWeeklyPlan'
 import {
   boardColumns, progressOf, typeMeta, STATUS_META, targetLabel, impactEffortLabel, weekRangeLabel, timezoneLabel, weeklyErrorMessage,
 } from '@/lib/weekly/weeklyView'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ListChecks, Video } from 'lucide-react'
 import WeeklyTaskDetail from './WeeklyTaskDetail'
 import WeeklySettingsPanel from './WeeklySettingsPanel'
+import WeeklyVideoPanel from './WeeklyVideoPanel'
 import { Pill, Panel, Note } from './parts'
 
 /** A task card that opens like a dropdown: the details expand inside the card (one card open at a time). */
@@ -83,12 +84,45 @@ function BoardTabs({ cols, projectId, openId, onToggle }) {
   )
 }
 
+export const VIEW_TABS = Object.freeze([
+  { id: 'tasks', label: 'Tasks', Icon: ListChecks },
+  { id: 'video', label: 'Video', Icon: Video },
+])
+
+/** Tasks / Video: the page's two views (underline tabs, so they read as a level above the task pills). */
+function ViewTabs({ view, onChange, taskCount }) {
+  const onKey = (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    const i = VIEW_TABS.findIndex((t) => t.id === view)
+    const next = VIEW_TABS[(i + 1) % VIEW_TABS.length]
+    onChange(next.id)
+    document.getElementById(`weekly-view-${next.id}`)?.focus()
+  }
+  return (
+    <div role="tablist" aria-label="This week views" className="flex gap-6 border-b border-line" onKeyDown={onKey}>
+      {VIEW_TABS.map(({ id, label, Icon }) => {
+        const selected = id === view
+        return (
+          <button key={id} id={`weekly-view-${id}`} role="tab" type="button" aria-selected={selected} aria-controls={`weekly-view-panel-${id}`} tabIndex={selected ? 0 : -1}
+            onClick={() => onChange(id)} data-testid={`weekly-view-${id}`}
+            className={`-mb-px flex h-11 items-center gap-2 border-b-2 px-1 text-[14px] font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40 ${selected ? 'border-ink text-ink' : 'border-transparent text-text-soft hover:text-ink'}`}>
+            <Icon aria-hidden="true" className="size-4" />
+            {label}
+            {id === 'tasks' && <span className={`rounded-full px-1.5 text-[11px] font-extrabold tabular-nums ${selected ? 'bg-ink text-white' : 'bg-track'}`}>{taskCount}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function WeeklyBoard() {
   const { activeProject } = useProject()
   const projectId = activeProject?._id
   const q = useWeeklyPlan(projectId)
   const generate = useGenerateWeeklyPlan(projectId)
   const [openId, setOpenId] = useState(null)
+  const [view, setView] = useState('tasks')
   const data = q.data
   const cols = useMemo(() => boardColumns(data?.tasks || [], data?.previous?.openTasks || []), [data])
   const progress = progressOf(data?.tasks || [])
@@ -143,12 +177,23 @@ export default function WeeklyBoard() {
             </div>
             {(data.plan.notes || []).map((n) => <Note key={n.code}>{n.text}</Note>)}
           </Panel>
-          <BoardTabs cols={cols} projectId={projectId} openId={openId} onToggle={setOpenId} />
-          {cols.hidden.length > 0 && (
-            <details className="rounded-section border border-line bg-card p-3" data-testid="weekly-hidden">
-              <summary className="cursor-pointer text-[13px] font-extrabold">Skipped and snoozed ({cols.hidden.length})</summary>
-              <ul className="mt-3 flex list-none flex-col gap-2 p-0">{cols.hidden.map((t) => <TaskCard key={t.id} task={t} projectId={projectId} openId={openId} onToggle={setOpenId} />)}</ul>
-            </details>
+          <ViewTabs view={view} onChange={setView} taskCount={cols.thisWeek.length + cols.carried.length + cols.done.length + cols.hidden.length} />
+          {view === 'tasks' ? (
+            <div id="weekly-view-panel-tasks" role="tabpanel" aria-labelledby="weekly-view-tasks" className="flex flex-col gap-4">
+              <BoardTabs cols={cols} projectId={projectId} openId={openId} onToggle={setOpenId} />
+              {cols.hidden.length > 0 && (
+                <details className="rounded-section border border-line bg-card p-3" data-testid="weekly-hidden">
+                  <summary className="cursor-pointer text-[13px] font-extrabold">Skipped and snoozed ({cols.hidden.length})</summary>
+                  <ul className="mt-3 flex list-none flex-col gap-2 p-0">{cols.hidden.map((t) => <TaskCard key={t.id} task={t} projectId={projectId} openId={openId} onToggle={setOpenId} />)}</ul>
+                </details>
+              )}
+            </div>
+          ) : (
+            <div id="weekly-view-panel-video" role="tabpanel" aria-labelledby="weekly-view-video">
+              {data.plan.status === 'ready'
+                ? <WeeklyVideoPanel projectId={projectId} />
+                : <Panel className="p-5"><p className="m-0 text-[13px] text-text-soft">The video can be made once this week&apos;s plan is ready.</p></Panel>}
+            </div>
           )}
         </>
       )}
