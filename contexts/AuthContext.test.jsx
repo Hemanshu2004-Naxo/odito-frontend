@@ -27,6 +27,8 @@ vi.mock('@/lib/apiService', () => ({
     getProfile: vi.fn(),
     getToken: vi.fn(),
     setToken: vi.fn(),
+    markSignedIn: vi.fn(),
+    getLegacyToken: vi.fn(() => null),
     removeToken: vi.fn(),
     login: vi.fn(),
     logout: vi.fn(),
@@ -78,7 +80,7 @@ afterEach(() => {
 })
 
 describe('AuthContext — Socket.IO connection lifecycle', () => {
-  it('connects the socket with the stored token once an existing session is restored on load', async () => {
+  it('connects the socket (session cookie) once an existing session is restored on load', async () => {
     apiService.isAuthenticated.mockReturnValue(true)
     apiService.getProfile.mockResolvedValue({ success: true, data: { _id: 'u1', hasProjects: true } })
     apiService.getToken.mockReturnValue('stored-jwt')
@@ -86,7 +88,7 @@ describe('AuthContext — Socket.IO connection lifecycle', () => {
     render()
     await flush()
 
-    expect(socketService.connect).toHaveBeenCalledWith('stored-jwt')
+    expect(socketService.connect).toHaveBeenCalledWith()
     // The lifecycle effect also runs once on the initial `user === null`
     // render, before checkAuth() resolves — a harmless disconnect() no-op
     // (disconnect() itself guards on `this.socket` existing), not a bug.
@@ -114,7 +116,8 @@ describe('AuthContext — Socket.IO connection lifecycle', () => {
 
     await act(async () => { await latestAuth.login('a@b.com', 'pw') })
 
-    expect(socketService.connect).toHaveBeenCalledWith('fresh-jwt')
+    expect(socketService.connect).toHaveBeenCalledWith()
+    expect(apiService.markSignedIn).toHaveBeenCalled()
   })
 
   it('disconnects on logout()', async () => {

@@ -22,15 +22,56 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;")
 }
 
+// Each submission sends an email, so one visitor gets a few and the whole site a capped number per window. In memory: it
+// restarts with the process. The site-wide cap holds even when the forwarded address is missing or forged.
+const WINDOW_MS = 15 * 60 * 1000
+const MAX_PER_VISITOR = 5
+const MAX_TOTAL = 100
+const hits = new Map()
+let windowStart = 0
+let total = 0
+
+function tooMany(request) {
+  const now = Date.now()
+  if (now - windowStart > WINDOW_MS) {
+    hits.clear()
+    total = 0
+    windowStart = now
+  }
+  // nginx appends the real address last; earlier entries come from the client.
+  const visitor = request.headers.get("x-forwarded-for")?.split(",").pop().trim() || "unknown"
+  const count = (hits.get(visitor) || 0) + 1
+  if ((visitor !== "unknown" && count > MAX_PER_VISITOR) || total >= MAX_TOTAL) return true
+  hits.set(visitor, count)
+  total += 1
+  return false
+}
+
+const isText = (value, max) => typeof value === "string" && value.length <= max
+
 export async function POST(request) {
   try {
+    if (tooMany(request)) {
+      return NextResponse.json(
+        { error: "Too many messages. Please try again later." },
+        { status: 429 }
+      )
+    }
+
     const body = await request.json()
     const { name, email, subject, message, projectType } = body
-    const projectTypes = Array.isArray(projectType) ? projectType.filter(Boolean) : []
+    const projectTypes = Array.isArray(projectType) ? projectType.filter((type) => type && isText(type, 100)).slice(0, 20) : []
 
     if (!name || !email || !message) {
       return NextResponse.json(
         { error: "Missing required fields" },
+        { status: 400 }
+      )
+    }
+
+    if (!isText(name, 200) || !isText(email, 254) || !isText(message, 5000) || (subject && !isText(subject, 200))) {
+      return NextResponse.json(
+        { error: "A field is too long or not valid" },
         { status: 400 }
       )
     }

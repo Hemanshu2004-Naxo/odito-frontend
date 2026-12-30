@@ -3,19 +3,20 @@
 import { bottomNavItems } from "./sidebar-config"
 import { SidebarItem } from "./SidebarItem"
 
-// User details are handled in site-header; this footer only surfaces the
-// Settings link (Notifications has no page yet, so it stays unwired).
+// User details are handled in site-header; Notifications has no page yet, so
+// only Settings is listed here.
 const settingsItem = bottomNavItems.find((item) => item.id === "settings")
 
+/**
+ * Bottom of the sidebar: a grey 40px Settings link.
+ *
+ * @param {{ isCollapsed?: boolean }} props
+ */
 export function SidebarFooter({ isCollapsed = false }) {
   if (!settingsItem) return null
-
   return (
-    <div className="px-2 pb-2">
-      <div className={isCollapsed ? "mx-auto my-1 h-px w-5 bg-sidebar-border" : "mx-3 my-1 h-px bg-sidebar-border"} />
-      <nav className="flex flex-col gap-0" role="navigation" aria-label="Settings">
-        <SidebarItem item={settingsItem} isCollapsed={isCollapsed} />
-      </nav>
+    <div className={isCollapsed ? "flex flex-col gap-0.5 px-2.5" : "flex flex-col gap-2.5"}>
+      <SidebarItem item={settingsItem} isCollapsed={isCollapsed} tone="muted" />
     </div>
   )
 }

@@ -16,13 +16,13 @@ export function PlatformFilter({ platforms, activePlatforms, onToggle }) {
             type="button"
             onClick={() => onToggle(platform.id)}
             aria-pressed={active}
-            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
-              active
-                ? 'border-slate-200 bg-white text-slate-800 shadow-sm'
-                : 'border-slate-100 bg-slate-50 text-slate-400 hover:text-slate-500'
+            className={`flex items-center gap-2 rounded-control border px-3 py-2 text-sm font-medium transition-colors ${
+ active
+                ? 'border-line bg-card text-foreground '
+                : 'border-line-row bg-surface-subtle text-text-faint hover:text-text-faint'
             }`}
           >
-            <span className={`flex h-5 w-5 items-center justify-center rounded-full ${active ? meta.badgeClass : 'bg-slate-200 text-slate-400'}`}>
+            <span className={`flex h-5 w-5 items-center justify-center rounded-full ${active ? meta.badgeClass : 'bg-track text-text-faint'}`}>
               <Icon className="h-3 w-3" />
             </span>
             {meta.label}

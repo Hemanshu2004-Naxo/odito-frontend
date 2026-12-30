@@ -16,7 +16,7 @@ export function DesignPreview({ src, alt = 'Post design', maxHeightClass = 'max-
 
   if (errored) {
     return (
-      <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-slate-100 text-slate-300" data-testid="design-preview-fallback">
+      <div className="flex aspect-video w-full items-center justify-center rounded-tile bg-track text-text-faint" data-testid="design-preview-fallback">
         <ImageIcon className="h-10 w-10" strokeWidth={1.5} />
       </div>
     )
@@ -29,11 +29,11 @@ export function DesignPreview({ src, alt = 'Post design', maxHeightClass = 'max-
         onClick={() => setOpen(true)}
         aria-label="View design full size"
         data-testid="design-preview-button"
-        className="group relative flex w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-xl bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+        className="group relative flex w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-tile bg-track focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo/30"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} onError={() => setErrored(true)} data-testid="design-preview-image" className={`block h-auto w-auto max-w-full object-contain ${maxHeightClass}`} />
-        <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-slate-900/70 px-2 py-1 text-xs font-semibold text-white opacity-90 transition-opacity group-hover:opacity-100">
+        <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-ink/70 px-2 py-1 text-xs font-semibold text-white opacity-90 transition-opacity group-hover:opacity-100">
           <Maximize2 className="h-3.5 w-3.5" aria-hidden />Click to enlarge
         </span>
       </button>
@@ -41,13 +41,13 @@ export function DesignPreview({ src, alt = 'Post design', maxHeightClass = 'max-
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           data-testid="design-preview-dialog"
-          className="flex max-h-[95vh] w-[calc(100vw-1.5rem)] max-w-[1200px] flex-col items-center gap-3 border-slate-200 bg-white p-3 sm:p-4"
+          className="flex max-h-[95vh] w-[calc(100vw-1.5rem)] max-w-[1200px] flex-col items-center gap-3 border-line bg-card p-3 sm:p-4"
         >
           <DialogTitle className="sr-only">Design preview</DialogTitle>
           <DialogDescription className="sr-only">The post&apos;s design at full size.</DialogDescription>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={alt} data-testid="design-preview-large" className="block h-auto max-h-[85vh] w-auto max-w-full rounded-lg object-contain" />
-          <a href={src} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-violet-700 hover:text-violet-800">Open the original in a new tab</a>
+          <img src={src} alt={alt} data-testid="design-preview-large" className="block h-auto max-h-[85vh] w-auto max-w-full rounded-control object-contain" />
+          <a href={src} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-indigo hover:text-indigo">Open the original in a new tab</a>
         </DialogContent>
       </Dialog>
     </>

@@ -33,6 +33,7 @@ vi.mock('@/components/ui/dropdown-menu', async () => (await import('@/test-utils
 vi.mock('next/link', async () => (await import('@/test-utils/socialMediaAI')).nextLinkMock())
 
 import ScheduledPostsPage from './page'
+import { withPageHeader } from '@/test-utils/pageHeader'
 
 let assign
 let store
@@ -152,6 +153,13 @@ describe('Scheduled Posts — real data', () => {
     renderPage()
     expect(screen.getByTestId('no-project')).toBeInTheDocument()
     expect(api.getSocialPublications).not.toHaveBeenCalled()
+  })
+
+  it('"Schedule New Post" sits in the dashboard header and starts in the Content Calendar (not the old /app/social composer)', async () => {
+    renderWithClient(withPageHeader(<ScheduledPostsPage />))
+    const link = await screen.findByTestId('schedule-new-post')
+    expect(link).toHaveTextContent('Schedule New Post')
+    expect(link).toHaveAttribute('href', '/app/social-media/content-calendar')
   })
 })
 
@@ -282,6 +290,7 @@ describe('Scheduled Posts — schedule / reschedule / cancel / duplicate / view'
     await waitFor(() => expect(screen.getByLabelText('Date')).toHaveValue('2099-03-10'))
     expect(screen.getByLabelText('Time')).toHaveValue('10:00')
     expect(screen.getByRole('button', { name: 'Confirm schedule' })).toBeDisabled()
+    expect(screen.getByTestId('schedule-hint')).toHaveTextContent('Change the date, time or timezone to reschedule.')
   })
 
   it('RESCHEDULE sends the exact UTC instant + timezone to the scheduler API, then shows the server\'s new time', async () => {
@@ -334,8 +343,10 @@ describe('Scheduled Posts — schedule / reschedule / cancel / duplicate / view'
     await open('a')
     await waitFor(() => expect(screen.getByLabelText('Date')).toHaveValue('2099-03-10'))
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm schedule' }))
-    expect(await screen.findByText('Enter a valid date and time.')).toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: 'Confirm schedule' })
+    expect(confirm).toBeDisabled()
+    expect(screen.getByTestId('schedule-hint')).toHaveTextContent('Pick a date to schedule this post.')
+    fireEvent.click(confirm)
     expect(api.scheduleSocialPublication).not.toHaveBeenCalled()
   })
 

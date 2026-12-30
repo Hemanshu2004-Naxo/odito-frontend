@@ -1,3 +1,4 @@
+import Image from "next/image"
 export default function AboutTeam() {
   const team = [
     {
@@ -35,10 +36,14 @@ export default function AboutTeam() {
         {team.map((member, index) => (
           <div key={index} className="group">
             <div className="aspect-square overflow-hidden rounded-2xl mb-6 bg-surface-container-high border border-outline-variant/20">
-              <img
+              <Image
                 alt={member.name}
                 className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
                 src={member.image}
+                width={512}
+                height={512}
+                sizes="(min-width: 1024px) 25vw, (min-width: 640px) 45vw, 90vw"
+                loading="lazy"
               />
             </div>
             <h5 className="text-xl font-bold text-white">{member.name}</h5>

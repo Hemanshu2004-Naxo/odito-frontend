@@ -19,7 +19,7 @@ export default function RatingSchemaApplyDialog({ jsonLd, ...props }) {
               ratingValue: parsed.rating.ratingValue, bestRating: parsed.rating.bestRating,
               reviewCount: parsed.rating.reviewCount, ratingCount: parsed.rating.ratingCount,
             })}</strong> — is the one shown on this page. It is added to the existing {parsed.target.type} “{parsed.target.name}”
-            (matched by its @id) rather than as a new entity, and nothing was estimated. The Odito SEO Bridge merges it into that
+            (matched by its @id) rather than as a new entity, and nothing was estimated. The Odito plugin merges it into that
             entity&apos;s schema, or prints it with the same @id; your post content is not edited.
           </>
         ) : null

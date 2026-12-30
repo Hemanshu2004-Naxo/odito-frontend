@@ -123,36 +123,8 @@ export default function GoogleAdsPage() {
   const overviewQuery = useGoogleAdsOverview(projectId, dateRange, { enabled: hasCompletedBefore })
   const kpiTrendsQuery = useGoogleAdsTrends(projectId, dateRange, kpiGranularity, { enabled: hasCompletedBefore })
 
-  // Recovery path: selected but no sync ever completed and nothing is in
-  // flight (e.g. the tab closed between /select succeeding and /refresh
-  // firing) - re-trigger the initial sync instead of leaving a dead end.
-  //
-  // recoveryFiredRef guards against a real duplicate-submission bug: this
-  // project runs with reactStrictMode: true (next.config.mjs), which
-  // double-invokes every effect body on mount in dev - both invocations run
-  // synchronously, back-to-back, before syncMutation.isPending has a chance
-  // to flip true from the first call's mutate(). Without this ref, both
-  // invocations saw the same "not syncing yet" snapshot and both called
-  // syncMutation.mutate(), firing two near-simultaneous POST /google-ads/
-  // refresh requests - the two GOOGLE_ADS_SYNC jobs / unique_google_ads_
-  // sync_in_flight duplicate-key errors this was reported against. A ref
-  // mutation (unlike component state) is visible to the second invocation
-  // immediately, so it closes the gap StrictMode opens. Reset when the
-  // account is deselected so a later, genuinely new selection can still use
-  // this recovery path once.
-  const recoveryFiredRef = useRef(false)
-  useEffect(() => {
-    if (!selected) {
-      recoveryFiredRef.current = false
-      return
-    }
-    if (recoveryFiredRef.current) return
-    if (connected && selected && !syncing && !syncIsStarting && !syncFailed && !ready && !syncMutation.isSuccess) {
-      recoveryFiredRef.current = true
-      syncMutation.mutate()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connected, selected, syncing, syncIsStarting, syncFailed, ready])
+  // Selected but never synced (e.g. the tab closed between choosing the account and the first sync): the page offers the sync as a button
+  // below. Opening the page never starts one by itself.
 
   function handleConnect() {
     if (!projectId) return
@@ -313,15 +285,16 @@ export default function GoogleAdsPage() {
       )
     }
 
-    // Selected but no completed sync yet and nothing in flight (e.g. first
-    // load before the initial sync was ever triggered) - re-trigger it
-    // rather than showing a dead end.
+    // Selected but no completed sync yet and nothing in flight: offer the first sync (an explicit click) rather than a dead end.
     return (
       <div className="flex-1 space-y-6">
         <div className="border-b pb-4">
           <h1 className="text-2xl font-bold tracking-tight">Google Ads</h1>
         </div>
-        <GoogleAdsSyncProgress stage="started" progress={0} startedAt={null} />
+        <div className="flex flex-col items-start gap-3 rounded-section border border-line bg-card p-6 text-[14px]" data-testid="gads-first-sync">
+          <p className="m-0">This account has not been synced yet. Sync it to see its campaigns and results.</p>
+          <button type="button" onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending} className="rounded-control bg-ink px-4 py-2 font-bold text-white hover:bg-ink-hover disabled:opacity-60">{syncMutation.isPending ? 'Starting…' : 'Sync now'}</button>
+        </div>
       </div>
     )
   }

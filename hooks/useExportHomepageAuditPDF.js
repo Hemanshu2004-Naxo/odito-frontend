@@ -14,7 +14,7 @@ export function useExportHomepageAuditPDF() {
   const abortControllerRef = useRef(null);
   const isExportingRef = useRef(false);
 
-  const exportPDF = useCallback(async (auditId) => {
+  const exportPDF = useCallback(async (auditId, auditKey) => {
     if (isExportingRef.current) {
       console.warn('[HOMEPAGE_PDF_EXPORT] Export already in progress, ignoring duplicate request');
       return;
@@ -36,7 +36,7 @@ export function useExportHomepageAuditPDF() {
       console.log('[HOMEPAGE_PDF_EXPORT] Triggering backend PDF generation for audit:', auditId);
 
       // Trigger the backend Puppeteer process (synchronous download)
-      const blob = await apiService.generateHomepageAuditPdf(auditId);
+      const blob = await apiService.generateHomepageAuditPdf(auditId, auditKey);
 
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');

@@ -23,18 +23,27 @@ async function pollJobStatus(jobId) {
 
 // ─── component ────────────────────────────────────────────────────────────────
 
+// While the audit runs, and for a short while after Accessibility finishes (the backend loads keywords before it queues the render),
+// the card waits for the automatic video instead of offering the button. Capped, so an audit whose Accessibility never comes back
+// (page reloaded mid-audit) still ends at the Generate button.
+const WAIT_POLL_MS = 4000;
+const WAIT_AFTER_AUDIT_MS = 90_000;
+const MAX_WAIT_MS = 5 * 60_000;
+
 /**
- * Lazy-loaded Homepage Audit Video CTA.
- * Renders below the hero score cards on the Quick Audit Results page.
- * Only creates a video job when the user explicitly clicks the CTA.
+ * Homepage Audit Video Report, below the hero score cards on the Quick Audit Results page.
+ * The video starts by itself on the backend when Accessibility finishes or fails (PageSpeed is not waited for);
+ * this card waits for it and then shows the player. The button is only a fallback: Retry after a failed render, or
+ * Generate for an audit whose automatic start never happened (older audits, auto start switched off).
  *
- * States: idle → pending → processing → rendered | failed
+ * States: idle (waiting while auditRunning / just after) → pending → processing → rendered | failed
  * State survives page refresh via localStorage (key: homepageVideoJob_<auditId>).
  */
-export default function HomepageVideoSection({ auditId }) {
+export default function HomepageVideoSection({ auditId, auditKey, auditRunning = false }) {
   const [status, setStatus]             = useState("idle");   // idle|pending|processing|rendered|failed
   const [jobId, setJobId]               = useState(null);
-  const [videoUrl, setVideoUrl]         = useState(null);
+  const [videoUrl, setVideoUrl]         = useState(null);   // plays for about an hour
+  const [shareUrl, setShareUrl]         = useState(null);   // what Copy Link copies; works for 7 days
   const [generatedAt, setGeneratedAt]   = useState(null);
   const [progress, setProgress]         = useState(0);
   const [currentStep, setCurrentStep]   = useState("");
@@ -43,28 +52,99 @@ export default function HomepageVideoSection({ auditId }) {
   const [copySuccess, setCopySuccess]   = useState(false);
   const [downloadLoading, setDownload]  = useState(false);
 
+  // When to stop waiting for the automatic video (ms timestamp), or null when not waiting.
+  const [waitUntil, setWaitUntil]       = useState(() => (auditRunning ? Date.now() + MAX_WAIT_MS : null));
+
   const pollingRef  = useRef(null);
   const videoRef    = useRef(null);
+  const sawRunning  = useRef(auditRunning);
   const storageKey  = auditId ? `homepageVideoJob_${auditId}` : null;
+
+  // Audit running → wait (capped). Accessibility just finished → wait a little longer for the backend to queue the render.
+  useEffect(() => {
+    if (auditRunning) {
+      sawRunning.current = true;
+      setWaitUntil((w) => w ?? Date.now() + MAX_WAIT_MS);
+    } else if (sawRunning.current) {
+      sawRunning.current = false;
+      setWaitUntil(Date.now() + WAIT_AFTER_AUDIT_MS);
+    }
+  }, [auditRunning]);
+
+  const waiting = status === "idle" && waitUntil !== null;
+
+  // While waiting, ask the backend whether the automatic video has started (or finished).
+  useEffect(() => {
+    if (!waiting || initializing || !auditId || !auditKey) return undefined;
+    let stopped = false;
+    const tick = async () => {
+      if (Date.now() > waitUntil) { setWaitUntil(null); return; }
+      try {
+        const res = await apiService.getHomepageAuditVideoStatus(auditId, auditKey);
+        if (stopped || !res?.success || !res?.data) return;
+        const { status: vs, jobId: vj, videoUrl: vu } = res.data;
+        if (vs === "RENDERED" && vu) {
+          setWaitUntil(null);
+          showVideo(res.data);
+        } else if ((vs === "PENDING" || vs === "PROCESSING") && vj) {
+          setWaitUntil(null);
+          setJobId(vj);
+          setStatus("processing");
+          if (storageKey) localStorage.setItem(storageKey, vj);
+          startPolling(vj);
+        } else if (vs === "FAILED") {
+          setWaitUntil(null);
+          setStatus("failed");
+          setError("Video generation failed. Please try again.");
+        }
+      } catch {
+        // keep waiting; the cap ends it
+      }
+    };
+    const t = setInterval(tick, WAIT_POLL_MS);
+    return () => { stopped = true; clearInterval(t); };
+  }, [waiting, initializing, waitUntil, auditId, auditKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── on mount: restore state from backend + localStorage ─────────────────
   useEffect(() => {
-    if (!auditId) { setInitializing(false); return; }
+    if (!auditId || !auditKey) { setInitializing(false); return; }
     restoreState();
     return () => { if (pollingRef.current) clearInterval(pollingRef.current); };
-  }, [auditId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [auditId, auditKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** One answer from the API -> player. A signed link expires, so every refresh sets both. */
+  function showVideo(data) {
+    setStatus("rendered");
+    setVideoUrl(data.videoUrl);
+    setShareUrl(data.shareUrl || null);
+    if (data.generatedAt) setGeneratedAt(data.generatedAt);
+  }
+
+  /** A page left open past the link's hour: ask for a fresh link. Once per link, so a broken file cannot loop. */
+  const refreshedForRef = useRef(null);
+  async function refreshExpiredLink() {
+    if (!videoUrl || refreshedForRef.current === videoUrl) return null;
+    refreshedForRef.current = videoUrl;
+    try {
+      const res = await apiService.getHomepageAuditVideoStatus(auditId, auditKey);
+      if (!res?.data?.videoUrl) return null;
+      refreshedForRef.current = res.data.videoUrl;
+      showVideo(res.data);
+      return res.data.videoUrl;
+    } catch {
+      return null;
+    }
+  }
 
   async function restoreState() {
     setInitializing(true);
     try {
-      const res = await apiService.getHomepageAuditVideoStatus(auditId);
+      const res = await apiService.getHomepageAuditVideoStatus(auditId, auditKey);
       if (res?.success && res?.data) {
-        const { status: vs, jobId: vj, videoUrl: vu, generatedAt: vd } = res.data;
+        const { status: vs, jobId: vj, videoUrl: vu } = res.data;
 
         if (vs === "RENDERED" && vu) {
-          setStatus("rendered");
-          setVideoUrl(vu);
-          setGeneratedAt(vd);
+          showVideo(res.data);
           if (storageKey) localStorage.removeItem(storageKey);
           return;
         }
@@ -88,13 +168,7 @@ export default function HomepageVideoSection({ auditId }) {
         try {
           const jr = await pollJobStatus(stored);
           if (jr?.success && jr?.data) {
-            const { status: js, result_data } = jr.data;
-            if (js === "completed" && result_data?.videoUrl) {
-              setStatus("rendered");
-              setVideoUrl(result_data.videoUrl);
-              if (storageKey) localStorage.removeItem(storageKey);
-              return;
-            }
+            const { status: js } = jr.data;
             if (["pending", "processing", "retrying"].includes(js)) {
               setJobId(stored);
               setStatus("processing");
@@ -123,15 +197,13 @@ export default function HomepageVideoSection({ auditId }) {
     pollingRef.current = setInterval(async () => {
       // Primary: check the audit's video status (always public, no auth needed)
       try {
-        const auditRes = await apiService.getHomepageAuditVideoStatus(auditId);
+        const auditRes = await apiService.getHomepageAuditVideoStatus(auditId, auditKey);
         if (auditRes?.success && auditRes?.data) {
-          const { status: vs, videoUrl: vu, generatedAt: vd } = auditRes.data;
+          const { status: vs, videoUrl: vu } = auditRes.data;
           if (vs === "RENDERED" && vu) {
             clearInterval(pollingRef.current);
             pollingRef.current = null;
-            setStatus("rendered");
-            setVideoUrl(vu);
-            setGeneratedAt(vd);
+            showVideo(auditRes.data);
             setProgress(100);
             if (storageKey) localStorage.removeItem(storageKey);
             return;
@@ -154,19 +226,13 @@ export default function HomepageVideoSection({ auditId }) {
       try {
         const jr = await pollJobStatus(jId);
         if (!jr?.success || !jr?.data) return;
-        const { status: js, progress: jp = 0, currentStep: jStep = "", result_data } = jr.data;
+        const { status: js, progress: jp = 0, currentStep: jStep = "" } = jr.data;
 
         setProgress(Math.max(0, Math.min(100, jp)));
         if (jStep) setCurrentStep(jStep);
 
-        if (js === "completed" && result_data?.videoUrl) {
-          clearInterval(pollingRef.current);
-          pollingRef.current = null;
-          setStatus("rendered");
-          setVideoUrl(result_data.videoUrl);
-          setProgress(100);
-          if (storageKey) localStorage.removeItem(storageKey);
-        } else if (js === "failed") {
+        // The finished video itself comes from the audit status above, never from the job.
+        if (js === "failed") {
           clearInterval(pollingRef.current);
           pollingRef.current = null;
           setStatus("failed");
@@ -181,7 +247,7 @@ export default function HomepageVideoSection({ auditId }) {
 
   // ── actions ──────────────────────────────────────────────────────────────
   async function handleGenerate() {
-    if (!auditId) return;
+    if (!auditId || !auditKey) return;
     setStatus("pending");
     setError("");
     setProgress(0);
@@ -189,15 +255,14 @@ export default function HomepageVideoSection({ auditId }) {
     if (pollingRef.current) clearInterval(pollingRef.current);
 
     try {
-      const res = await apiService.generateHomepageAuditVideo(auditId);
+      const res = await apiService.generateHomepageAuditVideo(auditId, auditKey);
 
       if (!res?.success) throw new Error(res?.message || "Server error");
 
       const { status: vs, jobId: vj, videoUrl: vu } = res.data ?? {};
 
       if (vs === "RENDERED" && vu) {
-        setStatus("rendered");
-        setVideoUrl(vu);
+        showVideo(res.data);
         if (storageKey) localStorage.removeItem(storageKey);
         return;
       }
@@ -228,8 +293,8 @@ export default function HomepageVideoSection({ auditId }) {
   }
 
   function handleCopyLink() {
-    if (!videoUrl) return;
-    navigator.clipboard.writeText(videoUrl).then(() => {
+    if (!shareUrl) return;
+    navigator.clipboard.writeText(shareUrl).then(() => {
       setCopySuccess(true);
       setTimeout(() => setCopySuccess(false), 2000);
     });
@@ -239,7 +304,12 @@ export default function HomepageVideoSection({ auditId }) {
     if (!videoUrl) return;
     setDownload(true);
     try {
-      const response = await fetch(videoUrl);
+      let response = await fetch(videoUrl);
+      if (response.status === 403) {
+        const fresh = await refreshExpiredLink();
+        if (fresh) response = await fetch(fresh);
+      }
+      if (!response.ok) throw new Error("Download failed");
       const blob = await response.blob();
       const url  = window.URL.createObjectURL(blob);
       const a    = document.createElement("a");
@@ -264,7 +334,7 @@ export default function HomepageVideoSection({ auditId }) {
   }
 
   // ── guards ────────────────────────────────────────────────────────────────
-  if (!auditId) return null;
+  if (!auditId || !auditKey) return null;
   if (initializing) return (
     <div className="mt-8 bg-[#111827] border border-[#263244] rounded-[28px] p-10 animate-pulse">
       <div className="h-6 w-48 bg-slate-700 rounded" />
@@ -272,10 +342,13 @@ export default function HomepageVideoSection({ auditId }) {
     </div>
   );
 
-  const isActive = status === "pending" || status === "processing";
+  const isActive = status === "pending" || status === "processing" || waiting;
 
   // ── step labels ───────────────────────────────────────────────────────────
   const stepLabel = currentStep || (
+    waiting                 ? (auditRunning
+                                ? "Starts by itself as soon as the audit finishes…"
+                                : "Audit finished — queuing your video…") :
     status === "pending"    ? "Queued — preparing audit data…" :
     status === "processing" ? "Generating video…"              : ""
   );
@@ -326,6 +399,7 @@ export default function HomepageVideoSection({ auditId }) {
                 className="w-full"
                 style={{ maxHeight: "320px", display: "block" }}
                 src={videoUrl}
+                onError={refreshExpiredLink}
                 preload="metadata"
               >
                 Your browser does not support the video tag.
@@ -352,6 +426,7 @@ export default function HomepageVideoSection({ auditId }) {
 
               <button
                 onClick={handleCopyLink}
+                title="Anyone with this link can watch the video for 7 days"
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-white transition-colors"
                 style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
               >
@@ -407,8 +482,8 @@ export default function HomepageVideoSection({ auditId }) {
                   </div>
 
                   <p className="text-slate-400 text-sm leading-relaxed max-w-[560px]">
-                    Generate a narrated AI-powered video summary of this homepage audit including performance,
-                    accessibility, SEO, AI visibility, technical health, and key recommendations.
+                    A video summary of this homepage audit: SEO, AI visibility, technical health, accessibility and
+                    key recommendations. It is made automatically when the audit finishes.
                   </p>
 
                   <div className="flex flex-wrap items-center gap-4 mt-3">
@@ -429,7 +504,7 @@ export default function HomepageVideoSection({ auditId }) {
 
               {/* right: CTA button */}
               <div className="flex-shrink-0 self-start lg:self-center">
-                {status === "idle" && (
+                {status === "idle" && !waiting && (
                   <button
                     onClick={handleGenerate}
                     className="flex items-center gap-2.5 px-7 py-3.5 rounded-xl font-semibold text-sm text-white transition-all duration-200 hover:opacity-90 hover:scale-[1.02]"
@@ -449,7 +524,7 @@ export default function HomepageVideoSection({ auditId }) {
                     style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
                   >
                     <span className="inline-block w-4 h-4 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-                    Generating Video…{progress > 0 ? ` ${progress}%` : ""}
+                    {waiting ? "Preparing Video…" : `Generating Video…${progress > 0 ? ` ${progress}%` : ""}`}
                   </button>
                 )}
 
@@ -477,7 +552,7 @@ export default function HomepageVideoSection({ auditId }) {
                 <div className="flex items-center gap-3 mb-3">
                   <span className="inline-block w-4 h-4 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin flex-shrink-0" />
                   <p className="text-sm font-semibold text-cyan-400">
-                    Narrated Video is being generated…
+                    {waiting ? "Your video report is being prepared…" : "Narrated Video is being generated…"}
                   </p>
                 </div>
 
@@ -511,7 +586,7 @@ export default function HomepageVideoSection({ auditId }) {
                 </div>
 
                 <div className="mt-3 pl-7 text-[11px] text-slate-600 font-mono truncate">
-                  {jobId ? `Job: ${jobId}` : "Initializing job…"}
+                  {jobId ? `Job: ${jobId}` : waiting ? "Waiting for the audit to finish…" : "Initializing job…"}
                 </div>
               </div>
             )}

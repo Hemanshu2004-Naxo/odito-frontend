@@ -4,15 +4,25 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/**
+ * Tables from the odito.ai design reference.
+ * Default = a section table: #FAFAFC header row, 11px / 800 uppercase labels,
+ * 13px rows split by 1px lines, 18px side padding.
+ * `dense` = the compact in-card table (no header tint, 4px side padding,
+ * 11px row padding, lighter #F0F1F5 row lines).
+ *
+ * @param {React.ComponentProps<"table"> & { dense?: boolean }} props
+ */
 function Table({
   className,
+  dense = false,
   ...props
 }) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div data-slot="table-container" data-dense={dense ? "" : undefined} className="group/table relative w-full overflow-x-auto">
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full caption-bottom text-[13px] text-foreground", className)}
         {...props} />
     </div>
   );
@@ -25,7 +35,7 @@ function TableHeader({
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      className={cn("bg-surface-subtle group-data-[dense]/table:bg-transparent [&_tr]:border-b [&_tr]:border-line [&_tr:hover]:bg-transparent", className)}
       {...props} />
   );
 }
@@ -49,7 +59,7 @@ function TableFooter({
   return (
     <tfoot
       data-slot="table-footer"
-      className={cn("bg-muted/50 border-t font-medium [&>tr]:last:border-b-0", className)}
+      className={cn("bg-surface-subtle border-t border-line font-bold [&>tr]:last:border-b-0", className)}
       {...props} />
   );
 }
@@ -62,7 +72,7 @@ function TableRow({
     <tr
       data-slot="table-row"
       className={cn(
-        "hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors",
+        "hover:bg-row-hover data-[state=selected]:bg-nav-hover border-b border-line group-data-[dense]/table:border-line-row transition-colors duration-150",
         className
       )}
       {...props} />
@@ -77,7 +87,7 @@ function TableHead({
     <th
       data-slot="table-head"
       className={cn(
-        "text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "text-text-faint h-auto px-[9px] py-2.5 first:pl-[18px] last:pr-[18px] text-left align-middle text-[11px] font-extrabold uppercase tracking-[0.05em] whitespace-nowrap group-data-[dense]/table:font-bold group-data-[dense]/table:py-2 group-data-[dense]/table:first:pl-1 group-data-[dense]/table:last:pr-1 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className
       )}
       {...props} />
@@ -92,7 +102,7 @@ function TableCell({
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "px-[9px] py-3 first:pl-[18px] last:pr-[18px] align-middle whitespace-nowrap group-data-[dense]/table:py-[11px] group-data-[dense]/table:first:pl-1 group-data-[dense]/table:last:pr-1 [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className
       )}
       {...props} />

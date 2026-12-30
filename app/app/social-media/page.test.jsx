@@ -5,6 +5,7 @@ import { screen, waitFor, within, fireEvent } from '@testing-library/react'
 import {
   renderWithClient, publication, installPublicationsApi, statusResponse, ACTIVE_FACEBOOK, ACTIVE_INSTAGRAM, EXPIRED, NOT_CONNECTED_IG, apiError, strategyResponse, strategyDoc, generationDoc,
 } from '@/test-utils/socialMediaAI'
+import { withPageHeader } from '@/test-utils/pageHeader'
 
 const api = vi.hoisted(() => ({ getSocialAccountsStatus: vi.fn(), getSocialPublications: vi.fn(), getSocialApprovalSummary: vi.fn(), getSocialAIStrategy: vi.fn(), getSocialAIStrategyStatus: vi.fn() }))
 vi.mock('@/lib/apiService', () => ({ default: api }))
@@ -26,7 +27,8 @@ beforeEach(() => {
   api.getSocialApprovalSummary.mockResolvedValue({ success: true, data: { summary: { contentReview: 0, designReview: 0, awaitingDesignSubmission: 0, readyToSchedule: 0, needsChanges: 0 } } })
 })
 
-const renderPage = () => renderWithClient(<SocialMediaOverviewPage />)
+// The connection chips and Analytics sit in the dashboard header (usePageHeader), rendered here by the probe.
+const renderPage = () => renderWithClient(withPageHeader(<SocialMediaOverviewPage />))
 const value = (id) => screen.getByTestId(`stat-${id}-value`)
 
 describe('Overview — real counters, connections and posts', () => {
@@ -141,6 +143,27 @@ describe('Overview — real counters, connections and posts', () => {
     expect(screen.getByTestId('overview-facebook-pill')).not.toHaveTextContent(/^.*\bConnected\b/)
   })
 
+  it('nothing connected: a "connect your social accounts first" card links to Connect accounts', async () => {
+    api.getSocialAccountsStatus.mockResolvedValue(statusResponse({ facebook: { connected: false }, instagram: NOT_CONNECTED_IG }))
+    installPublicationsApi(api, [])
+    renderPage()
+    expect(await screen.findByTestId('connect-accounts-card')).toHaveTextContent('Connect your social accounts first')
+    expect(screen.getByTestId('connect-accounts-link')).toHaveAttribute('href', '/app/social-media/connect-accounts')
+  })
+
+  it('one platform missing or expired: the card names it; both connected: no card', async () => {
+    api.getSocialAccountsStatus.mockResolvedValue(statusResponse({ facebook: ACTIVE_FACEBOOK, instagram: EXPIRED('acme_ig') }))
+    installPublicationsApi(api, [])
+    const { unmount } = renderPage()
+    expect(await screen.findByTestId('connect-accounts-card')).toHaveTextContent('Instagram needs to be reconnected')
+    expect(screen.getByTestId('connect-accounts-link')).toHaveTextContent('Reconnect')
+    unmount()
+    api.getSocialAccountsStatus.mockResolvedValue(statusResponse({ facebook: ACTIVE_FACEBOOK, instagram: ACTIVE_INSTAGRAM }))
+    renderPage()
+    await waitFor(() => expect(screen.getByTestId('overview-instagram-pill')).toHaveAttribute('data-state', 'connected'))
+    expect(screen.queryByTestId('connect-accounts-card')).toBeNull()
+  })
+
   it('with no project: an empty state and no requests', () => {
     project = null
     renderPage()
@@ -158,7 +181,7 @@ describe('Overview — real counters, connections and posts', () => {
 })
 
 describe('Overview — strategy cards use the REAL AI strategy', () => {
-  it('READY: the strategy card shows the real primary goal, summary and content mix; the insight card shows the first real recommendation', async () => {
+  it('READY: the strategy card shows the real primary goal, summary, content mix and the first real recommendation', async () => {
     installPublicationsApi(api, [])
     api.getSocialAIStrategy.mockResolvedValue(strategyResponse({ status: 'ready', strategy: strategyDoc() }))
     renderPage()
@@ -183,7 +206,8 @@ describe('Overview — strategy cards use the REAL AI strategy', () => {
     installPublicationsApi(api, [])
     renderPage()
     expect(await screen.findByTestId('overview-strategy-empty')).toHaveTextContent('No AI strategy yet')
-    for (const link of screen.getAllByRole('link', { name: 'Create strategy' })) expect(link).toHaveAttribute('href', '/app/social-media/ai-strategy')
+    expect(screen.getAllByTestId('overview-strategy-empty')).toHaveLength(1) // ONE empty state (the separate insight card repeated it)
+    expect(screen.getByRole('link', { name: /Create strategy/ })).toHaveAttribute('href', '/app/social-media/ai-strategy')
     expect(screen.getByTestId('overview-insight-body')).toHaveTextContent('Generate an AI strategy')
     const text = document.body.textContent
     for (const dummy of [/Build trust before asking for the sale/, /3\.2x/, /Simon Sinek/, /Brand awareness/, /Sapphire/i]) expect(text).not.toMatch(dummy)

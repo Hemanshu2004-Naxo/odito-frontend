@@ -194,13 +194,27 @@ export const EMPTY_EDITABLE_PROFILE = {
   audience: { primary: null, secondary: [] },
   toneOfVoice: { primary: null, secondary: [] },
   goals: [], uniqueSellingPoints: [], offers: [], competitors: [],
-  brand: { ...EMPTY_RESOLVED_BRAND, logo: null },
+  brand: { ...EMPTY_RESOLVED_BRAND, voiceNotes: null, whyChooseUs: null, aiNotes: null, logo: null },
   prohibitedPhrases: [], contentPillars: [], additionalInstructions: '',
   overrides: {
     businessName: null, description: null, category: null, secondaryCategories: null, phone: null, website: null, address: null,
-    city: null, region: null, country: null, postalCode: null, serviceArea: null,
+    city: null, region: null, country: null, postalCode: null, serviceArea: null, location: null,
   },
   updatedAt: null,
+}
+
+/** Mirrors the backend's brandKitMerge.mergedBrandText: a saved merged field, or the older fields combined (no repeats). */
+export function brandTextOf(e) {
+  const b = e.brand || {}
+  const NL = '\n'
+  const lines = (list) => { const seen = new Set(); const out = []; for (const raw of list) for (const part of String(raw ?? '').split(NL)) { const l = part.trim(); if (l && !seen.has(l.toLowerCase())) { seen.add(l.toLowerCase()); out.push(l) } } return out }
+  const words = lines(b.preferredWords || [])
+  const legacy = {
+    voiceNotes: lines([b.voice || '', ...(e.toneOfVoice?.secondary || []), ...(b.personality || [])]).join(NL),
+    whyChooseUs: lines([...(e.uniqueSellingPoints || []), ...(b.keyMessages || [])]).join(NL),
+    aiNotes: lines([e.additionalInstructions || '', b.additionalInstructions || '', words.length ? `Preferred words: ${words.join(', ')}` : '']).join(NL),
+  }
+  return Object.fromEntries(Object.keys(legacy).map((k) => [k, typeof b[k] === 'string' ? { text: b[k], saved: true } : { text: legacy[k], saved: false }]))
 }
 
 /** A product exactly as GET /social/products returns it (the PUBLIC shape: no storage key, no user ids). */
@@ -236,6 +250,8 @@ export function businessProfileData({ google = true, editable = {}, business = {
         address: google ? fact('1 Main Street') : NA(), city: fact('Pune', 'verified_business'), region: fact('Maharashtra', 'verified_business'),
         postalCode: fact(null, 'unavailable', null, 'not_stored'), country: fact('India', 'verified_business'), countryCode: fact('IN', 'verified_business'),
         latitude: NA(), longitude: NA(),
+        // what the resolver gives Social AI as one line: the address if known, else city, region, country
+        place: google ? fact('1 Main Street') : fact('Pune, Maharashtra, India', 'verified_business'),
       },
       businessModel: NA(), serviceArea: NA(), hours: { regular: google ? fact([{ openDay: 'MONDAY' }, { openDay: 'TUESDAY' }]) : NA(), special: NA() },
       mapsUri: NA(), reviewUri: NA(), rating: google ? fact(4.6) : NA(), reviewCount: google ? fact(120) : NA(),
@@ -243,7 +259,14 @@ export function businessProfileData({ google = true, editable = {}, business = {
     },
     media: { logo: fact('https://acme.example/logo.png', 'website_extraction', null, 'website_logo'), cover: NA(), photos: NA(), googleUrlsMayExpire: true, ...media },
     social: { facebook: { connected: false }, instagram: { connected: false } },
-    strategy: {},
+    // like the resolver: the strategy block is the user's own fields, read from the editable profile
+    strategy: (() => {
+      const e = { ...EMPTY_EDITABLE_PROFILE, ...editable }
+      return {
+        audience: e.audience, toneOfVoice: e.toneOfVoice, goals: e.goals, uniqueSellingPoints: e.uniqueSellingPoints, offers: e.offers, competitors: e.competitors,
+        contentPillars: e.contentPillars, prohibitedPhrases: e.prohibitedPhrases, additionalInstructions: e.additionalInstructions,
+      }
+    })(),
     brand: brand || EMPTY_RESOLVED_BRAND,
     services: services || [],
     products: products || [],
@@ -257,7 +280,8 @@ export function businessProfileData({ google = true, editable = {}, business = {
     success: true,
     data: {
       resolvedProfile: profile,
-      editableProfile: { ...EMPTY_EDITABLE_PROFILE, ...editable },
+      editableProfile: (() => { const e = { ...EMPTY_EDITABLE_PROFILE, ...editable, brand: { ...EMPTY_EDITABLE_PROFILE.brand, ...(editable.brand || {}) } }; return { ...e, brandText: brandTextOf(e) } })(),
+      designFonts: { families: ['Poppins', 'Montserrat', 'Inter', 'Manrope', 'Sora', 'Open Sans', 'DM Sans'], default: 'Poppins' },
       googleStatus: google
         ? { connected: true, connectionStatus: 'active', serviceEnabled: true, locationSelected: true, hasSyncedData: true, dataMatchesSelectedLocation: true, googleEmail: 'owner@example.com', lastSyncAt: '2026-10-08T10:00:00.000Z', ...googleStatus }
         : { connected: false, connectionStatus: 'not_connected', serviceEnabled: false, locationSelected: false, hasSyncedData: false, dataMatchesSelectedLocation: null, googleEmail: null, lastSyncAt: null, ...googleStatus },

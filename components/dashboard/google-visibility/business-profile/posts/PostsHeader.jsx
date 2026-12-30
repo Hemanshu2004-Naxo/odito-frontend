@@ -1,62 +1,48 @@
 "use client"
 
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { Loader2, Plus, RefreshCw } from 'lucide-react'
+import { usePageHeader } from '@/components/layout/page-header-context'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Plus, RefreshCw, Loader2, Sparkles, Building2 } from 'lucide-react'
+import { formatRelativeTime } from '@/lib/formatRelativeTime'
 
-export default function PostsHeader({
-  businessName,
-  lastSyncedAt,
-  syncing,
-  onSync,
-  onCreatePost
-}) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
-      <div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight">Google Business Profile Posts</h1>
-          <Badge variant="outline" className="text-xs font-normal">
-            Updates & Announcements
-          </Badge>
-        </div>
-        <p className="text-muted-foreground mt-1 max-w-xl text-sm">
-          Publish manual updates, announcements, events, and offers directly to your Google Business Profile listing and track their engagement performance.
-        </p>
+/**
+ * Posts' header (design reference "Google data — Posts"), rendered by the shell: "Dashboard / SEO / Google data", the title, a line about where
+ * posts show, and the actions: Sync posts (kept: it pulls the latest views and clicks from Google) and the mint "+ New post". Renders nothing
+ * itself. Click handlers go through a ref so a new function from the page on every render does not rebuild the header (that would loop).
+ */
+export default function PostsHeader({ businessName, lastSyncedAt, syncing, onSync, onCreatePost }) {
+  const handlers = useRef({ onSync, onCreatePost })
+  useEffect(() => { handlers.current = { onSync, onCreatePost } })
+  const sync = useCallback(() => handlers.current.onSync?.(), [])
+  const create = useCallback(() => handlers.current.onCreatePost?.(), [])
+  const hasPage = Boolean(onSync || onCreatePost)
 
-        {businessName && (
-          <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <Building2 className="h-3.5 w-3.5 text-primary" />
-            <span className="font-medium text-foreground">{businessName}</span>
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2.5">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onSync}
-          disabled={syncing}
-          className="gap-2"
-        >
-          {syncing ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
-          )}
-          {syncing ? 'Syncing…' : 'Sync Posts'}
+  const header = useMemo(() => ({
+    title: 'Posts',
+    breadcrumb: [{ label: 'Dashboard', href: '/app/dashboard' }, { label: 'SEO' }, { label: 'Google data', href: '/app/google-visibility/search-console' }],
+    meta: (
+      <span className="block text-right text-[12px] leading-[1.5] text-text-faint" data-testid="ps-meta">
+        <span className="block">Posts on your Google profile{businessName ? <> · <strong className="text-foreground">{businessName}</strong></> : null}</span>
+        <span className="block">
+          Shown in Search and Maps
+          {lastSyncedAt ? <span data-testid="ps-synced"> · synced {formatRelativeTime(lastSyncedAt)}</span> : null}
+        </span>
+      </span>
+    ),
+    actions: hasPage ? (
+      <>
+        <Button type="button" variant="outline" onClick={sync} disabled={syncing} data-testid="ps-sync">
+          {syncing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
+          {syncing ? 'Syncing…' : 'Sync posts'}
         </Button>
-
-        <Button
-          size="sm"
-          onClick={onCreatePost}
-          className="gap-2 shadow-sm"
-        >
-          <Plus className="h-4 w-4" />
-          Create Post
+        <Button type="button" variant="accent" onClick={create} data-testid="ps-new">
+          <Plus className="size-4" aria-hidden /> New post
         </Button>
-      </div>
-    </div>
-  )
+      </>
+    ) : null,
+  }), [businessName, lastSyncedAt, syncing, hasPage, sync, create])
+
+  usePageHeader(header)
+  return null
 }

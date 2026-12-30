@@ -39,6 +39,10 @@ function ReviewCard({ review, onReply }) {
           <img
             src={review.reviewer_photo_url}
             alt=""
+            width={40}
+            height={40}
+            loading="lazy"
+            decoding="async"
             className="h-10 w-10 rounded-full shrink-0 object-cover"
             referrerPolicy="no-referrer"
           />

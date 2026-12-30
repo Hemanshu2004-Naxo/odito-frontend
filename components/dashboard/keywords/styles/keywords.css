@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap');
-
 /* Scoped to keyword dashboard only */
 .keyword-dashboard {
   --bg: var(--color-bg-base);
@@ -18,10 +16,7 @@
   --red: var(--color-status-error);
   --grad1: linear-gradient(135deg, var(--color-brand-violet), var(--color-brand-cyan));
   --font-display: var(--font-metric, 'Inter', sans-serif);
-  --font-body: 'DM Sans', sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-body);
+  /* Background, text colour and font come from the page (reference tokens, Manrope); only the legacy variables above remain. */
   min-width: 0;
 }
 
@@ -100,7 +95,7 @@
   cursor: pointer;
   transition: all 0.2s;
   color: var(--text3);
-  font-family: var(--font-body);
+  font-family: inherit;
   letter-spacing: 0.05em;
   white-space: nowrap;
 }
@@ -236,15 +231,17 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.kw-table { min-width: 986px; }
+.kw-table { min-width: 1060px; }
 
 .kw-grid {
   display: grid;
-  grid-template-columns: 36px minmax(110px, 1fr) 80px 96px 80px 76px 90px 90px 80px 76px 80px 60px;
+  /* Keyword | Position | Maps | Trend | Last Scan | Prev Week | Prev Month | Best | Benchmark | Status | Actions (one position since 2026-12-04) */
+  grid-template-columns: minmax(150px, 1fr) 112px 58px 84px 84px 92px 92px 52px 76px 100px 66px;
+  gap: 8px;
 }
 
-.kw-grid--row { padding: 12px 16px; align-items: center; }
-.kw-grid--head { padding: 8px 16px; }
+.kw-grid--row { padding: 11px 14px; align-items: center; }
+.kw-grid--head { padding: 10px 14px; }
 
 .kw-c-name { min-width: 0; overflow-wrap: anywhere; }
 .kw-idx-inline { display: none; }
@@ -258,11 +255,59 @@
 
 .kw-actions-row { display: flex; gap: 4px; }
 
+/* Status and the actions column stay in view at the right edge while the wide table scrolls sideways (Retry / Re-scan / Delete are
+   otherwise scrolled out of sight); the other columns slide underneath them. Status sits just left of the actions column. */
+@container main (min-width: 980px) {
+  .kw-grid > .kw-c-actions,
+  .kw-grid--head > div:last-child,
+  .kw-grid > .kw-c-m:nth-last-child(2),
+  .kw-grid--head > div:nth-last-child(2) {
+    position: sticky;
+    z-index: 2;
+    background: var(--card);
+  }
+  .kw-grid > .kw-c-actions,
+  .kw-grid--head > div:last-child { right: 0; }
+  .kw-grid > .kw-c-m:nth-last-child(2),
+  .kw-grid--head > div:nth-last-child(2) { right: 74px; box-shadow: -10px 0 8px -8px rgba(11, 30, 75, 0.12); }
+  .kw-grid--head > div:last-child,
+  .kw-grid--head > div:nth-last-child(2) { background: var(--surface-subtle); }
+}
+
 .kw-expand {
-  padding: 0 16px 12px 52px;
-  display: flex;
-  flex-direction: column;
+  /* The details panel pads itself (and is fluid inside the table width, so nothing scrolls sideways). */
+  padding: 0;
+  min-width: 0;
+  background: var(--row-hover);
+}
+
+/* The keyword name is the expand control: a chevron + the name, one big click target. */
+.kw-name-toggle {
+  display: inline-flex;
+  align-items: flex-start;
   gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.kw-name-toggle:hover span { text-decoration: underline; text-underline-offset: 2px; }
+.kw-name-toggle:focus-visible { outline: 2px solid var(--cyan, currentColor); outline-offset: 2px; border-radius: 4px; }
+.kw-name-chevron {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  flex-shrink: 0;
+  color: var(--text3);
+  transition: transform 0.15s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kw-name-chevron { transition: none; }
 }
 
 .kw-ru-link {
@@ -296,9 +341,6 @@
     gap: 12px 10px;
     padding: 14px;
   }
-
-  .kw-c-idx { display: none; }
-  .kw-idx-inline { display: inline; margin-right: 6px; color: var(--text3); font-weight: 400; }
 
   .kw-c-name { grid-column: 1 / -1; }
   .kw-c-name > div:first-child { font-size: 14px; line-height: 1.4; }
@@ -335,7 +377,8 @@
     min-height: 40px;
   }
 
-  .kw-expand { padding: 0 14px 14px; }
+  .kw-name-toggle { min-height: 40px; align-items: center; }
+  .kw-name-chevron { margin-top: 0; }
   .kw-ru-link { white-space: normal; overflow-wrap: anywhere; }
 }
 

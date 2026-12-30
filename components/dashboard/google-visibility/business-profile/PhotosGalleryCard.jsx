@@ -90,6 +90,7 @@ export default function PhotosGalleryCard({ data, loading, category, onCategoryC
                     alt={item.description || item.category}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-muted-foreground">

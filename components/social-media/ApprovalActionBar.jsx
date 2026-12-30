@@ -2,8 +2,8 @@
 
 import { ArrowRight, Check, Loader2 } from 'lucide-react'
 
-const PRIMARY = 'inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700 active:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60'
-const SECONDARY = 'inline-flex items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800 shadow-sm transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60'
+const PRIMARY = 'inline-flex items-center justify-center gap-2 rounded-control bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60'
+const SECONDARY = 'inline-flex items-center justify-center gap-2 rounded-control border border-line bg-card px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-line-hover hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60'
 
 function Primary({ onClick, disabled, pending, pendingLabel, children, title, testId }) {
   return (
@@ -34,7 +34,7 @@ export function ApprovalActionBar({ post, pendingAction = null, unsaved = false,
   if (post.canSubmitContent) {
     status = 'This draft has not been submitted for approval.'
     actions = (
-      <Primary testId="action-submit-content" onClick={onSubmitContent} disabled={unsaved} title={unsavedHint} pending={pendingAction === 'submit-content'} pendingLabel="Submitting…">
+      <Primary testId="action-submit-content" onClick={onSubmitContent} disabled={unsaved || busy} title={unsavedHint} pending={pendingAction === 'submit-content'} pendingLabel="Submitting…">
         Submit for review
       </Primary>
     )
@@ -43,15 +43,23 @@ export function ApprovalActionBar({ post, pendingAction = null, unsaved = false,
     actions = (
       <>
         <button type="button" data-testid="action-request-content-changes" onClick={() => onRequestChanges('content')} disabled={busy} className={SECONDARY}>Request changes</button>
-        <Primary testId="action-approve-content" onClick={onApproveContent} disabled={unsaved} title={unsavedHint} pending={pendingAction === 'approve-content'} pendingLabel="Approving…">
+        <Primary testId="action-approve-content" onClick={onApproveContent} disabled={unsaved || busy} title={unsavedHint} pending={pendingAction === 'approve-content'} pendingLabel="Approving…">
           Approve content
         </Primary>
       </>
     )
+  } else if (post.canSubmitDesign && post.media.length === 0 && post.platform !== 'instagram') {
+    // a text post approved before text posts skipped the design step: there is no design, so this completes the approval
+    status = 'Content is approved. This is a text post, so there is no design to review.'
+    actions = (
+      <Primary testId="action-submit-design" onClick={onSubmitDesign} disabled={busy} pending={pendingAction === 'submit-design'} pendingLabel="Finishing…">
+        Finish approval
+      </Primary>
+    )
   } else if (post.canSubmitDesign) {
     status = 'Content is approved. Submit the design for approval next.'
     actions = (
-      <Primary testId="action-submit-design" onClick={onSubmitDesign} pending={pendingAction === 'submit-design'} pendingLabel="Submitting…">
+      <Primary testId="action-submit-design" onClick={onSubmitDesign} disabled={busy} pending={pendingAction === 'submit-design'} pendingLabel="Submitting…">
         Submit design for review
       </Primary>
     )
@@ -75,14 +83,14 @@ export function ApprovalActionBar({ post, pendingAction = null, unsaved = false,
   } else if (post.scheduleBlocked) {
     status = post.scheduleBlocked
     actions = (
-      <span data-testid="schedule-blocked" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-500">
+      <span data-testid="schedule-blocked" className="inline-flex items-center gap-2 rounded-control border border-line bg-surface-subtle px-4 py-2.5 text-sm font-semibold text-text-faint">
         Can&apos;t schedule yet
       </span>
     )
   } else if (a.state === 'design_approved') {
     status = post.status === 'scheduled' ? 'Fully approved and scheduled.' : 'Fully approved.'
     actions = (
-      <span className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm">
+      <span className="inline-flex items-center gap-2 rounded-control bg-good px-5 py-2.5 text-sm font-semibold text-white ">
         <Check className="h-4 w-4" />
         Approved
       </span>
@@ -92,8 +100,8 @@ export function ApprovalActionBar({ post, pendingAction = null, unsaved = false,
   if (!status) return null
 
   return (
-    <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="approval-action-bar">
-      <p className="text-sm text-slate-500">{status}</p>
+    <div className="flex flex-col items-stretch gap-3 rounded-card border border-line bg-card px-[18px] py-3.5 sm:flex-row sm:items-center sm:justify-between" data-testid="approval-action-bar">
+      <p className="text-sm font-semibold text-text-soft">{status}</p>
       <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center">{actions}</div>
     </div>
   )

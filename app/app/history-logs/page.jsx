@@ -103,7 +103,7 @@ function DeleteTaskDialog({ task, isDeleting, onConfirm, onCancel }) {
 
         {/* Description */}
         <p style={{ fontSize: 13, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 8 }}>
-          This action cannot be undone.
+          You&apos;ll have 5 seconds to undo.
         </p>
         <p style={{ fontSize: 13, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 24 }}>
           The task, verification history, and associated optimization tracking data will be permanently removed.
@@ -331,16 +331,11 @@ export default function OptimizationCenterPage() {
     setToast({ message, type })
   }, [])
 
-  const handleDeleteConfirm = async () => {
+  // Optimistic (useDeleteTask): the row goes at once behind an Undo toast; a refusal brings it back with a Retry toast.
+  const handleDeleteConfirm = () => {
     if (!confirmTask) return
-    try {
-      await deleteTask.mutateAsync(confirmTask._id)
-      setConfirmTask(null)
-      showToast('Task deleted successfully')
-    } catch {
-      setConfirmTask(null)
-      showToast('Unable to delete task. Please try again.', 'error')
-    }
+    deleteTask.mutate(confirmTask._id)
+    setConfirmTask(null)
   }
 
   // A bulk batch is "in flight" from the click until the controller reports a

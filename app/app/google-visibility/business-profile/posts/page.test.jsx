@@ -1,7 +1,8 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent } from '@testing-library/react'
+import { PageHeaderProvider, usePageHeaderConfig } from '@/components/layout/page-header-context'
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...p }) => <a href={href} {...p}>{children}</a>
@@ -31,6 +32,21 @@ const hooks = vi.hoisted(() => ({
 vi.mock('@/hooks/useDashboardQueries', () => hooks)
 
 import BusinessProfilePostsPage from './page'
+
+// The page's title, meta line and actions (Sync posts, New post) are handed to the shell through usePageHeader, so render
+// the page inside a provider with a tiny stand-in for the shell header.
+function ShellHeader() {
+  const cfg = usePageHeaderConfig()
+  if (!cfg) return null
+  return (
+    <header>
+      <h1>{cfg.title}</h1>
+      <div>{cfg.meta}</div>
+      <div>{cfg.actions}</div>
+    </header>
+  )
+}
+const render = (ui) => rtlRender(<PageHeaderProvider><ShellHeader />{ui}</PageHeaderProvider>)
 
 const connectedStatus = {
   data: { data: { connected: true, serviceEnabled: true, lastSyncAt: '2026-10-06T12:00:00Z' } },
@@ -97,19 +113,19 @@ describe('Business Profile Posts Page', () => {
   it('renders page header and business name when connected', () => {
     render(<BusinessProfilePostsPage />)
 
-    expect(screen.getByText('Google Business Profile Posts')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Posts' })).toBeInTheDocument()
     expect(screen.getByText('Odito Coffee Roasters')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /create post/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /new post/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /sync posts/i })).toBeInTheDocument()
   })
 
   it('displays KPI cards with correct metric values', () => {
     render(<BusinessProfilePostsPage />)
 
-    expect(screen.getByText('Total Posts')).toBeInTheDocument()
-    expect(screen.getByText('Live Posts')).toBeInTheDocument()
-    expect(screen.getByText('Search Views')).toBeInTheDocument()
-    expect(screen.getByText('Action Clicks')).toBeInTheDocument()
+    expect(screen.getByText('Total posts')).toBeInTheDocument()
+    expect(screen.getByText('Live posts')).toBeInTheDocument()
+    expect(screen.getByText('Post views')).toBeInTheDocument()
+    expect(screen.getByText('Clicks from posts')).toBeInTheDocument()
     expect(screen.getAllByText('250')[0]).toBeInTheDocument()
     expect(screen.getAllByText('35')[0]).toBeInTheDocument()
   })
@@ -118,8 +134,8 @@ describe('Business Profile Posts Page', () => {
     render(<BusinessProfilePostsPage />)
 
     expect(screen.getByText(/Exciting news: we have launched our new seasonal menu!/i)).toBeInTheDocument()
-    expect(screen.getByText("What's New")).toBeInTheDocument()
-    expect(screen.getByText('Live')).toBeInTheDocument()
+    expect(screen.getByText('Update')).toBeInTheDocument()
+    expect(screen.getAllByText('Live').length).toBeGreaterThan(0)
   })
 
   it('renders empty state when there are no posts yet', () => {
@@ -154,7 +170,7 @@ describe('Business Profile Posts Page', () => {
   it('opens create post dialog when Create Post button is clicked', () => {
     render(<BusinessProfilePostsPage />)
 
-    const createBtn = screen.getByRole('button', { name: /create post/i })
+    const createBtn = screen.getByRole('button', { name: /new post/i })
     fireEvent.click(createBtn)
 
     expect(screen.getByRole('heading', { name: /create google business post/i })).toBeInTheDocument()

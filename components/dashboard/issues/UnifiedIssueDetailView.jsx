@@ -460,8 +460,13 @@ export default function UnifiedIssueDetailView({
     pages_affected: issue.pages_affected,
     pages:          issue.pages_affected,
 
-    impact:            issue.impact_score ?? 5,
-    impact_percentage: issue.impact_score ?? 5,
+    // "Pages affected %" is affected / applicable pages (from the API), never the severity-based impact_score
+    // (9 / 7 / 5 / 3), which this view used to show as a percentage. null when the API has no denominator.
+    applicable_pages: issue.applicable_pages ?? null,
+    affected_percent: issue.affected_percent ?? null,
+    impact:            issue.affected_percent ?? null,
+    impact_percentage: issue.affected_percent ?? null,
+    evidence_by_url:   issue.evidence_by_url ?? null,
 
     difficulty: DIFFICULTY_MAP[issue.severity] ?? "Medium",
 

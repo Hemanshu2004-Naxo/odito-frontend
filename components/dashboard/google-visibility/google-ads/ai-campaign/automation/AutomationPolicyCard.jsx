@@ -91,7 +91,7 @@ export default function AutomationPolicyCard({ draftId, policy }) {
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
         <div className="flex items-center gap-2">
-          <Switch checked={policy.enabled} onCheckedChange={handleToggleEnabled} disabled={enabledMutation.isPending} data-testid="toggle-enabled" />
+          <Switch checked={policy.enabled} onCheckedChange={handleToggleEnabled} disabled={enabledMutation.isPending && !!enabledMutation.variables?.enabled} data-testid="toggle-enabled" />
           <span className="text-xs text-muted-foreground">{policy.enabled ? 'Running on schedule' : 'Not running'}</span>
         </div>
         <select
@@ -106,7 +106,8 @@ export default function AutomationPolicyCard({ draftId, policy }) {
         </select>
       </div>
 
-      {enabledMutation.isError && <p className="text-xs text-destructive">{friendlyErrorMessage(enabledMutation.error, 'Could not update this policy.')}</p>}
+      {/* Turning off is optimistic and its failure is a Retry toast; turning on waits and shows its error here. */}
+      {enabledMutation.isError && enabledMutation.variables?.enabled && <p className="text-xs text-destructive">{friendlyErrorMessage(enabledMutation.error, 'Could not update this policy.')}</p>}
       {modeMutation.isError && <p className="text-xs text-destructive">{friendlyErrorMessage(modeMutation.error, 'Could not change the mode.')}</p>}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
@@ -223,7 +224,7 @@ export default function AutomationPolicyCard({ draftId, policy }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this automation policy?</AlertDialogTitle>
-            <AlertDialogDescription>This cannot be undone. Nothing it already did to your campaign will be reversed.</AlertDialogDescription>
+            <AlertDialogDescription>You&apos;ll have 5 seconds to undo. Nothing it already did to your campaign will be reversed.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -231,7 +232,9 @@ export default function AutomationPolicyCard({ draftId, policy }) {
               data-testid="confirm-delete"
               onClick={(e) => {
                 e.preventDefault()
-                deleteMutation.mutate(policy._id, { onSuccess: () => setDeleteConfirmOpen(false) })
+                // Optimistic: the card goes at once; the delete is sent after the 5 s Undo toast (useDeleteAiCampaignAutomationPolicy).
+                setDeleteConfirmOpen(false)
+                deleteMutation.mutate(policy._id)
               }}
             >
               Delete

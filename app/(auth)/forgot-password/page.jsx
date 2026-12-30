@@ -1,9 +1,12 @@
 "use client";
 
+import DeferredBackground from "@/components/ui/DeferredBackground";
+import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PublicGuard } from "@/components/guards/AuthGuard";
+import { useTurnstile } from "@/components/security/useTurnstile";
 import { Zap, ShieldCheck, Shield, Mail, ArrowRight, ArrowLeft } from "lucide-react";
 
 // Left Panel Hero Component
@@ -16,11 +19,15 @@ function ForgotPasswordHero() {
       
       <div className="relative z-10">
         <div className="mb-24">
-          <img 
-            src="/logo/odito-logo-on-dark.png" 
-            alt="Odito AI" 
-            className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
-          />
+          <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="182px"
+              loading="eager"
+              className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
+            />
         </div>
         
         <div className="max-w-xl">
@@ -67,10 +74,13 @@ function ForgotPasswordHero() {
       
       {/* Absolute Image Overlay (Subtle) */}
       <div className="absolute bottom-0 left-0 w-full h-1/2 opacity-20 pointer-events-none">
-        <img
+        <Image
           alt="Security Concept"
-          className="w-full h-full object-cover"
+          className="object-cover"
           src="https://lh3.googleusercontent.com/aida-public/AB6AXuDE0a8h8c3uig2I6oglR0JQdwN0uPy2loxDRDS6c5N_VTc77FCsHIm4QGCHBjBvxT0yh7OT2kALvfe3agV8L5m8b6ZZz4vaktOVGVAdHl3b7JIR8dXz9Pqdmcgd6jTbcNRDxGTtgnc0WeR7ASzH5zcOZDvTTsRhII0TywHxexLYQYlniE7iy6Sibz0r0MYoi1WAqJMyFjRK3gO9Jw2uYQ3dhWcLuB66JezJNRopa0axPiN1sMlaEWTGlb15uxeiyv2c2GaEKu_yCWM"
+          fill
+          sizes="50vw"
+          loading="eager"
         />
       </div>
     </section>
@@ -82,6 +92,7 @@ function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const turnstile = useTurnstile("forgot_password");
   const router = useRouter();
 
   const validateEmail = (email) => {
@@ -107,7 +118,7 @@ function ForgotPasswordForm() {
 
     try {
       const apiService = (await import("@/lib/apiService")).default;
-      await apiService.forgotPassword(email);
+      await apiService.forgotPassword(email, await turnstile.getToken());
 
       // The endpoint's response is deliberately generic (never reveals
       // whether the account exists) — so navigation always proceeds the
@@ -120,6 +131,7 @@ function ForgotPasswordForm() {
     } catch (err) {
       setError(err?.message || "Something went wrong. Please try again.");
       setIsLoading(false);
+      turnstile.reset();
     }
   };
 
@@ -129,11 +141,15 @@ function ForgotPasswordForm() {
     <section className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 bg-black">
       {/* Mobile Branding (Hidden on desktop) */}
       <div className="absolute top-8 left-8 lg:hidden">
-        <img 
-          src="/logo/odito-logo-on-dark.png" 
-          alt="Odito AI" 
-          className="h-12 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
-        />
+        <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="136px"
+              loading="eager"
+              className="h-12 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
+            />
       </div>
       
       <div className="w-full max-w-md relative">
@@ -178,6 +194,8 @@ function ForgotPasswordForm() {
                 </div>
               )}
 
+              {turnstile.widget}
+
               <button
                 type="submit"
                 disabled={!isFormValid || isLoading}
@@ -209,9 +227,15 @@ function ForgotPasswordContent() {
   return (
     <main className="flex min-h-screen w-full bg-black text-[#dee2f0] antialiased relative">
       {/* Noise Texture Layer */}
-      <div className="fixed inset-0 opacity-3 pointer-events-none z-0" style={{
-        backgroundImage: 'url(https://lh3.googleusercontent.com/aida-public/AB6AXuAAju95ejAef_0CtOk8-dNzgRzKFlnOotX04_67oSp-bNNDtM-7PBJ-X1S0mJ2mDgSt6DoST62_68TX30P0yLCsKQYQIV5gxBN1UirmWJlWZ9gBodThKouVdKR7Oz05LsUzIQSWMP42UkJdsl9eGkXosLU74IkJCDgl4La9kaGbJN1JzHvB_-aMGAskGgeMXUOz_pUr4mRFMLeEVMJxZrFtoiDFuqbCIpt4JK4984BPEODM-P_5yKrsWT3_LxvGr6Va4vrdDyGGQpE)'
-      }}></div>
+      <DeferredBackground
+        className="fixed inset-0 opacity-3 pointer-events-none z-0"
+        style={{ backgroundSize: "512px 512px" }}
+        mode="idle"
+        optimize={384}
+        quality={50}
+        src="https://lh3.googleusercontent.com/aida-public/AB6AXuAAju95ejAef_0CtOk8-dNzgRzKFlnOotX04_67oSp-bNNDtM-7PBJ-X1S0mJ2mDgSt6DoST62_68TX30P0yLCsKQYQIV5gxBN1UirmWJlWZ9gBodThKouVdKR7Oz05LsUzIQSWMP42UkJdsl9eGkXosLU74IkJCDgl4La9kaGbJN1JzHvB_-aMGAskGgeMXUOz_pUr4mRFMLeEVMJxZrFtoiDFuqbCIpt4JK4984BPEODM-P_5yKrsWT3_LxvGr6Va4vrdDyGGQpE"
+        aria-hidden="true"
+      />
       
       <div className="flex-grow flex h-screen overflow-hidden relative z-10">
         <ForgotPasswordHero />

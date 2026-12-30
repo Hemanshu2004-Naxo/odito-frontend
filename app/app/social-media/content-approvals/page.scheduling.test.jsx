@@ -110,6 +110,24 @@ describe('Content Approvals - scheduling a design-approved post', () => {
     expect(screen.queryByTestId('schedule-blocked')).not.toBeInTheDocument()
   })
 
+  it('an unscheduled post says which fields are missing, and Confirm turns on only once both date and time are set', async () => {
+    seed([managedPublication('design_approved', { id: 'r1' })])
+    renderPage()
+    await screen.findByTestId('approval-post-r1')
+    fireEvent.click(screen.getByTestId('action-schedule'))
+    const confirm = await screen.findByRole('button', { name: 'Confirm schedule' })
+    expect(confirm).toBeDisabled()
+    expect(screen.getByTestId('schedule-hint')).toHaveTextContent('Pick a date and time to schedule this post.')
+    expect(confirm).toHaveAttribute('aria-describedby', 'schedule-hint')
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2099-03-10' } })
+    expect(confirm).toBeDisabled()
+    expect(screen.getByTestId('schedule-hint')).toHaveTextContent('Pick a time to schedule this post.')
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '10:00' } })
+    expect(confirm).toBeEnabled()
+    expect(screen.queryByTestId('schedule-hint')).not.toBeInTheDocument()
+    expect(screen.queryByText(/to reschedule/)).not.toBeInTheDocument()
+  })
+
   it('a Facebook text post (no media) can still be scheduled', async () => {
     seed([managedPublication('design_approved', { id: 'fb', platform: 'facebook', media: [] })])
     renderPage()
@@ -130,6 +148,16 @@ describe('Content Approvals - scheduling a design-approved post', () => {
     expect(args[1]).toBe('r1')
     expect(args[2]).toMatch(/^2099-03-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/)
     expect(typeof args[3]).toBe('string')
+  })
+
+  it('a post with NO account yet (made before Instagram was connected) is scheduled to the connected account', async () => {
+    seed([managedPublication('design_approved', { id: 'r9', platform: 'instagram', socialAccountId: null, media: MEDIA })])
+    api.scheduleSocialPublication.mockImplementation(async (pid, id, scheduledAt, timezone) => scheduledResponse(id, scheduledAt, timezone))
+    renderPage()
+    await openSchedule('r9')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm schedule' }))
+    await waitFor(() => expect(api.scheduleSocialPublication).toHaveBeenCalledTimes(1))
+    expect(api.scheduleSocialPublication.mock.calls[0][4]).toBe('acc-ig-1')
   })
 
   it('a fast double-click on Confirm sends ONE request', async () => {
@@ -193,8 +221,10 @@ describe('Content Approvals - scheduling a design-approved post', () => {
     renderPage()
     await openSchedule('r1')
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm schedule' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid date and time')
+    const confirm = screen.getByRole('button', { name: 'Confirm schedule' })
+    expect(confirm).toBeDisabled()
+    expect(screen.getByTestId('schedule-hint')).toHaveTextContent('Pick a date to schedule this post.')
+    fireEvent.click(confirm)
     expect(api.scheduleSocialPublication).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Date')).toHaveAttribute('min')
   })

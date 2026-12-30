@@ -98,7 +98,7 @@ describe("preview", () => {
     const box = await screen.findByTestId("fix-error")
     expect(box).toHaveTextContent("needs updating")
     expect(box).toHaveTextContent("1.4.0")
-    expect(box).toHaveTextContent("Download the current Odito SEO Bridge")
+    expect(box).toHaveTextContent("Download the current Odito plugin")
   })
 })
 
@@ -334,7 +334,7 @@ describe("reliability — duplicate submits, stale approvals, unknown outcomes, 
   test("an older Bridge is called out: the write is check-then-write, not one conditional step", async () => {
     apiService.getWordPressFixPreview.mockResolvedValue(respond(preview({ concurrency: { writes: "read_then_write" } })))
     renderPanel()
-    expect(await screen.findByTestId("fix-concurrency-note")).toHaveTextContent("older than 1.5.0")
+    expect(await screen.findByTestId("fix-concurrency-note")).toHaveTextContent("Your Odito plugin is an older version")
   })
 
   test("with the current Bridge no warning is shown", async () => {

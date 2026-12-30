@@ -46,7 +46,7 @@ function renderText(text) {
  * Meta doesn't guarantee every field on every post (see
  * socialPostMapper.js), so nothing here assumes text/media/metrics exist.
  */
-export default function FeedCard({ post, platform }) {
+export default function FeedCard({ post, platform, eager = false }) {
   const [avatarFailed, setAvatarFailed] = useState(false)
   const Icon = platform?.icon
   const date = formatDate(post.publishedAt)
@@ -64,6 +64,10 @@ export default function FeedCard({ post, platform }) {
               <img
                 src={accountPictureUrl}
                 alt={displayName}
+                width={44}
+                height={44}
+                loading={eager ? "eager" : "lazy"}
+                decoding="async"
                 className="w-11 h-11 rounded-full object-cover"
                 onError={() => setAvatarFailed(true)}
               />
@@ -102,7 +106,7 @@ export default function FeedCard({ post, platform }) {
         </p>
       )}
 
-      <FeedMedia post={post} />
+      <FeedMedia post={post} eager={eager} />
 
       <div className="pt-1 border-t">
         <div className="pt-3 flex items-center justify-between gap-2">

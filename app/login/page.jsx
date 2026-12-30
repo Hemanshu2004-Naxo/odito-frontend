@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/AuthContext";
 import { signIn } from "next-auth/react";
 import { PublicGuard } from "@/components/guards/AuthGuard";
+import { nextFromLocation } from "@/lib/safeNext";
 import { Mail, Lock, Eye, EyeOff, Sparkles, ShieldAlert } from "lucide-react";
 
 // Reusable Input Field Component
@@ -62,9 +64,14 @@ function LoginHero() {
         {/* Top Left Logo */}
         <div>
           <Link href="/">
-            <img 
-              src="/logo/odito-logo-on-dark.png" 
-              alt="Odito AI" 
+            <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="182px"
+              priority
+              fetchPriority="high"
               className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
             />
           </Link>
@@ -154,7 +161,7 @@ function LoginForm({ formData, setFormData, error, setError, isLoading, setIsLoa
   const handleGoogleLogin = async () => {
     try {
       await signIn("google", {
-        callbackUrl: "/app/dashboard",
+        callbackUrl: nextFromLocation(window.location, "/app/domain-overview"),
         redirect: true,
       });
     } catch (error) {
@@ -166,7 +173,7 @@ function LoginForm({ formData, setFormData, error, setError, isLoading, setIsLoa
   const handleGitHubLogin = async () => {
     try {
       await signIn("github", {
-        callbackUrl: "/app/dashboard",
+        callbackUrl: nextFromLocation(window.location, "/app/domain-overview"),
         redirect: true,
       });
     } catch (error) {
@@ -181,9 +188,14 @@ function LoginForm({ formData, setFormData, error, setError, isLoading, setIsLoa
         {/* Mobile Branding */}
         <div className="lg:hidden mb-12 flex justify-center">
           <Link href="/">
-            <img 
-              src="/logo/odito-logo-on-dark.png" 
-              alt="Odito AI" 
+            <Image
+              src="/logo/odito-logo-on-dark.png"
+              alt="Odito AI"
+              width={1200}
+              height={424}
+              sizes="182px"
+              priority
+              fetchPriority="high"
               className="h-16 w-auto object-contain hover:scale-105 hover:opacity-90 transition-all duration-300"
             />
           </Link>

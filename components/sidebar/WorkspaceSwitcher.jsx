@@ -115,18 +115,12 @@ export function WorkspaceSwitcher({ isCollapsed = false }) {
       <button
         type="button"
         className={cn(
-          "workspace-switcher-trigger group/ws flex w-full items-center gap-2.5 rounded-[10px] border text-left outline-none",
-          "border-[color-mix(in_srgb,var(--sidebar-foreground)_14%,transparent)]",
-          "bg-[color-mix(in_srgb,var(--sidebar-foreground)_4%,var(--sidebar))]",
-          "shadow-[inset_0_1px_0_color-mix(in_srgb,var(--sidebar-foreground)_6%,transparent)]",
-          "transition-[border-color,background-color,box-shadow] duration-200",
-          "hover:border-[color-mix(in_srgb,var(--sidebar-foreground)_24%,transparent)]",
-          "hover:bg-[color-mix(in_srgb,var(--sidebar-foreground)_6%,var(--sidebar))]",
-          "focus-visible:ring-2 focus-visible:ring-sidebar-ring/40 focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar",
-          "data-[state=open]:border-[color-mix(in_srgb,var(--sidebar-ring)_55%,transparent)]",
-          "data-[state=open]:bg-[color-mix(in_srgb,var(--sidebar-foreground)_7%,var(--sidebar))]",
-          "data-[state=open]:shadow-[0_2px_10px_rgba(0,0,0,0.18)]",
-          isCollapsed ? "justify-center p-2" : "h-12 px-2.5 py-0"
+          // Design reference: the project card under the logo.
+          "workspace-switcher-trigger group/ws flex w-full items-center gap-2.5 rounded-lg border border-sidebar-border bg-surface-subtle text-left text-sidebar-foreground outline-none",
+          "transition-[border-color,box-shadow] duration-200 hover:border-line-hover",
+          "focus-visible:ring-[3px] focus-visible:ring-sidebar-ring/40",
+          "data-[state=open]:border-line-hover data-[state=open]:shadow-segment",
+          isCollapsed ? "justify-center p-1.5" : "p-2.5"
         )}
         aria-label="Switch project"
         aria-expanded={open}
@@ -134,23 +128,24 @@ export function WorkspaceSwitcher({ isCollapsed = false }) {
         <BrandAvatar
           brandAsset={activeBrandAsset}
           name={projectName}
-          size={isCollapsed ? 32 : 28}
-          rounded="rounded-[8px]"
-          className="border border-[color-mix(in_srgb,var(--sidebar-foreground)_12%,transparent)] text-xs"
+          size={34}
+          rounded="rounded-[10px]"
+          // Reference: green-tint initial tile (#DCFCE7 / #15803D), no glow.
+          className="bg-none bg-good-surface-strong font-extrabold text-good-ink-strong shadow-none"
         />
 
         {!isCollapsed && (
           <>
             <div className="min-w-0 flex-1 flex flex-col gap-0">
-              <span className="truncate text-[13px] font-semibold leading-tight text-sidebar-foreground">
+              <span className="truncate text-[14px] font-bold leading-snug text-sidebar-foreground">
                 {displayName}
               </span>
-              <span className="truncate text-[10.5px] leading-tight text-sidebar-muted">
+              <span className="truncate text-[12px] leading-snug text-sidebar-label">
                 {activeSubtitle}
               </span>
             </div>
             <ChevronsUpDown
-              className="h-4 w-4 shrink-0 text-sidebar-foreground/55 transition-colors group-hover/ws:text-sidebar-foreground/80 group-data-[state=open]/ws:text-sidebar-foreground"
+              className="h-4 w-4 shrink-0 text-sidebar-label transition-colors group-hover/ws:text-sidebar-foreground group-data-[state=open]/ws:text-sidebar-foreground"
               strokeWidth={2}
               aria-hidden
             />
@@ -161,12 +156,7 @@ export function WorkspaceSwitcher({ isCollapsed = false }) {
   )
 
   return (
-    <div
-      className={cn(
-        "shrink-0  border-sidebar-border",
-        isCollapsed ? "px-2 py-2" : "px-3 py-2.5"
-      )}
-    >
+    <div className={cn("shrink-0", isCollapsed && "px-2.5")}>
       <Popover
         open={open}
         onOpenChange={(next) => {

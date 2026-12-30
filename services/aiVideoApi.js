@@ -17,12 +17,11 @@ export const getJobStatus = async (jobId) => {
 };
 
 export const getGeneratedVideo = async (projectId) => {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
 
   const response = await fetch(`${apiService.baseURL}/video/ai-generated/${projectId}`, {
+      credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(token && { Authorization: `Bearer ${token}` }),
     },
   });
 
@@ -41,11 +40,10 @@ export const getGeneratedVideo = async (projectId) => {
 };
 
 export const downloadVideo = async (videoFileName) => {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
   const response = await fetch(`${apiService.baseURL}/video/ai-generated/download/${videoFileName}`, {
+      credentials: 'include',
     method: 'GET',
     headers: {
-      ...(token && { Authorization: `Bearer ${token}` }),
     },
   });
   

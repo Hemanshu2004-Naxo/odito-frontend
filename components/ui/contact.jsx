@@ -93,7 +93,7 @@ export function ContactSection({
                 {socialLinks.map((link) => (
                   <Button key={link.id} variant="outline" size="icon" asChild className="h-8 w-8">
                     <a href={link.href} aria-label={link.name}>
-                      <img src={link.iconSrc} alt={link.name} className="h-3 w-3 dark:invert" />
+                      <img src={link.iconSrc} alt={link.name} width={12} height={12} loading="lazy" decoding="async" className="h-3 w-3 dark:invert" />
                     </a>
                   </Button>
                 ))}

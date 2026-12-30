@@ -1,15 +1,25 @@
 "use client"
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
+import { Plus } from 'lucide-react';
 import { useProject } from '@/contexts/ProjectContext';
 import apiService from '@/lib/apiService';
-import ProgressBar from '@/components/ui/ProgressBar';
+import { usePageHeader } from '@/components/layout/page-header-context';
+import { Button } from '@/components/ui/button';
 import UserAddedKeywords from './components/UserAddedKeywords';
 import AddKeywordModal from './components/AddKeywordModal';
-import { useKeywords, useDeleteKeyword } from '@/hooks/useKeywordQueries';
+import { RankingKpis } from './components/RankingOverview';
+import { buildRankingSummary } from './components/rankingSummary';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/query/keys';
+import { useKeywords, useDeleteKeyword, useRankingComparison } from '@/hooks/useKeywordQueries';
+import { useReportRange } from '@/hooks/useReportRange';
+import RangeTabs from '@/components/dashboard/reporting/RangeTabs';
+import { comparePosition } from './components/rankingComparison';
 import './styles/keywords.css';
 
 export default function KeywordDashboard() {
+  const queryClient = useQueryClient();
   const { activeProject } = useProject();
   const projectId = activeProject?._id;
 
@@ -54,7 +64,7 @@ export default function KeywordDashboard() {
     setRescanError(null);
     setRescanningKeywords(prev => new Set(prev).add(keyword));
     try {
-      await apiService.rescanKeyword(projectId, keyword);
+      const res = await apiService.rescanKeyword(projectId, keyword);
       // Rescan changes rank data but not the tracked-keyword count/usage —
       // a simple refetch keeps this in sync with React Query's cache
       // without hand-rolling a local-state merge (the old approach). A
@@ -63,13 +73,20 @@ export default function KeywordDashboard() {
       // what makes that row's "Scan Error" state show up without a manual
       // page reload.
       await refetch();
+      // The rescan changed this keyword's rank and history: an open row must not keep showing the old ones. Open rows refetch now,
+      // closed ones refetch the next time they are opened.
+      queryClient.invalidateQueries({ queryKey: queryKeys.keywords.details(projectId) });
+      // The request went through but the ranking check itself failed (the previous position is kept): say so, never silently.
+      if (res?.data?.keyword?.status === 'scan_error') {
+        setRescanError({ keyword, message: 'Scan failed — try again. The previous position is kept.' });
+      }
     } catch (err) {
       // A hard failure of the REQUEST itself (network drop, the 30-minute
       // cooldown's 429, an unexpected 500) — never silently reverted to
       // whatever the row showed before; the user is told the rescan itself
       // didn't go through.
       console.error('Rescan failed for keyword:', keyword, err);
-      setRescanError({ keyword, message: err?.message || 'Failed to rescan this keyword. Please try again.' });
+      setRescanError({ keyword, message: `Scan failed — try again.${err?.message ? ` (${err.message})` : ''}` });
     } finally {
       setRescanningKeywords(prev => {
         const next = new Set(prev);
@@ -81,180 +98,89 @@ export default function KeywordDashboard() {
 
   const handleDeleteKeyword = useCallback((keyword) => {
     setDeleteError(null);
-    deleteMutation.mutate(keyword, {
-      onError: (err) => {
-        setDeleteError(err?.message || 'Failed to remove keyword. Please try again.');
-      },
-    });
+    // Optimistic (useDeleteKeyword): the row goes at once behind an Undo toast; a refusal is rolled back and shown in the app-wide toast with Retry.
+    deleteMutation.mutate(keyword);
   }, [deleteMutation]);
 
   const atLimit = usage?.limit !== null && usage?.limit !== undefined && usage.used >= usage.limit;
-  const usedPercent = usage?.limit ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 0;
+  const keywords = useMemo(() => rankingData?.keywords ?? [], [rankingData]);
+
+  // What the table shows: the search box (one position per keyword).
+  const [query, setQuery] = useState('');
+  const summary = useMemo(() => buildRankingSummary(keywords), [keywords]);
+
+  // The selected range (shared with the other reports): saved positions then vs. now. A database read; it never checks a ranking.
+  const [range, setRange] = useReportRange();
+  const cmpQuery = useRankingComparison(projectId, range);
+  const cmpData = cmpQuery.data?.data ?? null;
+  const comparison = useMemo(() => ({
+    status: cmpData ? 'success' : cmpQuery.isError ? 'error' : 'loading',
+    range: cmpData?.range ?? range,
+    updating: cmpQuery.isPlaceholderData && cmpQuery.isFetching,
+    baselineAt: cmpData?.baselineAt ?? null,
+    position: comparePosition(keywords, cmpData?.baselines),
+  }), [cmpData, cmpQuery.isError, cmpQuery.isPlaceholderData, cmpQuery.isFetching, range, keywords]);
+
+  // The title, breadcrumb, "Google India · checked …" note and the mint "+ Add keywords" button live in the shell header (design reference).
+  const lastChecked = rankingData?.last_scanned_at || rankingData?.created_at || null;
+  const usageText = usage ? (usage.limit === null ? `${usage.used} tracked` : `${usage.used} tracked · ${usage.remaining} of ${usage.limit} slots left`) : null;
+  const header = useMemo(() => ({
+    title: 'Keyword ranking',
+    breadcrumb: [{ label: 'Dashboard', href: '/app/dashboard' }, { label: 'SEO' }, { label: 'Rankings & traffic', href: '/app/domain-overview' }],
+    meta: (
+      <span className="block text-right text-[12px] leading-[1.5] text-text-faint" data-testid="kw-meta">
+        <span className="block">{trackingCountryLabel ? `Google ${trackingCountryLabel}` : 'Location not yet set'}{lastChecked ? ` · checked ${new Date(lastChecked).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}</span>
+        {usageText ? <span className="block" data-testid="kw-usage" style={atLimit ? { color: 'var(--poor-ink)', fontWeight: 700 } : undefined}>{usageText}</span> : null}
+      </span>
+    ),
+    actions: (
+      <Button type="button" variant="accent" onClick={() => setIsAddModalOpen(true)} disabled={atLimit} title={atLimit ? 'Maximum keywords reached for your current plan. Upgrade your subscription to track more keywords.' : undefined} data-testid="kw-add">
+        <Plus className="size-4" aria-hidden />Add keywords
+      </Button>
+    ),
+  }), [trackingCountryLabel, lastChecked, usageText, atLimit]);
+  usePageHeader(header);
+
+  const notice = (text, onDismiss) => (
+    <div role="alert" className="flex items-center justify-between gap-2.5 rounded-[12px] border border-poor-border bg-poor-surface-soft px-3.5 py-2.5 text-[13px] text-poor-ink">
+      <span>{text}</span>
+      <button type="button" onClick={onDismiss} className="rounded text-[12px] font-bold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40">Dismiss</button>
+    </div>
+  );
+  const showOverview = !isLoading && !isError && keywords.length > 0;
 
   return (
-    <div className="keyword-dashboard" style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
+    <div className="keyword-dashboard flex flex-col gap-[18px]">
+      {atLimit ? <p className="m-0 text-[13px] text-poor-ink">Maximum keywords reached for your current plan. Upgrade your subscription to track more keywords.</p> : null}
+      {deleteError ? notice(deleteError, () => setDeleteError(null)) : null}
+      {rescanError ? notice(`"${rescanError.keyword}": ${rescanError.message}`, () => setRescanError(null)) : null}
 
-      {/* TOP BAR */}
-      <div className="kw-topbar" style={{
-        background: 'var(--bg2)',
-        borderBottom: '1px solid var(--border)',
-        flexShrink: 0
-      }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 16,
-          flexWrap: 'wrap'
-        }}>
-          <div style={{ minWidth: 0, flex: '1 1 260px' }}>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 7,
-              marginBottom: 3
-            }}>
-              <div style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: '#10ffa0',
-                boxShadow: '0 0 8px #10ffa0',
-                flexShrink: 0
-              }} />
-              <span style={{
-                fontSize: 9,
-                fontWeight: 800,
-                color: '#10ffa0',
-                letterSpacing: '0.12em',
-                textTransform: 'uppercase'
-              }}>
-                MANUAL TRACKING{trackingCountryLabel ? ` · GOOGLE ${trackingCountryLabel}` : ' · LOCATION NOT YET SET'}
-              </span>
-            </div>
-            <div style={{
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: 8,
-              flexWrap: 'wrap'
-            }}>
-              <h1 style={{
-                fontFamily: "var(--font-metric)",
-                fontSize: 20,
-                fontWeight: 700,
-                color: 'var(--text)',
-                lineHeight: 1.2,
-                letterSpacing: '-0.02em'
-              }}>
-                Tracked Keywords
-              </h1>
-            </div>
-          </div>
+      {showOverview ? (
+        <>
+          <div className="flex justify-end"><RangeTabs value={range} onChange={setRange} className="w-full sm:w-auto" /></div>
+          <RankingKpis summary={summary} loading={false} comparison={comparison} />
+        </>
+      ) : null}
 
-          {/* Usage indicator — used/limit, progress bar, remaining slots */}
-          {usage && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 14,
-              flex: '1 1 280px', maxWidth: 340
-            }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 11 }}>
-                  <span style={{ color: 'var(--text2)', fontWeight: 600 }}>
-                    {usage.limit === null ? `${usage.used} tracked` : `${usage.used} / ${usage.limit} Used`}
-                  </span>
-                  <span style={{ color: atLimit ? 'var(--red)' : 'var(--text3)', fontWeight: 600 }}>
-                    {usage.limit === null ? 'Unlimited' : `${usage.remaining} Remaining`}
-                  </span>
-                </div>
-                {usage.limit !== null && (
-                  <ProgressBar val={usedPercent} color={atLimit ? 'var(--red)' : 'var(--cyan)'} />
-                )}
-              </div>
-            </div>
-          )}
-
-          <button
-            className="tap-target"
-            onClick={() => setIsAddModalOpen(true)}
-            disabled={atLimit}
-            title={atLimit ? 'Maximum keywords reached for your current plan. Upgrade your subscription to track more keywords.' : undefined}
-            style={{
-              flexShrink: 0,
-              display: 'flex', alignItems: 'center', gap: 6,
-              padding: '9px 16px',
-              background: atLimit ? 'var(--bg)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-              color: atLimit ? 'var(--text3)' : '#fff',
-              border: atLimit ? '1px solid var(--border)' : 'none',
-              borderRadius: 8,
-              fontSize: 13, fontWeight: 700,
-              cursor: atLimit ? 'not-allowed' : 'pointer',
-              transition: 'opacity 0.2s',
-              opacity: atLimit ? 0.7 : 1,
-            }}
-          >
-            <span style={{ fontSize: 15, lineHeight: 1 }}>+</span>
-            Add Keyword
-          </button>
-        </div>
-
-        {atLimit && (
-          <div style={{ marginTop: 10, fontSize: 12, color: 'var(--red)' }}>
-            Maximum keywords reached for your current plan. Upgrade your subscription to track more keywords.
-          </div>
-        )}
-
-        {deleteError && (
-          <div style={{
-            marginTop: 10, fontSize: 12, color: 'var(--red)',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10
-          }}>
-            <span>{deleteError}</span>
-            <button
-              className="tap-target"
-              onClick={() => setDeleteError(null)}
-              style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 12, padding: 0 }}
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {rescanError && (
-          <div style={{
-            marginTop: 10, fontSize: 12, color: 'var(--red)',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10
-          }}>
-            <span>Scan failed for "{rescanError.keyword}": {rescanError.message}</span>
-            <button
-              className="tap-target"
-              onClick={() => setRescanError(null)}
-              style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 12, padding: 0 }}
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* MAIN CONTENT */}
-      <div className="kwdash-wrap" style={{ flex: 1 }}>
-        <UserAddedKeywords
-          data={rankingData}
-          loading={isLoading}
-          error={isError ? (error?.message || 'Failed to load tracked keywords') : null}
-          onRefresh={refetch}
-          onRescan={handleRescanKeyword}
-          onDelete={handleDeleteKeyword}
-          rescanningKeywords={rescanningKeywords}
-          deletingKeyword={deleteMutation.isPending ? deleteMutation.variables : null}
-        />
-      </div>
+      <UserAddedKeywords
+        projectId={projectId}
+        data={rankingData}
+        loading={isLoading}
+        error={isError ? (error?.message || 'Failed to load tracked keywords') : null}
+        onRefresh={refetch}
+        onRescan={handleRescanKeyword}
+        onDelete={handleDeleteKeyword}
+        rescanningKeywords={rescanningKeywords}
+        deletingKeyword={deleteMutation.isPending ? deleteMutation.variables : null}
+        query={query}
+        onQuery={setQuery}
+      />
 
       <AddKeywordModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         projectId={projectId}
-        existingKeywords={(rankingData?.keywords || []).map(k => k.keyword)}
+        existingKeywords={keywords.map(k => k.keyword)}
         usage={usage}
       />
     </div>

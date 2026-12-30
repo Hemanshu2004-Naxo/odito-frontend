@@ -4,9 +4,15 @@ import { useState, useRef, useEffect } from "react";
 import { Globe, ArrowRight, Info } from "lucide-react";
 import ThinProgressLoader from "@/components/ui/ThinProgressLoader";
 import apiService from "@/lib/apiService";
+import { useTurnstile } from "@/components/security/useTurnstile";
 import QuickAuditResult from "@/components/dashboard/QuickAuditResult";
 import BusinessSearchStep from "@/components/dashboard/quick-audit/BusinessSearchStep";
 import { getGrade } from "@/lib/homepageAudit/constants";
+
+// The confirmed business address, read the same way KeywordsSection reads it (it picks the keyword market).
+function businessAddress(context) {
+  return context?.formattedAddress || context?.location || null;
+}
 
 // Helper: normalize severity (matches backend mapper.py normalize_severity)
 function normalizeSeverity(value) {
@@ -93,6 +99,7 @@ export default function QuickAuditHero() {
   const [progress, setProgress] = useState(0);
   const [auditResults, setAuditResults] = useState(null);
   const [error, setError] = useState(null);
+  const turnstile = useTurnstile("quick_audit");
 
   // Business search step state
   const [showDiscoveryStep, setShowDiscoveryStep] = useState(false);
@@ -153,7 +160,9 @@ export default function QuickAuditHero() {
     setAuditResults(null);
     setIsCompleted(false);
     setBusinessContext(null);
-    setPendingUrl(trimmedUrl);
+    // People type "naxonify.in"; the audit endpoints need a full URL. Add
+    // https:// when no scheme was given (the backend does the same).
+    setPendingUrl(/^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl.replace(/^\/+/, '')}`);
     setShowDiscoveryStep(true);
   };
 
@@ -179,7 +188,7 @@ export default function QuickAuditHero() {
 
     try {
       console.log("🚀 Starting audit API call for URL:", targetUrl);
-      const response = await apiService.performHomepageAudit(targetUrl);
+      const response = await apiService.performHomepageAudit(targetUrl, await turnstile.getToken());
       console.log("✅ API response received:", response);
       setAuditResults(response.data || response);
 
@@ -294,7 +303,7 @@ export default function QuickAuditHero() {
             // Persist performance data back to MongoDB snapshot
             const auditId = existing.data._audit_id;
             if (auditId) {
-              apiService.updateHomepageAuditSnapshot(auditId, 'performance', {
+              apiService.updateHomepageAuditSnapshot(auditId, existing.data._audit_key, 'performance', {
                 performance: updated.data.performance,
                 performance_metrics: updated.data.performance_metrics,
                 performance_score: psScore,
@@ -356,7 +365,9 @@ export default function QuickAuditHero() {
       apiService.performAccessibilityAudit(targetUrl)
         .then((a11yRes) => {
           console.log("♿ Accessibility SUCCESS:", a11yRes);
-          
+          // An answer without success is a failure: handled below like a thrown error, so the video still starts.
+          if (!a11yRes?.success) throw new Error(a11yRes?.message || 'Accessibility analysis failed');
+
           // Merge Accessibility response into existing audit data
           const existing = JSON.parse(localStorage.getItem("homepage_audit_result"));
           
@@ -435,12 +446,15 @@ export default function QuickAuditHero() {
             // Persist accessibility data back to MongoDB snapshot
             const auditId = existing.data._audit_id;
             if (auditId) {
-              apiService.updateHomepageAuditSnapshot(auditId, 'accessibility', {
+              // Saving this also starts the video report on the backend (it does not wait for PageSpeed).
+              // The address only picks the keyword market for the video; it is not stored.
+              apiService.updateHomepageAuditSnapshot(auditId, existing.data._audit_key, 'accessibility', {
                 accessibility_metrics: accessibilityMetrics,
                 sections_accessibility: updatedSections.accessibility,
                 sections_summary: updatedSections.summary,
                 rules_summary: updatedRulesSummary,
-                top_issues: recomputedTopIssues
+                top_issues: recomputedTopIssues,
+                address: businessAddress(existing.businessContext)
               }).catch((err) => console.error('[SNAPSHOT] Accessibility update failed:', err.message));
             }
 
@@ -488,13 +502,25 @@ export default function QuickAuditHero() {
             
             localStorage.setItem("homepage_audit_result", JSON.stringify(updated));
             setAuditResults(updated.data);
+
+            // Tell the backend too: this starts the video report, which then says Accessibility was not measured.
+            const auditId = existing.data._audit_id;
+            if (auditId) {
+              apiService.updateHomepageAuditSnapshot(auditId, existing.data._audit_key, 'accessibility', {
+                accessibility_metrics: { status: 'failed', error: failedMetrics.error, score: null },
+                sections_accessibility: { ...updatedSections.accessibility, score: null },
+                address: businessAddress(existing.businessContext)
+              }).catch((err) => console.error('[SNAPSHOT] Accessibility failure update failed:', err.message));
+            }
           }
         });
-      
+
     } catch (err) {
       console.error("❌ Audit API call failed:", err);
       setError(err.message || 'Failed to perform audit');
       completeProgress();
+    } finally {
+      turnstile.reset();
     }
   };
 
@@ -508,7 +534,8 @@ export default function QuickAuditHero() {
   }, []);
 
   // Expand layout (top-aligned) when step is showing OR results are ready
-  const layoutExpanded = (isCompleted && !isLoading) || showDiscoveryStep;
+  // A failed audit (bad URL, refused security check) leaves auditResults null: show the error, not an empty result.
+  const layoutExpanded = (isCompleted && !isLoading && auditResults) || showDiscoveryStep;
 
   return (
     <main className={`min-h-screen flex flex-col items-center relative overflow-hidden px-6 bg-[#0a0a0f] transition-all duration-500 ${layoutExpanded ? 'justify-start pt-20 md:pt-28 pb-12' : 'justify-center py-20 md:py-32'}`}>
@@ -587,7 +614,7 @@ export default function QuickAuditHero() {
                 </span>
               </div>
             )}
-            {isCompleted && !isLoading && (
+            {isCompleted && !isLoading && auditResults && (
               <div className="flex items-center gap-3">
                 <div className="w-full h-[3px] bg-gradient-to-r from-green-400 to-green-500 rounded-full"></div>
                 <span className="text-green-400 text-sm font-medium">
@@ -597,6 +624,8 @@ export default function QuickAuditHero() {
             )}
           </div>
         )}
+
+        {turnstile.widget}
 
         {/* Error Message */}
         {error && (
@@ -640,7 +669,7 @@ export default function QuickAuditHero() {
       </div>
 
       {/* Audit Results Section */}
-      {isCompleted && !isLoading && (
+      {isCompleted && !isLoading && auditResults && (
         <div className="w-full mt-16 md:mt-20 px-4 md:px-6 pb-16">
           <div className="max-w-7xl w-full mx-auto">
             <QuickAuditResult data={auditResults} businessContext={businessContext} />

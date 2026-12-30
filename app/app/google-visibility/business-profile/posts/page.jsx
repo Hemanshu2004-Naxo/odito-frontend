@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useProject } from '@/contexts/ProjectContext'
 import {
   useBusinessProfileStatus,
@@ -19,9 +19,10 @@ import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import BusinessProfileLoadingState from '@/components/dashboard/google-visibility/business-profile/BusinessProfileLoadingState'
 import BusinessProfileEmptyState from '@/components/dashboard/google-visibility/business-profile/BusinessProfileEmptyState'
 import PostsHeader from '@/components/dashboard/google-visibility/business-profile/posts/PostsHeader'
-import PostsKPIs from '@/components/dashboard/google-visibility/business-profile/posts/PostsKPIs'
+import BusinessProfileTabs from '@/components/dashboard/google-visibility/business-profile/BusinessProfileTabs'
+import { PsKpis, PsStatusPills, PsTable } from '@/components/dashboard/google-visibility/business-profile/posts/PostsList'
+import { SORT_NOTE, postBoxes } from '@/components/dashboard/google-visibility/business-profile/posts/postsView'
 import PostsToolbar from '@/components/dashboard/google-visibility/business-profile/posts/PostsToolbar'
-import PostCard from '@/components/dashboard/google-visibility/business-profile/posts/PostCard'
 import PostComposerDialog from '@/components/dashboard/google-visibility/business-profile/posts/PostComposerDialog'
 import DeletePostDialog from '@/components/dashboard/google-visibility/business-profile/posts/DeletePostDialog'
 import {
@@ -104,10 +105,15 @@ export default function BusinessProfilePostsPage() {
     { enabled: selected }
   )
 
+  // The newest post, on its own request, so "Last post" does not change with the filters.
+  const lastPostQuery = useBusinessProfilePosts(projectId, { page: 1, limit: 1, sort: 'newest' }, { enabled: selected })
+  const lastPostIso = lastPostQuery.data?.data?.posts?.[0]?.create_time
+
   const postsData = postsQuery.data?.data
   const postsList = postsData?.posts || []
   const pagination = postsData?.pagination || { page: 1, limit: PAGE_SIZE, total: 0, pages: 0 }
-  const summary = postsData?.summary || { totalPosts: 0, livePosts: 0, totalViews: 0, totalActions: 0 }
+  const summary = postsData?.summary || lastPostQuery.data?.data?.summary
+  const boxes = useMemo(() => postBoxes(summary, lastPostIso), [summary, lastPostIso])
 
   // Mutations
   const createMutation = useCreateBusinessProfilePost(projectId)
@@ -194,9 +200,7 @@ export default function BusinessProfilePostsPage() {
   if (statusQuery.isError) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Google Business Profile Posts</h1>
-        </div>
+        <PostsHeader />
         <div className="max-w-md mx-auto mt-10 text-center text-sm text-muted-foreground">
           Couldn't load your Business Profile connection status. Please refresh the page.
         </div>
@@ -207,12 +211,7 @@ export default function BusinessProfilePostsPage() {
   if (!connected) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Google Business Profile Posts</h1>
-          <p className="text-muted-foreground">
-            Connect your Google Business Profile to publish updates, events, and offers.
-          </p>
-        </div>
+        <PostsHeader />
         <BusinessProfileEmptyState variant={isReconnect ? 'reconnect' : 'connect'} />
       </div>
     )
@@ -221,12 +220,7 @@ export default function BusinessProfilePostsPage() {
   if (!selected) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Google Business Profile Posts</h1>
-          <p className="text-muted-foreground">
-            Please select a location on the Google Business Profile overview page before managing posts.
-          </p>
-        </div>
+        <PostsHeader />
         <BusinessProfileEmptyState variant="connect" />
       </div>
     )
@@ -235,8 +229,11 @@ export default function BusinessProfilePostsPage() {
   const isRestrictedOrUnavailable = postsData?.available === false && postsData?.status !== 'unknown'
   const hasActiveFilters = Boolean(search || topicType !== 'ALL' || postState !== 'ALL')
 
+  const statusTitle = { ALL: 'All posts', LIVE: 'Live posts', PROCESSING: 'Processing posts', REJECTED: 'Rejected posts' }[postState] || 'Posts'
+  const tabBadges = { reviews: null, posts: null }
+
   return (
-    <div className="flex-1 space-y-6 pb-12">
+    <div className="flex flex-1 flex-col gap-[18px] pb-12">
       <ToastStack toasts={toasts} onDismiss={dismiss} />
 
       <PostsHeader
@@ -247,17 +244,21 @@ export default function BusinessProfilePostsPage() {
         onCreatePost={handleOpenCreate}
       />
 
-      {/* KPI summary cards */}
-      <PostsKPIs summary={summary} />
+      <BusinessProfileTabs current="posts" badges={tabBadges} />
 
-      {/* Toolbar with Search and Filters */}
+      <PsKpis
+        boxes={boxes}
+        loading={postsQuery.isLoading && !postsData && lastPostQuery.isLoading}
+        liveActive={postState === 'LIVE'}
+        onToggleLive={() => handleStateChange(postState === 'LIVE' ? 'ALL' : 'LIVE')}
+      />
+
+      {/* Search, topic and sort (the status filter is the pills in the table header) */}
       <PostsToolbar
         search={searchInput}
         onSearchChange={setSearchInput}
         topicType={topicType}
         onTopicTypeChange={handleTopicTypeChange}
-        state={postState}
-        onStateChange={handleStateChange}
         sort={sort}
         onSortChange={handleSortChange}
       />
@@ -273,32 +274,26 @@ export default function BusinessProfilePostsPage() {
         <PostsErrorState onRetry={() => postsQuery.refetch()} />
       ) : postsQuery.isLoading && !postsData ? (
         <PostsListSkeleton />
-      ) : postsList.length === 0 ? (
-        hasActiveFilters ? (
-          <PostsNoMatchState onResetFilters={handleResetFilters} />
-        ) : (
-          <PostsEmptyState onCreatePost={handleOpenCreate} />
-        )
+      ) : postsList.length === 0 && !hasActiveFilters ? (
+        <PostsEmptyState onCreatePost={handleOpenCreate} />
       ) : (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {postsList.map((post) => (
-              <PostCard
-                key={post.google_post_id}
-                post={post}
-                onEdit={handleOpenEdit}
-                onDelete={handleOpenDelete}
-              />
-            ))}
-          </div>
+        <div className="flex flex-col gap-4">
+          <PsTable
+            posts={postsList}
+            onEdit={handleOpenEdit}
+            onDelete={handleOpenDelete}
+            title={`${statusTitle} · ${pagination.total.toLocaleString('en-US')}`}
+            aside={<PsStatusPills value={postState} onChange={handleStateChange} counts={{ ALL: boxes.total ?? undefined, LIVE: boxes.live ?? undefined }} />}
+            foot={postsList.length ? `${SORT_NOTE[sort] || 'Newest first'} · showing ${((page - 1) * PAGE_SIZE) + 1}–${((page - 1) * PAGE_SIZE) + postsList.length} of ${pagination.total.toLocaleString('en-US')}` : undefined}
+          />
+
+          {postsList.length === 0 && <PostsNoMatchState onResetFilters={handleResetFilters} />}
 
           {/* Pagination controls */}
           {pagination.pages > 1 && (
-            <div className="flex items-center justify-between border-t pt-4 text-xs text-muted-foreground">
+            <div className="flex items-center justify-between text-xs text-text-faint">
               <span>
-                Showing <strong className="text-foreground">{((page - 1) * PAGE_SIZE) + 1}</strong> to{' '}
-                <strong className="text-foreground">{Math.min(page * PAGE_SIZE, pagination.total)}</strong> of{' '}
-                <strong className="text-foreground">{pagination.total}</strong> posts
+                Page <strong className="text-foreground">{page}</strong> of <strong className="text-foreground">{pagination.pages}</strong>
               </span>
 
               <div className="flex items-center gap-2">
@@ -312,10 +307,6 @@ export default function BusinessProfilePostsPage() {
                   <ChevronLeft className="h-4 w-4" />
                   Previous
                 </Button>
-
-                <span className="px-2 font-medium text-foreground">
-                  Page {page} of {pagination.pages}
-                </span>
 
                 <Button
                   variant="outline"
@@ -332,6 +323,10 @@ export default function BusinessProfilePostsPage() {
           )}
         </div>
       )}
+
+      <p className="m-0 text-xs text-text-faint" data-testid="ps-footnote">
+        Data from the Google Business Profile API (local posts). Views and clicks appear for a post once Google has reported them; until then they show a dash.
+      </p>
 
       {/* Create / Edit Dialog */}
       <PostComposerDialog

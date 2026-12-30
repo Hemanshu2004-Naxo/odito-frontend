@@ -12,6 +12,7 @@ import AccessibilitySection from "./quick-audit/AccessibilitySection";
 import SocialSection from "./quick-audit/SocialSection";
 import LocalSeoSection from "./quick-audit/LocalSeoSection";
 import SecuritySection from "./quick-audit/SecuritySection";
+import KeywordsSection from "./quick-audit/KeywordsSection";
 //import ChildPagesSection from "./quick-audit/ChildPagesSection";
 
 export default function QuickAuditResult({ data, businessContext }) {
@@ -45,14 +46,23 @@ export default function QuickAuditResult({ data, businessContext }) {
         <div className={s.auditTitle} style={{ marginBottom: 0 }}>
           Audit Results for <span>{data.page_info?.url || data.url || 'Unknown URL'}</span>
         </div>
-        <ExportPdfButton auditId={data._audit_id} />
+        <ExportPdfButton auditId={data._audit_id} auditKey={data._audit_key} />
       </div>
 
       {/* Hero Section */}
       <HeroSection data={data} />
 
-      {/* Homepage Audit Video Report CTA — lazy, user-triggered only */}
-      <HomepageVideoSection auditId={data._audit_id} />
+      {/* Homepage Audit Video Report — starts by itself on the backend once Accessibility finishes (PageSpeed is not waited for) */}
+      <HomepageVideoSection
+        auditId={data._audit_id}
+        auditKey={data._audit_key}
+        auditRunning={data.accessibility_metrics?.status === "processing"}
+      />
+
+      {/* Google page-1 keywords (DataForSEO) — loads on its own, never blocks the audit */}
+      <div className="pb-12">
+        <KeywordsSection auditId={data._audit_id} auditKey={data._audit_key} businessContext={businessContext} />
+      </div>
 
       {/* Sections */}
       {/* <RecommendationsSection data={data} /> */}
@@ -72,7 +82,7 @@ export default function QuickAuditResult({ data, businessContext }) {
       <PerformanceSection data={data} />
       <AccessibilitySection data={data} />
       <SocialSection data={data} />
-      <LocalSeoSection data={data} businessContext={businessContext} auditId={data._audit_id} />
+      <LocalSeoSection data={data} businessContext={businessContext} auditId={data._audit_id} auditKey={data._audit_key} />
       {/* <ChildPagesSection /> */}
 
       <div style={{ height: "40px" }}></div>

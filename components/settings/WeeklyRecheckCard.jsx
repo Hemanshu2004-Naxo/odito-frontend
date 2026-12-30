@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect } from "react"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -22,24 +22,19 @@ import { useUpdateScrapeFrequency } from "@/hooks/useDashboardQueries"
  */
 export default function WeeklyRecheckCard({ project }) {
   const { refreshProjects } = useProject()
-  const [isWeekly, setIsWeekly] = useState(project?.scrape_frequency === "weekly")
   const mutation = useUpdateScrapeFrequency(project?._id)
+  const { reset } = mutation
+  // Switching projects forgets the other project's last change.
+  useEffect(() => { reset() }, [project?._id, reset])
 
-  // Keep local toggle in sync if the active project changes.
-  useEffect(() => {
-    setIsWeekly(project?.scrape_frequency === "weekly")
-  }, [project?._id, project?.scrape_frequency])
+  // TanStack's `variables` pattern: while a change is in flight (or after it succeeded) the switch shows the value that
+  // was sent; after a failure it falls back to the saved value, so the rollback needs no code. The app-wide toast
+  // offers Retry (useUpdateScrapeFrequency). Every click is sent in order and the last one wins.
+  const saved = project?.scrape_frequency === "weekly"
+  const isWeekly = mutation.isPending || mutation.isSuccess ? mutation.variables === "weekly" : saved
 
-  const handleToggle = async (checked) => {
-    const previous = isWeekly
-    setIsWeekly(checked) // optimistic
-    try {
-      await mutation.mutateAsync(checked ? "weekly" : "manual")
-      await refreshProjects()
-    } catch (error) {
-      console.error("Failed to update weekly recheck setting:", error)
-      setIsWeekly(previous) // rollback
-    }
+  const handleToggle = (checked) => {
+    mutation.mutate(checked ? "weekly" : "manual", { onSuccess: () => { refreshProjects() } })
   }
 
   return (
@@ -60,16 +55,11 @@ export default function WeeklyRecheckCard({ project }) {
         <Switch
           checked={isWeekly}
           onCheckedChange={handleToggle}
-          disabled={mutation.isPending || !project?._id}
+          disabled={!project?._id}
           aria-label="Toggle weekly recheck"
         />
       </CardHeader>
 
-      {mutation.isError && (
-        <CardContent>
-          <p className="text-sm text-destructive">Failed to save. Please try again.</p>
-        </CardContent>
-      )}
     </Card>
   )
 }

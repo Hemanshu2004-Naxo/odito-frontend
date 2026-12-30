@@ -13,6 +13,30 @@ import { Loader2, Building2, AlertCircle } from 'lucide-react'
  * anything visible here - it resolves automatically before this component
  * would need to show a picker.
  */
+/**
+ * What to tell the owner when Google refuses the accounts/locations list. `error` is the thrown request error (its
+ * `.code` comes from the backend's gbpDiscoveryErrorResponse); `true` or an unknown code gets the generic line.
+ */
+export function businessProfileErrorText(error) {
+  switch (error?.code) {
+    case 'GBP_API_NOT_ENABLED':
+      return {
+        title: 'Google Business Profile is not switched on for Odito yet',
+        detail: "Google refused the request because the Business Profile APIs are turned off in Odito's Google Cloud project. Odito's team has to turn them on; then try again.",
+      }
+    case 'GBP_RECONNECT_REQUIRED':
+      return { title: 'Reconnect your Google account', detail: 'Google no longer accepts the saved sign-in. Connect Business Profile again from Google Visibility.' }
+    case 'GBP_SCOPE_MISSING':
+      return { title: 'Business Profile access was not granted', detail: 'Connect again and tick the Business Profile permission on the Google screen.' }
+    case 'GBP_PERMISSION_DENIED':
+      return { title: "Google didn't allow access to Business Profile", detail: 'Check that this Google account manages the business on Google, then try again.' }
+    case 'GBP_RATE_LIMITED':
+      return { title: 'Google is limiting requests right now', detail: 'Wait a minute, then try again.' }
+    default:
+      return { title: "Couldn't load your Google Business Profile accounts.", detail: null }
+  }
+}
+
 export default function BusinessProfileSetupPanel({
   loading,
   error,
@@ -35,11 +59,13 @@ export default function BusinessProfileSetupPanel({
   }
 
   if (error) {
+    const text = businessProfileErrorText(error)
     return (
-      <Card className="p-10 flex flex-col items-center text-center gap-3">
+      <Card className="p-10 flex flex-col items-center text-center gap-3" role="alert">
         <AlertCircle className="h-6 w-6 text-red-500" />
-        <p className="text-sm text-muted-foreground">Couldn't load your Google Business Profile accounts.</p>
-        <Button size="sm" variant="outline" onClick={onRetry}>Retry</Button>
+        <p className="text-sm font-medium">{text.title}</p>
+        {text.detail ? <p className="text-xs text-muted-foreground max-w-md">{text.detail}</p> : null}
+        <Button size="sm" variant="outline" onClick={onRetry}>Try again</Button>
       </Card>
     )
   }
@@ -108,12 +134,16 @@ export default function BusinessProfileSetupPanel({
     )
   }
 
-  // Multiple locations - inline picker (only path a user ever has to click through).
-  if (locations?.length > 1) {
+  // One or more locations, none chosen yet. Choosing is the user's click (it starts the first sync); nothing
+  // auto-selects a location, so a single location is a one-item choice (it used to render nothing: a blank page).
+  if (locations?.length > 0) {
+    const single = locations.length === 1 && !currentLocationId
     return (
       <Card className="p-6">
-        <h3 className="text-sm font-semibold">Select a Business Profile location</h3>
-        <p className="text-xs text-muted-foreground mt-0.5">Choose which location to show on this page.</p>
+        <h3 className="text-sm font-semibold">{single ? 'Use this Business Profile location' : 'Select a Business Profile location'}</h3>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          {single ? 'This is the location on the connected Google account. Choose it to load its data.' : 'Choose which location to show on this page.'}
+        </p>
         <div className="mt-4 space-y-2">
           {locations.map((loc) => {
             const isCurrent = !!currentLocationId && loc.locationId === currentLocationId

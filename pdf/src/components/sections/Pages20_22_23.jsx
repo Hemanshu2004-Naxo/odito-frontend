@@ -10,6 +10,7 @@ const getPDFPageData = async (projectId, page) => {
 
   const response = await fetch(`${API_BASE_URL}/pdf/${projectId}/page${page}`, {
     method: 'GET',
+    credentials: 'include', // session cookie in a browser; the server-side renderer uses the token below
     headers: {
       'Content-Type': 'application/json',
       ...(token && { Authorization: `Bearer ${token}` }),

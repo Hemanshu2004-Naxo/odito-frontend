@@ -43,20 +43,20 @@ export function AnalyticsPlatformFilter({ options, value, onChange }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 shadow-sm transition-colors hover:bg-slate-50"
+          className="flex items-center gap-2.5 rounded-control border border-line bg-card px-3.5 py-2 transition-colors hover:bg-surface-subtle"
         >
           <PlatformIcons id={selected.id} />
-          <span className="text-sm font-medium text-slate-800">{selected.label}</span>
-          <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+          <span className="text-sm font-medium text-foreground">{selected.label}</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-text-faint" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52 border-slate-200 bg-white text-slate-700 shadow-lg">
+      <DropdownMenuContent align="end" className="w-52 border-line bg-card text-text-soft shadow-lg">
         {options.map((opt) => (
           <DropdownMenuItem
             key={opt.id}
             onClick={() => onChange(opt.id)}
-            className={`flex items-center gap-2 text-sm focus:bg-violet-50 focus:text-violet-700 ${
-              opt.id === value ? 'bg-violet-50 text-violet-700' : ''
+            className={`flex items-center gap-2 text-sm focus:bg-indigo-surface focus:text-indigo ${
+ opt.id === value ? 'bg-indigo-surface text-indigo' : ''
             }`}
           >
             <PlatformIcons id={opt.id} />

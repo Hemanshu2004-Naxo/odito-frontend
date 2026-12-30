@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from "vitest"
 import { render, screen, fireEvent } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import UserAddedKeywords from "./UserAddedKeywords"
+
+vi.mock("@/lib/apiService", () => ({ default: { getTrackedKeywordDetails: vi.fn(() => new Promise(() => {})) } }))
 
 const data = {
   domain: "example.com",
@@ -13,7 +16,7 @@ const data = {
   ],
 }
 
-const LABELS = ["Desktop", "Mobile", "Last Scan", "Best", "Prev Week", "Prev Month", "Benchmark", "Maps", "Status"]
+const LABELS = ["Position", "Maps", "Trend", "Last Scan", "Prev Week", "Prev Month", "Best", "Benchmark", "Status"]
 
 describe("UserAddedKeywords — responsive markup (styles/keywords.css re-flows it into cards)", () => {
   it("labels every metric cell so the stacked-card layout can show its column name", () => {
@@ -24,11 +27,11 @@ describe("UserAddedKeywords — responsive markup (styles/keywords.css re-flows 
     expect(labels).toEqual(LABELS)
   })
 
-  it("renders the header row, the desktop index cell, and the inline index used by cards", () => {
+  it("renders the header row (Keyword first, no # column)", () => {
     const { container } = render(<UserAddedKeywords data={data} />)
-    expect(container.querySelector(".kw-grid--head")).toBeTruthy()
-    expect(container.querySelector(".kw-c-idx")).toBeTruthy()
-    expect(container.querySelector(".kw-idx-inline").textContent).toBe("1.")
+    const head = [...container.querySelectorAll(".kw-grid--head > div")].map((d) => d.textContent)
+    expect(head[0]).toBe("Keyword")
+    expect(head).not.toContain("#")
   })
 
   it("keeps header and rows inside one scroll container so nothing can be clipped", () => {
@@ -40,11 +43,11 @@ describe("UserAddedKeywords — responsive markup (styles/keywords.css re-flows 
 
   it("keeps rescan / delete / expand reachable and working", () => {
     const onRescan = vi.fn()
-    render(<UserAddedKeywords data={data} onRescan={onRescan} onDelete={() => {}} />)
+    render(<QueryClientProvider client={new QueryClient()}><UserAddedKeywords projectId="p1" data={data} onRescan={onRescan} onDelete={() => {}} /></QueryClientProvider>)
     fireEvent.click(screen.getAllByTitle("Re-scan this keyword")[0])
     expect(onRescan).toHaveBeenCalledWith("best seo agency")
     expect(screen.getAllByTitle("Stop tracking this keyword")).toHaveLength(2)
-    fireEvent.click(screen.getByText("▼"))
+    fireEvent.click(screen.getAllByTestId("kw-toggle")[0])
     expect(document.querySelector(".kw-expand")).toBeTruthy()
   })
 })

@@ -47,7 +47,11 @@ function ReviewCard({ review }) {
             <img
               src={review.reviewer_photo_url}
               alt={review.reviewer_name}
-              className="h-8 w-8 rounded-full shrink-0"
+              width={32}
+              height={32}
+              loading="lazy"
+              decoding="async"
+              className="h-8 w-8 rounded-full shrink-0 object-cover"
               referrerPolicy="no-referrer"
             />
           ) : (

@@ -16,7 +16,7 @@ import { useSidebarStore } from "@/components/sidebar/sidebar-store"
 import { SidebarHeader } from "@/components/sidebar/SidebarHeader"
 import { SidebarNav } from "@/components/sidebar/SidebarNav"
 import { AdminSidebarFooter } from "./AdminSidebarFooter"
-import { adminSidebarSections } from "../config/admin-sidebar-config"
+import { adminPrimaryItems, adminSidebarGroups } from "../config/admin-sidebar-config"
 import { useIsMobile } from "@/hooks/use-mobile"
 
 const SIDEBAR_WIDTH = 260
@@ -81,7 +81,8 @@ export function AdminSidebar() {
       {/* Scrollable middle: Navigation */}
       <div className="eleven-sidebar-scroll scrollbar-hidden flex-1 overflow-y-auto overflow-x-hidden">
         <SidebarNav
-          sections={adminSidebarSections}
+          primaryItems={adminPrimaryItems}
+          groups={adminSidebarGroups}
           isCollapsed={!isMobile && isCollapsed}
         />
       </div>

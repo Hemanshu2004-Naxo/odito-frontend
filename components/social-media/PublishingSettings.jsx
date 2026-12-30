@@ -20,12 +20,12 @@ export function PublishingSettings({ rules, onToggleRule, onTimezoneChange, pers
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-bold text-slate-900">Publishing</h2>
-        <p className="mt-1 text-sm text-slate-500">Choose where content publishes by default.</p>
+      <div className="rounded-card border border-line bg-card p-5 ">
+        <h2 className="text-base font-bold text-foreground">Publishing</h2>
+        <p className="mt-1 text-sm text-text-faint">Choose where content publishes by default.</p>
 
         <div className="mt-4">
-          <p className="mb-2 text-sm font-medium text-slate-700">Default publishing platforms</p>
+          <p className="mb-2 text-sm font-medium text-text-soft">Default publishing platforms</p>
           <PlatformSelector platforms={['facebook', 'instagram']} selected={defaultPlatforms} onToggle={togglePlatform} />
         </div>
       </div>

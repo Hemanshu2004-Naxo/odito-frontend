@@ -32,6 +32,7 @@
 /* Premium Sidebar Surface */
 .sidebar-surface {
   background: var(--sidebar);
+  /* --sidebar-blur is 0 in the light (design-reference) theme: flat white. */
   backdrop-filter: blur(var(--sidebar-blur, 12px));
   -webkit-backdrop-filter: blur(var(--sidebar-blur, 12px));
   border-right: 1px solid var(--sidebar-border);

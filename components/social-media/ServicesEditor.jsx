@@ -26,10 +26,10 @@ function ServiceFormDialog({ service, onClose, onSubmit, pending, error }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose() }}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto border-slate-200 bg-white text-slate-800 sm:max-w-xl">
+      <DialogContent className="max-h-[92vh] overflow-y-auto border-line bg-card text-foreground sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-slate-900">{service ? 'Edit service' : 'Add a service'}</DialogTitle>
-          <DialogDescription className="text-slate-500">What you provide, in your own words. Social AI only talks about services you list here.</DialogDescription>
+          <DialogTitle className="text-foreground">{service ? 'Edit service' : 'Add a service'}</DialogTitle>
+          <DialogDescription className="text-text-faint">What you provide, in your own words. Social AI only talks about services you list here.</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="flex flex-col gap-4" data-testid="service-form" noValidate>
@@ -94,11 +94,11 @@ export function ServicesEditor({ projectId, services }) {
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="services" aria-labelledby="services-title">
+    <section className="rounded-card border border-line bg-card p-5 " data-testid="services" aria-labelledby="services-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id="services-title" className="text-base font-bold text-slate-900">Services</h3>
-          <p className="mt-1 text-sm text-slate-500">What services do you provide? Social AI will only talk about the active services you list here.</p>
+          <h3 id="services-title" className="text-base font-bold text-foreground">Services</h3>
+          <p className="mt-1 text-sm text-text-faint">What services do you provide? Social AI will only talk about the active services you list here.</p>
         </div>
         <button type="button" onClick={() => { mutation.reset(); setEditing('new') }} disabled={atLimit} className={PRIMARY_BUTTON}>
           <Plus className="h-4 w-4" /> Add service
@@ -106,33 +106,33 @@ export function ServicesEditor({ projectId, services }) {
       </div>
 
       {services.length === 0 ? (
-        <div className="mt-4 flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center" data-testid="services-empty">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Briefcase className="h-5 w-5" /></span>
-          <p className="text-sm font-semibold text-slate-700">No services added yet.</p>
-          <p className="max-w-sm text-sm text-slate-400">Add the services you offer so your strategy and posts are about what you really do.</p>
+        <div className="mt-4 flex flex-col items-center gap-2 rounded-tile border border-dashed border-line px-4 py-10 text-center" data-testid="services-empty">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-track text-text-faint"><Briefcase className="h-5 w-5" /></span>
+          <p className="text-sm font-semibold text-text-soft">No services added yet.</p>
+          <p className="max-w-sm text-sm text-text-faint">Add the services you offer so your strategy and posts are about what you really do.</p>
         </div>
       ) : (
         <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="services-list">
           {services.map((svc) => (
-            <li key={svc.id} className="flex flex-col rounded-xl border border-slate-200 p-4" data-testid={`service-${svc.id}`}>
+            <li key={svc.id} className="flex flex-col rounded-tile border border-line p-4" data-testid={`service-${svc.id}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900">{svc.name}</p>
-                  {svc.category && <p className="truncate text-xs text-slate-400">{svc.category}</p>}
+                  <p className="truncate text-sm font-semibold text-foreground">{svc.name}</p>
+                  {svc.category && <p className="truncate text-xs text-text-faint">{svc.category}</p>}
                 </div>
-                <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${svc.status === 'active' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>{statusLabel(svc.status)}</span>
+                <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${svc.status === 'active' ? 'border-good-border bg-good-surface text-good-ink' : 'border-line bg-surface-subtle text-text-faint'}`}>{statusLabel(svc.status)}</span>
               </div>
-              {svc.description && <p className="mt-2 line-clamp-3 text-sm text-slate-600">{svc.description}</p>}
-              {svc.benefits.length > 0 && <p className="mt-2 text-xs text-slate-400">Benefits: {svc.benefits.join(' · ')}</p>}
+              {svc.description && <p className="mt-2 line-clamp-3 text-sm text-text-soft">{svc.description}</p>}
+              {svc.benefits.length > 0 && <p className="mt-2 text-xs text-text-faint">Benefits: {svc.benefits.join(' · ')}</p>}
               <div className="mt-3 flex items-center gap-4 pt-1 text-sm">
-                <button type="button" onClick={() => { mutation.reset(); setEditing(svc) }} className="inline-flex items-center gap-1 font-medium text-violet-600 hover:text-violet-700" aria-label={`Edit ${svc.name}`}>
+                <button type="button" onClick={() => { mutation.reset(); setEditing(svc) }} className="inline-flex items-center gap-1 font-medium text-indigo hover:text-indigo" aria-label={`Edit ${svc.name}`}>
                   <Pencil className="h-3.5 w-3.5" /> Edit
                 </button>
-                <button type="button" onClick={() => { mutation.reset(); setDeleting(svc) }} className="inline-flex items-center gap-1 font-medium text-red-600 hover:text-red-700" aria-label={`Delete ${svc.name}`}>
+                <button type="button" onClick={() => { mutation.reset(); setDeleting(svc) }} className="inline-flex items-center gap-1 font-medium text-poor-ink hover:text-poor-ink" aria-label={`Delete ${svc.name}`}>
                   <Trash2 className="h-3.5 w-3.5" /> Delete
                 </button>
                 {svc.serviceUrl && (
-                  <a href={svc.serviceUrl} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600" aria-label={`Open ${svc.name} page`}>
+                  <a href={svc.serviceUrl} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-text-faint hover:text-text-soft" aria-label={`Open ${svc.name} page`}>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 )}
@@ -141,7 +141,7 @@ export function ServicesEditor({ projectId, services }) {
           ))}
         </ul>
       )}
-      {atLimit && <p className="mt-3 text-xs text-slate-400">You have reached the limit of {SERVICE_MAX.services} services.</p>}
+      {atLimit && <p className="mt-3 text-xs text-text-faint">You have reached the limit of {SERVICE_MAX.services} services.</p>}
       {!editing && !deleting && <ErrorNote className="mt-3">{error}</ErrorNote>}
 
       {editing && (

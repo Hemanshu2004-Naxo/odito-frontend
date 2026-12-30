@@ -27,27 +27,27 @@ export function PostActionMenu({ post, disabled = false, onEditSchedule, onView,
           type="button"
           aria-label="Post options"
           disabled={disabled}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-text-faint transition-colors hover:bg-track hover:text-text-soft disabled:cursor-not-allowed disabled:opacity-50"
         >
           <MoreVertical className="h-4 w-4" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44 border-slate-200 bg-white text-slate-700 shadow-lg">
+      <DropdownMenuContent align="end" className="w-44 border-line bg-card text-text-soft shadow-lg">
         {post.canEditSchedule && (
-          <DropdownMenuItem onClick={() => onEditSchedule(post.id)} className="text-sm focus:bg-violet-50 focus:text-violet-700">
+          <DropdownMenuItem onClick={() => onEditSchedule(post.id)} className="text-sm focus:bg-indigo-surface focus:text-indigo">
             Edit schedule
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onClick={() => onView?.(post)} className="text-sm focus:bg-violet-50 focus:text-violet-700">
+        <DropdownMenuItem onClick={() => onView?.(post)} className="text-sm focus:bg-indigo-surface focus:text-indigo">
           View post
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onDuplicate?.(post)} className="text-sm focus:bg-violet-50 focus:text-violet-700">
+        <DropdownMenuItem onClick={() => onDuplicate?.(post)} className="text-sm focus:bg-indigo-surface focus:text-indigo">
           Duplicate
         </DropdownMenuItem>
         {showDestructive && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onCancel?.(post)} className="text-sm text-red-500 focus:bg-red-50 focus:text-red-600">
+            <DropdownMenuItem onClick={() => onCancel?.(post)} className="text-sm text-poor-ink focus:bg-poor-surface focus:text-poor-ink">
               Cancel schedule
             </DropdownMenuItem>
           </>
@@ -56,12 +56,12 @@ export function PostActionMenu({ post, disabled = false, onEditSchedule, onView,
           <>
             <DropdownMenuSeparator />
             {showRetry && (
-              <DropdownMenuItem onClick={() => onRetry?.(post)} className="text-sm focus:bg-violet-50 focus:text-violet-700">
+              <DropdownMenuItem onClick={() => onRetry?.(post)} className="text-sm focus:bg-indigo-surface focus:text-indigo">
                 Retry
               </DropdownMenuItem>
             )}
             {showDiscard && (
-              <DropdownMenuItem onClick={() => onDiscard?.(post)} className="text-sm text-red-500 focus:bg-red-50 focus:text-red-600">
+              <DropdownMenuItem onClick={() => onDiscard?.(post)} className="text-sm text-poor-ink focus:bg-poor-surface focus:text-poor-ink">
                 Discard
               </DropdownMenuItem>
             )}

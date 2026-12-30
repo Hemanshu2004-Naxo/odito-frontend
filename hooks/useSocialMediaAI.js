@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import apiService from '@/lib/apiService'
+import { useOptimisticMutation, makeTempId } from '@/lib/optimistic/optimistic'
 import { useSocialAccountsStatus } from '@/hooks/useDashboardQueries'
 import { toAccountViewModels, accountsNeedingAttention } from '@/lib/socialMedia/accountViewModel'
 import {
@@ -46,8 +47,6 @@ import { describeApiError } from '@/lib/socialMedia/failureMessages'
  *                                 (the result is a real draft SocialPublication in the existing approval workflow, so a
  *                                 finished generation also invalidates the publishing lists + approval counts)
  *  AI design (one post)    POST /social/ai-design/generate (202) · GET .../status?publicationId (poll while generating)   key ['social','ai-design',pid,publicationId]
- *  Creative Studio         GET /social/ai-design/studio?publicationId (poll only while a generation is in flight) · POST .../studio/(generate|regenerate|select)
- *                                 key ['social','studio',pid,publicationId]; every action refetches it AND the publishing lists (the post moves in the approval workflow)
  *  Content calendar plan   GET /social/content-calendar · GET .../status (poll) · POST .../generate (202)   key ['social','content-calendar',pid]
  *                                 (the PLAN made from the strategy + the user's posts/week, platforms and dates; planning only —
  *                                 it never creates a post. A new strategy / profile / catalog change marks it as out of date.)
@@ -340,6 +339,8 @@ function usePublicationMutation(projectId, mutationFn, { alsoConnection = false 
     mutationFn,
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+      // calendar posts show the stage of their publications (design approved, scheduled, ...)
+      queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
       if (alsoConnection) queryClient.invalidateQueries({ queryKey: ['social', 'accounts', 'status', projectId] })
     },
   })
@@ -347,7 +348,18 @@ function usePublicationMutation(projectId, mutationFn, { alsoConnection = false 
 
 /** Reschedule (or schedule a draft). The backend validates past dates, timezone and state. */
 export function useReschedulePost(projectId) {
-  return usePublicationMutation(projectId, ({ publicationId, scheduledAt, timezone }) => apiService.scheduleSocialPublication(projectId, publicationId, scheduledAt, timezone))
+  const queryClient = useQueryClient()
+  return useMutation({
+    // the account is sent only when the person confirmed one (calendar posts); a reschedule keeps the post's own account
+    mutationFn: ({ publicationId, scheduledAt, timezone, socialAccountId }) => (socialAccountId
+      ? apiService.scheduleSocialPublication(projectId, publicationId, scheduledAt, timezone, socialAccountId)
+      : apiService.scheduleSocialPublication(projectId, publicationId, scheduledAt, timezone)),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+      // the calendar shows each post's stage (Scheduled), so it follows without a reload
+      queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
+    },
+  })
 }
 
 /** "Save for later": clears the schedule, returning the post to draft. */
@@ -419,9 +431,56 @@ export function useSubmitContentForReview(projectId) {
   return usePublicationMutation(projectId, (publicationId) => apiService.submitSocialContentForReview(projectId, publicationId))
 }
 
-/** `version` is the content version the reviewer SAW; the backend refuses a stale one (VERSION_MISMATCH). */
+/**
+ * The approval state a post moves to when its content is approved - the same rule as the backend (approvalWorkflow.afterContentApproved):
+ * a Facebook post without media has no design to review (approved); a post with media goes to design review; an Instagram post without
+ * media waits for a design (content_approved). Only used to show the move at once; the server's answer replaces it.
+ */
+export function nextStateAfterContentApproval(post, settings) {
+  const hasMedia = (post?.media || []).length > 0
+  if (settings && settings.designApprovalRequired === false) return 'design_approved'
+  if (hasMedia) return 'design_review'
+  return post?.platform === 'instagram' ? 'content_approved' : 'design_approved'
+}
+
+/** Applies `patch(publication)` to the publication with `id` in every cached publishing list; returns the snapshot to roll back to. */
+function patchCachedPublication(queryClient, projectId, id, patch) {
+  const snapshot = queryClient.getQueriesData({ queryKey: publishingKey(projectId) })
+  queryClient.setQueriesData({ queryKey: publishingKey(projectId) }, (old) => (
+    old && Array.isArray(old.publications)
+      ? { ...old, publications: old.publications.map((p) => (p.id === id ? patch(p) : p)) }
+      : old
+  ))
+  return snapshot
+}
+
+/**
+ * `version` is the content version the reviewer SAW; the backend refuses a stale one (VERSION_MISMATCH). The post moves to its next state in
+ * the cache at once (`nextState`, optimistic, lib/optimistic), the server's answer replaces it, and a failure takes it off again. No app-wide
+ * toast: the approvals page says why it was refused, with its own Retry that re-reads the current version.
+ */
 export function useApproveContent(projectId) {
-  return usePublicationMutation(projectId, ({ publicationId, version }) => apiService.approveSocialContent(projectId, publicationId, version))
+  const queryClient = useQueryClient()
+  const patchPublication = (id, patch) => (old) => (
+    old && Array.isArray(old.publications) ? { ...old, publications: old.publications.map((p) => (p.id === id ? patch(p) : p)) } : old
+  )
+  return useOptimisticMutation({
+    mutationFn: ({ publicationId, version }) => apiService.approveSocialContent(projectId, publicationId, version),
+    optimistic: {
+      group: () => `social-publishing:${projectId}`,
+      entity: ({ publicationId }) => `social-publication:${publicationId}`,
+      patches: ({ publicationId, nextState }) => (nextState ? [{
+        queryKey: publishingKey(projectId),
+        update: patchPublication(publicationId, (p) => ({ ...p, approval: { ...(p.approval || {}), state: nextState, stage: nextState, needsChanges: false } })),
+      }] : []),
+      reconcile: (res, { publicationId }) => {
+        const saved = res?.data?.publication
+        if (saved) queryClient.setQueriesData({ queryKey: publishingKey(projectId) }, patchPublication(publicationId, () => saved))
+      },
+      invalidate: () => [publishingKey(projectId)],
+      toast: false,
+    },
+  })
 }
 
 /** The reason is required and persisted by the backend; the post stays in content review. */
@@ -434,7 +493,7 @@ export function useSubmitDesignForReview(projectId) {
 }
 
 export function useApproveDesign(projectId) {
-  return usePublicationMutation(projectId, ({ publicationId, version }) => apiService.approveSocialDesign(projectId, publicationId, version))
+  return usePublicationMutation(projectId, ({ publicationId, version, acknowledgeAttention = false }) => apiService.approveSocialDesign(projectId, publicationId, version, acknowledgeAttention))
 }
 
 export function useRequestDesignChanges(projectId) {
@@ -532,6 +591,24 @@ export function useDeleteSocialBrandLogo(projectId) {
   })
 }
 
+export function useUploadSocialBrandFont(projectId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ file, role, weight, onProgress }) => apiService.uploadSocialBrandFont(projectId, file, { role, weight }, onProgress),
+    onSuccess: (res) => { if (res?.data) queryClient.setQueryData(socialBusinessProfileKey(projectId), res.data) },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: socialBusinessProfileKey(projectId) }),
+  })
+}
+
+export function useDeleteSocialBrandFont(projectId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ role, weight }) => apiService.deleteSocialBrandFont(projectId, { role, weight }),
+    onSuccess: (res) => { if (res?.data) queryClient.setQueryData(socialBusinessProfileKey(projectId), res.data) },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: socialBusinessProfileKey(projectId) }),
+  })
+}
+
 // ── product catalog ──────────────────────────────────────────────────────
 
 export const socialProductsKey = (projectId) => ['social', 'products', projectId]
@@ -576,49 +653,91 @@ function invalidateCatalogDerived(queryClient, projectId) {
   queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
 }
 
+// Optimistic product changes (lib/optimistic): the catalog shows them at once and a refusal rolls back with a Retry toast.
+const patchProductList = (fn) => (old) => (Array.isArray(old?.products) ? fn(old) : old)
+
+/**
+ * `fields`. The catalog shows a faded temp_ card at once; it becomes the saved product when the server answers (the
+ * form dialog still waits for the real id before it offers images).
+ */
 export function useCreateSocialProduct(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (fields) => apiService.createSocialProduct(projectId, fields),
-    onSuccess: (res) => {
-      const product = res?.data?.product
-      if (!product) return
-      queryClient.setQueryData(socialProductKey(projectId, product.id), product)
-      queryClient.setQueryData(socialProductsKey(projectId), (old) => (old ? { ...old, products: [...old.products, product], total: old.total + 1 } : old))
+  const mutation = useOptimisticMutation({
+    mutationFn: ({ _tempId, ...fields }) => apiService.createSocialProduct(projectId, fields),
+    optimistic: {
+      group: () => `social-products:${projectId}`,
+      entity: ({ _tempId }) => `social-product:${_tempId}`,
+      patches: ({ _tempId, ...fields }) => [{
+        queryKey: socialProductsKey(projectId),
+        exact: true,
+        update: patchProductList((old) => ({
+          ...old,
+          products: [...old.products, { status: 'active', ...fields, id: _tempId, images: [], primaryImageUrl: null, _pending: true }],
+          total: (old.total ?? old.products.length) + 1,
+        })),
+      }],
+      reconcile: (res, { _tempId }) => {
+        const product = res?.data?.product
+        if (!product) return
+        queryClient.setQueryData(socialProductKey(projectId, product.id), product)
+        queryClient.setQueryData(socialProductsKey(projectId), patchProductList((old) => ({ ...old, products: old.products.map((p) => (p.id === _tempId ? product : p)) })))
+      },
+      invalidate: () => [socialProductsKey(projectId)],
+      errorMessage: "Couldn't add the product.",
+      // The form dialog stays open and shows the error itself, and its Save button is the retry (a toast Retry could
+      // create the product behind the dialog's back and invite a duplicate).
+      toast: false,
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: socialProductsKey(projectId) })
-      invalidateCatalogDerived(queryClient, projectId)
-    },
+    onSettled: () => invalidateCatalogDerived(queryClient, projectId),
   })
+  return {
+    ...mutation,
+    mutate: (fields, opts) => mutation.mutate({ ...fields, _tempId: makeTempId() }, opts),
+    mutateAsync: (fields, opts) => mutation.mutateAsync({ ...fields, _tempId: makeTempId() }, opts),
+  }
 }
 
 /** `{ productId, fields }` */
 export function useUpdateSocialProduct(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
+  return useOptimisticMutation({
     mutationFn: ({ productId, fields }) => apiService.updateSocialProduct(projectId, productId, fields),
-    onSuccess: (res) => writeProduct(queryClient, projectId, res?.data?.product),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: socialProductsKey(projectId) })
-      invalidateCatalogDerived(queryClient, projectId)
+    scope: { id: `social-product-edit:${projectId}` },
+    optimistic: {
+      group: () => `social-products:${projectId}`,
+      entity: ({ productId }) => `social-product:${productId}`,
+      patches: ({ productId, fields }) => [
+        { queryKey: socialProductsKey(projectId), exact: true, update: patchProductList((old) => ({ ...old, products: old.products.map((p) => (p.id === productId ? { ...p, ...fields } : p)) })) },
+        { queryKey: socialProductKey(projectId, productId), exact: true, update: (old) => (old ? { ...old, ...fields } : old) },
+      ],
+      reconcile: (res) => writeProduct(queryClient, projectId, res?.data?.product),
+      invalidate: ({ productId }) => [socialProductsKey(projectId), socialProductKey(projectId, productId)],
+      errorMessage: "Couldn't save the product.",
+      toast: false, // shown in the still-open form dialog, whose Save button retries
     },
+    onSettled: () => invalidateCatalogDerived(queryClient, projectId),
   })
 }
 
-/** `productId` */
+/** `productId`. Gone from the catalog at once; sent after the 5 s Undo toast. */
 export function useDeleteSocialProduct(projectId) {
   const queryClient = useQueryClient()
-  return useMutation({
+  return useOptimisticMutation({
     mutationFn: (productId) => apiService.deleteSocialProduct(projectId, productId),
-    onSuccess: (_res, productId) => {
-      queryClient.removeQueries({ queryKey: socialProductKey(projectId, productId) })
-      queryClient.setQueryData(socialProductsKey(projectId), (old) => (old ? { ...old, products: old.products.filter((p) => p.id !== productId), total: Math.max(0, old.total - 1) } : old))
+    optimistic: {
+      group: () => `social-products:${projectId}`,
+      entity: (productId) => `social-product:${productId}`,
+      patches: (productId) => [{
+        queryKey: socialProductsKey(projectId),
+        exact: true,
+        update: patchProductList((old) => ({ ...old, products: old.products.filter((p) => p.id !== productId), total: Math.max(0, (old.total ?? old.products.length) - 1) })),
+      }],
+      undo: { group: () => `social-products-delete:${projectId}`, message: (n) => (n === 1 ? 'Product deleted' : `${n} products deleted`) },
+      reconcile: (_res, productId) => queryClient.removeQueries({ queryKey: socialProductKey(projectId, productId) }),
+      invalidate: () => [socialProductsKey(projectId)],
+      errorMessage: "Couldn't delete the product.",
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: socialProductsKey(projectId) })
-      invalidateCatalogDerived(queryClient, projectId)
-    },
+    onSettled: () => invalidateCatalogDerived(queryClient, projectId),
   })
 }
 
@@ -652,10 +771,29 @@ export function useUpdateSocialProductImage(projectId) {
   return useMutation(imageMutation(projectId, queryClient, ({ productId, mediaId, fields }) => apiService.updateSocialProductImage(projectId, productId, mediaId, fields)))
 }
 
-/** `{ productId, mediaIds, primaryMediaId? }` */
+/** `{ productId, mediaIds, primaryMediaId? }`. Optimistic: the images move at once; moves go out in order, the last one wins. */
 export function useReorderSocialProductImages(projectId) {
   const queryClient = useQueryClient()
-  return useMutation(imageMutation(projectId, queryClient, ({ productId, mediaIds, primaryMediaId }) => apiService.reorderSocialProductImages(projectId, productId, { mediaIds, primaryMediaId })))
+  const reorder = (images, mediaIds) => {
+    const byId = new Map(images.map((i) => [i.mediaId, i]))
+    const moved = mediaIds.map((id) => byId.get(id)).filter(Boolean)
+    return [...moved, ...images.filter((i) => !mediaIds.includes(i.mediaId))]
+  }
+  return useOptimisticMutation({
+    mutationFn: ({ productId, mediaIds, primaryMediaId }) => apiService.reorderSocialProductImages(projectId, productId, { mediaIds, primaryMediaId }),
+    scope: { id: `social-product-images:${projectId}` },
+    optimistic: {
+      group: ({ productId }) => `social-product-images:${projectId}:${productId}`,
+      patches: ({ productId, mediaIds }) => [{
+        queryKey: socialProductKey(projectId, productId),
+        exact: true,
+        update: (old) => (Array.isArray(old?.images) ? { ...old, images: reorder(old.images, mediaIds) } : old),
+      }],
+      reconcile: (res) => writeProduct(queryClient, projectId, res?.data?.product),
+      invalidate: ({ productId }) => [socialProductKey(projectId, productId)],
+      errorMessage: "Couldn't reorder the images.",
+    },
+  })
 }
 
 // ── AI strategy ──────────────────────────────────────────────────────────
@@ -749,6 +887,9 @@ export function useSocialContentCalendar(projectId) {
     queryFn: async () => (await apiService.getSocialContentCalendar(projectId))?.data || null,
     enabled: !!projectId,
     refetchOnWindowFocus: true,
+    // a post whose design is being made: follow it until it is ready (stages come from the server, never guessed)
+    refetchInterval: (q) => ((q.state.data?.items || []).some((i) => i.stage === 'designing') ? DESIGN_POLL_MS : false),
+    refetchIntervalInBackground: false,
   })
 
   const generating = query.data?.status === 'generating'
@@ -898,6 +1039,8 @@ export function useUpdateSocialCalendarItem(projectId) {
       const data = res?.data
       if (data?.item) putCalendarItemInCache(queryClient, projectId, data.item)
       if ((data?.changed || []).some((f) => SUMMARY_FIELDS.includes(f))) queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
+      // an edit of an approved post withdraws its approval (and maybe its schedule): Review / Publishing follow at once
+      if (data?.approvalRevoked || data?.scheduleCancelled?.length) queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
     },
     // a stale revision answers with the item as it is NOW: put it in the cache so the editor can say what changed
     onError: (error) => { if (error?.details?.item) putCalendarItemInCache(queryClient, projectId, error.details.item) },
@@ -913,15 +1056,66 @@ export function useCreateSocialCalendarItem(projectId) {
   })
 }
 
-/** Approves (or withdraws approval of) the PLAN of one item. It never touches a publication, so only the item is updated. */
+/**
+ * "Approve post" (or withdraw an approval). Approving records exactly what was approved and creates (or moves) one linked post per
+ * platform, so the calendar, Review and Publishing are all refreshed - no reload. A second click is harmless: the server answers
+ * `alreadyApproved` and never makes a second post.
+ */
 export function useSocialCalendarItemApproval(projectId) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ itemId, expectedRevision, revoke = false }) => (revoke
+    mutationFn: ({ itemId, expectedRevision, revoke = false, keepDesign = false }) => (revoke
       ? apiService.revokeSocialCalendarItemApproval(projectId, itemId, expectedRevision)
-      : apiService.approveSocialCalendarItem(projectId, itemId, expectedRevision)),
+      : apiService.approveSocialCalendarItem(projectId, itemId, expectedRevision, { keepDesign })),
     onSuccess: (res) => { if (res?.data?.item) putCalendarItemInCache(queryClient, projectId, res.data.item) },
+    onError: (error) => { if (error?.details?.item) putCalendarItemInCache(queryClient, projectId, error.details.item) },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
+      queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+    },
   })
+}
+
+/** Who approved what, when (the immutable approval record). */
+export function useSocialCalendarItemApprovalRecord(projectId, itemId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: [...socialContentCalendarKey(projectId), 'approval', itemId],
+    queryFn: async () => (await apiService.getSocialCalendarItemApproval(projectId, itemId))?.data?.approval || null,
+    enabled: !!projectId && !!itemId && enabled,
+    staleTime: 0,
+  })
+}
+
+/** "Remove from calendar" and its undo. A scheduled post needs `confirmCancelSchedule`; published posts stay as history. */
+export function useRemoveSocialCalendarItem(projectId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ itemId, restore = false, ...body }) => (restore ? apiService.restoreSocialCalendarItem(projectId, itemId, body) : apiService.removeSocialCalendarItem(projectId, itemId, body)),
+    onSuccess: (res) => { if (res?.data?.item) putCalendarItemInCache(queryClient, projectId, res.data.item) },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
+      queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+    },
+  })
+}
+
+/**
+ * Bulk actions on calendar posts. The previews (POST, nothing written) say which posts an action would touch and why each other one
+ * is left out; the actions reuse the single-post operations on the server and answer one result per post. Approval and design stay
+ * separate actions. After each, the calendar and Review / Publishing are refreshed from the server (no reload); the calendar then
+ * polls by itself while any post is designing, so queued designs move to "Design ready" as they finish.
+ */
+export function useBulkCalendarActions(projectId) {
+  const queryClient = useQueryClient()
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
+    queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+  }
+  const previewApprove = useMutation({ mutationFn: async (itemIds) => (await apiService.previewBulkApproveSocialCalendar(projectId, itemIds))?.data })
+  const approve = useMutation({ mutationFn: async (items) => (await apiService.bulkApproveSocialCalendar(projectId, items))?.data, onSettled: refresh })
+  const previewDesign = useMutation({ mutationFn: async (itemIds) => (await apiService.previewBulkDesignSocialCalendar(projectId, itemIds))?.data })
+  const design = useMutation({ mutationFn: async (itemIds) => (await apiService.startBulkDesignSocialCalendar(projectId, itemIds))?.data, onSettled: refresh })
+  return { previewApprove, approve, previewDesign, design }
 }
 
 /** Re-plans some fields of one item with AI (the server protects fields a person edited unless `overwriteEdited`). */
@@ -929,6 +1123,24 @@ export function useRegenerateSocialCalendarItem(projectId) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ itemId, ...body }) => apiService.regenerateSocialCalendarItem(projectId, itemId, body),
+    onSuccess: (res) => { if (res?.data?.item) putCalendarItemInCache(queryClient, projectId, res.data.item) },
+  })
+}
+
+/** "Upgrade creative direction" of one calendar post (one AI call): fills its design plan; words and approval stay. */
+export function useUpgradeSocialCalendarDirection(projectId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ itemId, ...body }) => apiService.upgradeSocialCalendarDirection(projectId, itemId, body),
+    onSuccess: (res) => { if (res?.data?.item) putCalendarItemInCache(queryClient, projectId, res.data.item) },
+  })
+}
+
+/** Calendar v5: writes ONE post again (one AI call). Only that post changes; the server protects approved and edited posts. */
+export function useRegenerateV5Post(projectId) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ itemId, ...body }) => apiService.regenerateSocialV5Post(projectId, itemId, body),
     onSuccess: (res) => { if (res?.data?.item) putCalendarItemInCache(queryClient, projectId, res.data.item) },
   })
 }
@@ -1088,6 +1300,7 @@ export function followDesignGeneration(queryClient, projectId, publicationId) {
         if (status && status !== 'generating') {
           queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
           queryClient.invalidateQueries({ queryKey: socialAIDesignKey(projectId, publicationId), exact: true })
+          queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
           return
         }
       }
@@ -1105,89 +1318,72 @@ export function useGenerateSocialAIDesign(projectId, publicationId) {
     onSuccess: (res) => {
       const generation = res?.data?.generation
       if (generation) {
-        queryClient.setQueryData(socialAIDesignKey(projectId, publicationId), (prev) => ({ status: 'generating', generation, publication: prev?.publication || null }))
+        queryClient.setQueryData(socialAIDesignKey(projectId, publicationId), (prev) => ({ status: 'generating', generation, publication: prev?.publication || null, designFormat: prev?.designFormat || null }))
         followDesignGeneration(queryClient, projectId, publicationId)
       }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: socialAIDesignKey(projectId, publicationId), exact: true })
       queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+      queryClient.invalidateQueries({ queryKey: socialContentCalendarKey(projectId), exact: true })
     },
   })
 }
 
-// ── Creative Studio ──────────────────────────────────────────────────────
+// how often a design that is still being made is re-read
+export const SLIDES_POLL_MS = 3000
 
-export const socialStudioKey = (projectId, publicationId) => ['social', 'studio', projectId, publicationId]
-export const STUDIO_POLL_MS = 3000
+// ── Carousel slides (Content Approvals) ───────────────
 
-/**
- * Everything Creative Studio shows about ONE post, straight from the server: the real publication content, brand / product / format,
- * the approval gate and the latest three candidates. ONE query, and the only poll in the studio: it runs every STUDIO_POLL_MS only while
- * the server says a generation is in flight, and stops by itself when it finishes, fails or the page unmounts. When a generation stops
- * (an attached design moved the post in the approval workflow) the publishing lists and approval counts are refetched once.
- */
-export function useSocialStudio(projectId, publicationId, { enabled = true } = {}) {
-  const queryClient = useQueryClient()
-  const query = useQuery({
-    queryKey: socialStudioKey(projectId, publicationId),
-    queryFn: async () => (await apiService.getSocialStudio(projectId, publicationId))?.data || null,
+export const designSlidesKey = (projectId, publicationId) => ['social', 'design-slides', projectId, publicationId]
+
+/** The post's carousel slides (order, files, QC, needs attention). Polls only while a slide job runs on the post. */
+export function useDesignSlides(projectId, publicationId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: designSlidesKey(projectId, publicationId),
+    queryFn: async () => (await apiService.getDesignSlides(projectId, publicationId))?.data || null,
     enabled: !!projectId && !!publicationId && enabled,
-    // The studio is the server's live state (generation running, design selected, approval moved on another screen): never trust
-    // a cached copy as fresh, whether it came from this session or the persisted cache (lib/queryPersistence.js excludes it too).
     staleTime: 0,
-    refetchOnMount: 'always',
     refetchOnWindowFocus: true,
-    refetchInterval: (q) => (q.state.data?.generation?.active ? STUDIO_POLL_MS : false),
-    refetchIntervalInBackground: false,
-  })
-
-  const active = !!query.data?.generation?.active
-  const wasActive = useRef(false)
-  useEffect(() => {
-    if (wasActive.current && !active) queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
-    wasActive.current = active
-  }, [active, projectId, queryClient])
-
-  return query
-}
-
-/** Writes the 202's generation into the studio cache as "in flight" so the skeletons and the poll start at once. */
-function startedStudioGeneration(queryClient, projectId, publicationId, res) {
-  const generation = res?.data?.generation
-  if (generation) queryClient.setQueryData(socialStudioKey(projectId, publicationId), (prev) => (prev ? { ...prev, generation } : prev))
-}
-
-function settleStudio(queryClient, projectId, publicationId) {
-  queryClient.invalidateQueries({ queryKey: socialStudioKey(projectId, publicationId), exact: true })
-  queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
-}
-
-/** Generate designs / Regenerate all: three new directions for the current caption. Refusals are thrown with the backend's message and code. */
-export function useStudioGenerate(projectId, publicationId) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (request) => apiService.generateSocialStudioDesigns(projectId, { publicationId, ...request }),
-    onSuccess: (res) => startedStudioGeneration(queryClient, projectId, publicationId, res),
-    onSettled: () => settleStudio(queryClient, projectId, publicationId),
+    refetchInterval: (q) => (q.state.data?.busy || q.state.data?.generation?.active ? SLIDES_POLL_MS : false),
   })
 }
 
-/** Regenerate selected (no instruction) or Apply AI changes (with one): ONE candidate again, in its own creative direction. */
-export function useStudioRegenerate(projectId, publicationId) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (request) => apiService.regenerateSocialStudioDesign(projectId, { publicationId, ...request }),
-    onSuccess: (res) => startedStudioGeneration(queryClient, projectId, publicationId, res),
-    onSettled: () => settleStudio(queryClient, projectId, publicationId),
-  })
+function slideMutation(fn) {
+  return function useSlideMutation(projectId, publicationId) {
+    const queryClient = useQueryClient()
+    return useMutation({
+      mutationFn: (request) => fn(projectId, { publicationId, ...request }),
+      onSuccess: (res) => {
+        const generation = res?.data?.generation
+        if (generation) queryClient.setQueryData(designSlidesKey(projectId, publicationId), (prev) => (prev ? { ...prev, generation, busy: !!generation.active } : prev))
+      },
+      onSettled: () => {
+        queryClient.invalidateQueries({ queryKey: designSlidesKey(projectId, publicationId) })
+        queryClient.invalidateQueries({ queryKey: socialAIDesignKey(projectId, publicationId), exact: true })
+        queryClient.invalidateQueries({ queryKey: publishingKey(projectId) })
+      },
+    })
+  }
 }
+/** "Regenerate this slide" (background job, 202), reorder, delete - each a new design version: the post goes back to Design Review. */
+export const useSlideRegenerate = slideMutation((projectId, r) => apiService.regenerateDesignSlide(projectId, r))
+export const useSlideReorder = slideMutation((projectId, r) => apiService.reorderDesignSlides(projectId, r))
+export const useSlideDelete = slideMutation((projectId, r) => apiService.deleteDesignSlide(projectId, r))
 
-/** Select design / Replace design: attaches the chosen candidate to the post (to Design Review). Never approves. */
-export function useStudioSelect(projectId, publicationId) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (request) => apiService.selectSocialStudioDesign(projectId, { publicationId, ...request }),
-    onSettled: () => settleStudio(queryClient, projectId, publicationId),
+// ── Design jobs (the "done" notification) ────────────────────────────────
+
+export const designJobsKey = (projectId) => ['social', 'design-jobs', projectId]
+export const DESIGN_JOBS_POLL_MS = 5000
+
+/** The project's running / just-finished design jobs. Polls only while `watching` (a job this browser started is not yet announced). */
+export function useDesignJobs(projectId, { watching = false } = {}) {
+  return useQuery({
+    queryKey: designJobsKey(projectId),
+    queryFn: async () => (await apiService.getDesignJobs(projectId))?.data?.jobs || [],
+    enabled: !!projectId && watching,
+    staleTime: 0,
+    refetchInterval: watching ? DESIGN_JOBS_POLL_MS : false,
+    refetchIntervalInBackground: true,
   })
 }

@@ -6,6 +6,7 @@ import {
   renderWithClient, statusResponse, ACTIVE_FACEBOOK, ACTIVE_INSTAGRAM, EXPIRED, NOT_CONNECTED_FB, NOT_CONNECTED_IG,
   apiError, businessProfileData, fact,
 } from '@/test-utils/socialMediaAI'
+import { withPageHeader } from '@/test-utils/pageHeader'
 
 const api = vi.hoisted(() => ({
   getSocialAccountsStatus: vi.fn(),
@@ -330,9 +331,9 @@ describe('Connect Accounts — other behavior', () => {
   it('is for CONNECTIONS only: no business information, brand, services, products or "how Social AI sees it" is shown here', async () => {
     setStatus(NOT_CONNECTED_FB, NOT_CONNECTED_IG)
     api.getSocialBusinessProfile.mockResolvedValue(businessProfileData({ google: true }))
-    renderPage()
+    renderWithClient(withPageHeader(<ConnectAccountsPage />))
     await screen.findByTestId('gbp-status')
-    expect(screen.getByText('Connect and manage the external accounts Odito uses.')).toBeInTheDocument()
+    expect(screen.getByText('Connect and manage the external accounts Odito uses.')).toBeInTheDocument() // the dashboard header's subtitle
     for (const id of ['resolved-facts', 'business-model', 'editor-overrides', 'editor-strategy', 'editor-identity', 'editor-messaging', 'editor-brand', 'brand-logo', 'brand-preview', 'services', 'product-catalog', 'fact-name', 'fact-phone', 'fact-address', 'fact-description', 'fact-category', 'fact-website', 'fact-model']) {
       expect(screen.queryByTestId(id), id).not.toBeInTheDocument()
     }
@@ -351,8 +352,7 @@ describe('Connect Accounts — other behavior', () => {
     renderPage()
     await screen.findByTestId('gbp-status')
     for (const step of ['Connect accounts', 'Business profile', 'AI strategy']) expect(screen.queryByText(step)).not.toBeInTheDocument()
-    const heading = screen.getByRole('heading', { level: 1, name: 'Connect your accounts' })
-    expect(heading.parentElement.nextElementSibling).toBe(fbCard().parentElement) // the account cards follow the title directly
+    expect(fbCard().parentElement.parentElement.firstElementChild).toBe(fbCard().parentElement) // the account cards come first (the title is in the dashboard header)
   })
 
   it('Google Business Profile: a connection-only card (status, location, last sync, health, manage link) that points to Business Profile for the details', async () => {
@@ -382,17 +382,17 @@ describe('Connect Accounts — other behavior', () => {
     }
     const connected = await stateOf(businessProfileData({ google: true }))
     expect(connected.text).toBe('Connected')
-    expect(connected.cls).toMatch(/emerald/)
-    expect(connected.dot).toMatch(/bg-emerald-500/)
+    expect(connected.cls).toMatch(/good/)
+    expect(connected.dot).toMatch(/ bg-good /)
     const none = await stateOf(businessProfileData({ google: false }))
     expect(none.text).toBe('Not connected')
-    expect(none.cls).toMatch(/slate/)
+    expect(none.cls).toMatch(/border-line/)
     const expired = await stateOf(businessProfileData({ google: true, googleStatus: { connected: false, connectionStatus: 'expired' } }))
     expect(expired.text).toBe('Reconnect required')
-    expect(expired.cls).toMatch(/amber/)
+    expect(expired.cls).toMatch(/fair/)
     const revoked = await stateOf(businessProfileData({ google: false, googleStatus: { connected: false, connectionStatus: 'revoked' } }))
     expect(revoked.text).toBe('Disconnected')
-    expect(revoked.cls).toMatch(/red/)
+    expect(revoked.cls).toMatch(/poor/)
     for (const r of [connected, none, expired, revoked]) expect(r.cls + r.dot).not.toMatch(/violet|indigo|purple|blue/)
   })
 
@@ -407,17 +407,17 @@ describe('Connect Accounts — other behavior', () => {
     it('HEALTHY: the whole card is green-tinted with a prominent Connected pill, the real location and account, the real last sync and "Up to date", and a Manage button', async () => {
       const card = await gbp(businessProfileData({ google: true }))
       expect(card).toHaveAttribute('data-state', 'healthy')
-      expect(card.className).toMatch(/border-emerald-200 bg-emerald-50/)
+      expect(card.className).toMatch(/border-good-border bg-good-surface/)
       const pill = within(card).getByTestId('gbp-connection-label')
       expect(pill).toHaveTextContent('Connected')
-      expect(pill.className).toMatch(/bg-emerald-100/)
+      expect(pill.className).toMatch(/bg-good-surface/)
       expect(pill.className).toMatch(/text-sm font-semibold/)
-      expect(pill.querySelector('span').className).toMatch(/bg-emerald-500/) // the status dot
+      expect(pill.querySelector('span').className).toMatch(/ bg-good /) // the status dot
       const details = within(card).getByTestId('gbp-details')
       expect(within(details).getByTestId('gbp-location')).toHaveTextContent('Acme Dental')
       expect(within(details).getByText('Connected as owner@example.com')).toBeInTheDocument()
       expect(within(details).getByTestId('gbp-sync')).toHaveTextContent(/^Last synced .+ · Up to date$/)
-      expect(within(within(details).getByTestId('gbp-sync')).getByText('Up to date').className).toMatch(/text-emerald-700/)
+      expect(within(within(details).getByTestId('gbp-sync')).getByText('Up to date').className).toMatch(/text-good-ink/)
       const manage = within(card).getByRole('link', { name: 'Manage Google Business Profile' })
       expect(manage).toHaveAttribute('href', '/app/google-visibility/business-profile')
       expect(manage.className).not.toMatch(/violet/) // a healthy connection has nothing to do: a quiet button
@@ -439,8 +439,8 @@ describe('Connect Accounts — other behavior', () => {
     it('NOT CONNECTED: a neutral card with Not connected, the connect button, and no sync, location, account or business details', async () => {
       const card = await gbp(businessProfileData({ google: false }))
       expect(card).toHaveAttribute('data-state', 'neutral')
-      expect(card.className).toMatch(/border-slate-200 bg-white/)
-      expect(card.className).not.toMatch(/emerald|amber|red/)
+      expect(card.className).toMatch(/border-line bg-card/)
+      expect(card.className).not.toMatch(/good|fair|poor/)
       expect(within(card).getByTestId('gbp-connection-label')).toHaveTextContent('Not connected')
       expect(within(card).getByRole('link', { name: 'Connect Google Business Profile' })).toBeInTheDocument()
       for (const id of ['gbp-sync', 'gbp-location', 'gbp-details']) expect(within(card).queryByTestId(id)).not.toBeInTheDocument()
@@ -450,10 +450,10 @@ describe('Connect Accounts — other behavior', () => {
     it('EXPIRED: amber, "Reconnect required", reconnect action, the last synced data is marked as old data — never shown as healthy', async () => {
       const card = await gbp(businessProfileData({ google: true, googleStatus: { connected: false, connectionStatus: 'expired' } }))
       expect(card).toHaveAttribute('data-state', 'attention')
-      expect(card.className).toMatch(/amber/)
-      expect(card.className).not.toMatch(/emerald/)
+      expect(card.className).toMatch(/fair/)
+      expect(card.className).not.toMatch(/good/)
       expect(within(card).getByTestId('gbp-connection-label')).toHaveTextContent('Reconnect required')
-      expect(within(card).getByTestId('gbp-connection-label').className).toMatch(/amber/)
+      expect(within(card).getByTestId('gbp-connection-label').className).toMatch(/fair/)
       expect(within(card).getByText(/Showing the last synced data/)).toBeInTheDocument()
       expect(within(card).getByRole('link', { name: 'Reconnect Google Business Profile' })).toBeInTheDocument()
       expect(within(card).queryByText('Connected as owner@example.com')).not.toBeInTheDocument() // the connection is not currently valid
@@ -462,7 +462,7 @@ describe('Connect Accounts — other behavior', () => {
     it('REVOKED: red, "Disconnected", and a connect action', async () => {
       const card = await gbp(businessProfileData({ google: false, googleStatus: { connected: false, connectionStatus: 'revoked' } }))
       expect(card).toHaveAttribute('data-state', 'error')
-      expect(card.className).toMatch(/red/)
+      expect(card.className).toMatch(/poor/)
       expect(within(card).getByTestId('gbp-connection-label')).toHaveTextContent('Disconnected')
       expect(within(card).getByText(/Google access was removed/)).toBeInTheDocument()
       expect(within(card).getByRole('link', { name: 'Connect Google Business Profile' })).toBeInTheDocument()
@@ -472,7 +472,7 @@ describe('Connect Accounts — other behavior', () => {
     it('CONNECTED BUT NEEDS A SYNC (stale): amber, not the healthy green, with the sync action', async () => {
       const stale = await gbp(businessProfileData({ google: true, meta: { freshness: { status: 'stale', staleAfterDays: 7 } } }))
       expect(stale).toHaveAttribute('data-state', 'attention')
-      expect(stale.className).not.toMatch(/emerald/)
+      expect(stale.className).not.toMatch(/good/)
       expect(within(stale).getByTestId('gbp-sync')).toHaveTextContent('Needs a sync')
       expect(within(stale).getByRole('link', { name: 'Open Google Business Profile to sync' })).toBeInTheDocument()
     })
@@ -494,13 +494,13 @@ describe('Connect Accounts — other behavior', () => {
       }
     })
 
-    it('Facebook and Instagram keep their own platform styling while GBP is shown', async () => {
+    it('Facebook and Instagram are neutral dashboard cards (platform colour only in their icons) while GBP is shown', async () => {
       setStatus(ACTIVE_FACEBOOK, ACTIVE_INSTAGRAM)
       api.getSocialBusinessProfile.mockResolvedValue(businessProfileData({ google: true }))
       renderPage()
       await screen.findByTestId('gbp-status')
       await waitFor(() => expect(fbCard()).toHaveAttribute('data-state', 'connected'))
-      expect(fbCard().className).toMatch(/border-blue-100 bg-blue-50\/50/)
+      expect(fbCard().className).toMatch(/border-line bg-card/)
       expect(within(fbCard()).getByTestId('facebook-status-badge')).toHaveTextContent('Connected')
       expect(igCard()).toHaveAttribute('data-state', 'connected')
       expect(screen.getByTestId('gbp-status').className).not.toMatch(/blue/)

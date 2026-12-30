@@ -16,12 +16,12 @@ export function PlatformSelector({ platforms, selected, onToggle }) {
             <Checkbox
               checked={checked}
               onCheckedChange={() => onToggle(id)}
-              className="border-slate-300 data-[state=checked]:border-violet-600 data-[state=checked]:bg-violet-600"
+              className="border-line data-[state=checked]:border-indigo data-[state=checked]:bg-ink"
             />
             <span className={`flex h-6 w-6 items-center justify-center rounded-full ${meta.badgeClass}`}>
               <Icon className="h-3.5 w-3.5" />
             </span>
-            <span className="text-sm font-medium text-slate-700">{meta.label}</span>
+            <span className="text-sm font-medium text-text-soft">{meta.label}</span>
           </label>
         )
       })}

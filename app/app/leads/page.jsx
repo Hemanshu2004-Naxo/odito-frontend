@@ -129,89 +129,63 @@ export default function LeadsPage() {
     })
   }
 
-  async function submitLeadForm(form) {
-    try {
-      if (formDialog.lead) {
-        await updateMutation.mutateAsync({ leadId: formDialog.lead.id, updates: form })
-        notify(`${form.name || 'Lead'} updated`, 'success')
-      } else {
-        await createMutation.mutateAsync(form)
-        notify(`${form.name || 'Lead'} added to pipeline`, 'success')
-      }
-      setFormDialog({ open: false, lead: null })
-    } catch (err) {
-      notify(err.message || 'Failed to save lead', 'danger')
+  // Every change below is optimistic (hooks/useDashboardQueries.js): the dialog closes and the table shows the change at
+  // once; a failure rolls it back and the app-wide toast offers Retry, so only success copy is raised here.
+  function submitLeadForm(form) {
+    if (formDialog.lead) {
+      updateMutation.mutate({ leadId: formDialog.lead.id, updates: form }, { onSuccess: () => notify(`${form.name || 'Lead'} updated`, 'success') })
+    } else {
+      createMutation.mutate(form, { onSuccess: () => notify(`${form.name || 'Lead'} added to pipeline`, 'success') })
     }
+    setFormDialog({ open: false, lead: null })
   }
 
-  async function submitAssign(assignToSelf) {
+  function submitAssign(assignToSelf) {
     const assignedTo = assignToSelf ? (user?._id || user?.id || null) : null
-    try {
-      if (assignDialog.mode === 'bulk') {
-        const ids = [...selectedIds]
-        await Promise.all(ids.map((id) => updateMutation.mutateAsync({ leadId: id, updates: { assignedTo } })))
-        notify(`${ids.length} lead${ids.length === 1 ? '' : 's'} ${assignToSelf ? 'assigned' : 'unassigned'}`, 'success')
-        setSelectedIds(new Set())
-      } else if (assignDialog.lead) {
-        await updateMutation.mutateAsync({ leadId: assignDialog.lead.id, updates: { assignedTo } })
-        notify(`${assignDialog.lead.name || 'Lead'} ${assignToSelf ? 'assigned to you' : 'unassigned'}`, 'success')
-      }
-    } catch (err) {
-      notify(err.message || 'Failed to assign', 'danger')
+    if (assignDialog.mode === 'bulk') {
+      const ids = [...selectedIds]
+      // Only what the server saved is counted; each refusal rolls back and raises its own Retry toast.
+      Promise.allSettled(ids.map((id) => updateMutation.mutateAsync({ leadId: id, updates: { assignedTo } }))).then((results) => {
+        const saved = results.filter((r) => r.status === 'fulfilled').length
+        if (saved) notify(`${saved} lead${saved === 1 ? '' : 's'} ${assignToSelf ? 'assigned' : 'unassigned'}`, 'success')
+      })
+      setSelectedIds(new Set())
+    } else if (assignDialog.lead) {
+      const lead = assignDialog.lead
+      updateMutation.mutate({ leadId: lead.id, updates: { assignedTo } }, { onSuccess: () => notify(`${lead.name || 'Lead'} ${assignToSelf ? 'assigned to you' : 'unassigned'}`, 'success') })
     }
     setAssignDialog({ open: false, mode: 'single', lead: null })
   }
 
-  async function submitNote(text) {
+  function submitNote(text) {
     const lead = noteDialog.lead
     if (!lead) return
-    try {
-      await updateMutation.mutateAsync({ leadId: lead.id, updates: { note: text } })
-      notify('Note added', 'success')
-    } catch (err) {
-      notify(err.message || 'Failed to add note', 'danger')
-    }
+    updateMutation.mutate({ leadId: lead.id, updates: { note: text } }, { onSuccess: () => notify('Note added', 'success') })
     setNoteDialog({ open: false, lead: null })
   }
 
-  async function submitFollowup({ due }) {
+  function submitFollowup({ due }) {
     const lead = followupDialog.lead
     if (!lead) return
-    try {
-      await updateMutation.mutateAsync({
-        leadId: lead.id,
-        updates: { nextFollowUpAt: due ? new Date(due).toISOString() : null },
-      })
-      notify('Follow-up scheduled', 'success')
-    } catch (err) {
-      notify(err.message || 'Failed to schedule follow-up', 'danger')
-    }
+    updateMutation.mutate(
+      { leadId: lead.id, updates: { nextFollowUpAt: due ? new Date(due).toISOString() : null } },
+      { onSuccess: () => notify('Follow-up scheduled', 'success') },
+    )
     setFollowupDialog({ open: false, lead: null })
   }
 
-  async function markQualified(lead) {
-    try {
-      await updateMutation.mutateAsync({ leadId: lead.id, updates: { status: 'qualified' } })
-      notify(`${lead.name || 'Lead'} marked as Qualified`, 'success')
-    } catch (err) {
-      notify(err.message || 'Failed to update status', 'danger')
-    }
+  function markQualified(lead) {
+    updateMutation.mutate({ leadId: lead.id, updates: { status: 'qualified' } })
   }
 
-  async function confirmDelete() {
-    try {
-      if (deleteDialog.mode === 'bulk') {
-        const ids = [...selectedIds]
-        await Promise.all(ids.map((id) => deleteMutation.mutateAsync(id)))
-        notify(`${ids.length} lead${ids.length === 1 ? '' : 's'} deleted`, 'danger')
-        setSelectedIds(new Set())
-      } else if (deleteDialog.lead) {
-        await deleteMutation.mutateAsync(deleteDialog.lead.id)
-        notify(`${deleteDialog.lead.name || 'Lead'} deleted`, 'danger')
-        if (drawerLeadId === deleteDialog.lead.id) setDrawerLeadId(null)
-      }
-    } catch (err) {
-      notify(err.message || 'Failed to delete', 'danger')
+  // Rows disappear at once; the deletes are sent after the Undo toast's 5 seconds (lib/optimistic/undoWindow.js).
+  function confirmDelete() {
+    if (deleteDialog.mode === 'bulk') {
+      ;[...selectedIds].forEach((id) => deleteMutation.mutate(id))
+      setSelectedIds(new Set())
+    } else if (deleteDialog.lead) {
+      deleteMutation.mutate(deleteDialog.lead.id)
+      if (drawerLeadId === deleteDialog.lead.id) setDrawerLeadId(null)
     }
     setDeleteDialog({ open: false, mode: 'single', lead: null })
   }
@@ -334,7 +308,7 @@ export default function LeadsPage() {
         onOpenChange={(open) => setFormDialog((prev) => ({ ...prev, open }))}
         lead={formDialog.lead}
         onSubmit={submitLeadForm}
-        isSubmitting={createMutation.isPending || updateMutation.isPending}
+        isSubmitting={false}
       />
 
       <AssignLeadDialog

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useProject } from '@/contexts/ProjectContext'
 import {
   useBusinessProfileStatus,
@@ -10,6 +10,7 @@ import {
   useBusinessProfileDetails,
   useBusinessProfileTrends,
   useBusinessProfileMedia,
+  useBusinessProfileRating,
   useSyncBusinessProfile,
   useProjectBrandAsset,
 } from '@/hooks/useDashboardQueries'
@@ -18,11 +19,15 @@ import {
   buildCustomerActionsFromTrends,
 } from '@/lib/businessProfileTrends'
 import { buildRecentActivityFromSyncTimestamps } from '@/lib/businessProfileActivity'
+import { csvCell, downloadCsv } from '@/components/dashboard/referring-domains/exportCsv'
+import { awaitingReply, completeness, monthlyRows, monthlyToCsv, totalActions } from '@/components/dashboard/google-visibility/business-profile/profileView'
 
 import BusinessProfileHeader from '@/components/dashboard/google-visibility/business-profile/BusinessProfileHeader'
 import BusinessProfileSetupPanel from '@/components/dashboard/google-visibility/business-profile/BusinessProfileSetupPanel'
 import ChangeLocationModal from '@/components/dashboard/google-visibility/business-profile/ChangeLocationModal'
 import BusinessSummaryCard from '@/components/dashboard/google-visibility/business-profile/BusinessSummaryCard'
+import BusinessProfileTabs from '@/components/dashboard/google-visibility/business-profile/BusinessProfileTabs'
+import { BpKpis, BpAttention, BpMonthly, BpCompleteness } from '@/components/dashboard/google-visibility/business-profile/BusinessProfileOverview'
 import PerformanceKPIGrid from '@/components/dashboard/google-visibility/business-profile/PerformanceKPIGrid'
 import PerformanceTrendsCard from '@/components/dashboard/google-visibility/business-profile/PerformanceTrendsCard'
 import PhotosGalleryCard from '@/components/dashboard/google-visibility/business-profile/PhotosGalleryCard'
@@ -103,20 +108,7 @@ export default function BusinessProfilePage() {
     )
   }
 
-  useEffect(() => {
-    // Onboarding only: in the Change Location modal (`selected`) a lone
-    // location is the current one, so it must not be re-selected silently.
-    if (
-      !selected &&
-      selectedAccountId &&
-      locations.length === 1 &&
-      !selectMutation.isPending &&
-      !selectMutation.isSuccess
-    ) {
-      selectLocationAndSync(selectedAccountId, locations[0].locationId)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedAccountId, locations])
+  // Choosing the location (even when there is only one) is the user's click: it starts the first sync, so opening the page never does.
 
   function handleOpenChangeLocation() {
     setSelectedAccountId(null)
@@ -131,6 +123,7 @@ export default function BusinessProfilePage() {
   const details = detailsQuery.data?.data
 
   const trendsQuery = useBusinessProfileTrends(projectId, range, { enabled: selected })
+  const trendsNotSynced = trendsQuery.error?.code === 'NOT_SYNCED'
   const trends = trendsQuery.data?.data
 
   const mediaQuery = useBusinessProfileMedia(projectId, { page: 1, limit: 24, category: photoCategory }, { enabled: selected })
@@ -142,6 +135,25 @@ export default function BusinessProfilePage() {
   // shared React Query cache with no new network request.
   const brandAssetQuery = useProjectBrandAsset(projectId, { enabled: selected })
   const brandAsset = brandAssetQuery.data?.data
+
+  // Review figures (rating, count, how many have a reply) - the same endpoint the Reviews page reads; not requested until a location is set.
+  const ratingQuery = useBusinessProfileRating(selected ? projectId : null)
+  const rating = ratingQuery.data?.data?.available === false ? null : ratingQuery.data?.data
+
+  // The month-by-month table needs ~5 months of days: the 12-month range of the same trends endpoint (shared with the range switch below).
+  const yearTrendsQuery = useBusinessProfileTrends(projectId, '365', { enabled: selected })
+  const monthly = useMemo(() => monthlyRows(yearTrendsQuery.data?.data?.series), [yearTrendsQuery.data])
+
+  const mediaTotal = photoCategory === '' && media?.available !== false
+    ? (media?.totalMediaItemCount ?? media?.pagination?.total ?? null)
+    : null
+  const profileCompleteness = useMemo(() => completeness({ details, mediaTotal }), [details, mediaTotal])
+  const awaiting = awaitingReply(ratingQuery.data?.data)
+
+  const exportMonthly = useCallback(() => {
+    if (!monthly.length) return
+    downloadCsv(`business-profile-monthly-${new Date().toISOString().slice(0, 10)}.csv`, monthlyToCsv(monthly, csvCell))
+  }, [monthly])
 
   const kpis = useMemo(() => buildKpisFromTrends(trends), [trends])
   const customerActions = useMemo(() => buildCustomerActionsFromTrends(trends), [trends])
@@ -158,9 +170,7 @@ export default function BusinessProfilePage() {
   if (statusQuery.isError) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Google Business Profile</h1>
-        </div>
+        <BusinessProfileHeader connected={false} />
         <div className="max-w-md mx-auto mt-10 text-center text-sm text-muted-foreground">
           Couldn't load your Business Profile connection status. Please refresh the page.
         </div>
@@ -171,12 +181,7 @@ export default function BusinessProfilePage() {
   if (!connected) {
     return (
       <div className="flex-1 space-y-6">
-        <div className="border-b pb-4">
-          <h1 className="text-2xl font-bold tracking-tight">Google Business Profile</h1>
-          <p className="text-muted-foreground">
-            Monitor your business performance, local visibility and customer engagement from Google Business Profile.
-          </p>
-        </div>
+        <BusinessProfileHeader connected={false} />
         <BusinessProfileEmptyState variant={isReconnect ? 'reconnect' : 'connect'} />
       </div>
     )
@@ -191,7 +196,7 @@ export default function BusinessProfilePage() {
         <BusinessProfileHeader connected={connected} />
         <BusinessProfileSetupPanel
           loading={pickerResolving}
-          error={accountsQuery.isError}
+          error={accountsQuery.error || locationsQuery.error || null}
           onRetry={() => accountsQuery.refetch()}
           accounts={accounts}
           selectedAccountId={selectedAccountId}
@@ -209,24 +214,34 @@ export default function BusinessProfilePage() {
     return <div className="flex-1"><BusinessProfileLoadingState /></div>
   }
 
+  const actions = totalActions(trends?.totals)
+  const reviewTotal = rating?.syncedReviewCount ?? rating?.totalReviewCount ?? details?.totalReviewCount
+  const tabBadges = {
+    overview: typeof actions === 'number' && actions > 0 ? `${actions.toLocaleString('en-US')} actions` : null,
+    reviews: typeof reviewTotal === 'number' ? reviewTotal.toLocaleString('en-US') : null,
+  }
+
   return (
-    <div className="flex-1 space-y-6 pb-10">
+    <div className="flex flex-1 flex-col gap-[18px] pb-10">
       <BusinessProfileHeader
         connected={connected}
         businessName={details?.businessName}
+        category={details?.primaryCategory}
         currentLocation={details?.address}
         lastSyncedAt={status?.lastSyncAt}
         syncing={syncMutation.isPending}
         onSync={() => syncMutation.mutate()}
         mapsUrl={details?.mapsUri}
         onChangeLocation={handleOpenChangeLocation}
+        onExport={exportMonthly}
+        exportDisabled={monthly.length === 0}
       />
 
       <ChangeLocationModal
         open={changeLocationOpen}
         onOpenChange={setChangeLocationOpen}
         loading={pickerResolving}
-        error={accountsQuery.isError}
+        error={accountsQuery.error || locationsQuery.error || null}
         onRetry={() => accountsQuery.refetch()}
         accounts={accounts}
         selectedAccountId={selectedAccountId}
@@ -237,10 +252,31 @@ export default function BusinessProfilePage() {
         currentLocationId={status?.businessLocationId}
       />
 
+      <BusinessProfileTabs current="overview" badges={tabBadges} />
+
+      <BpKpis
+        rating={rating?.averageRating ?? details?.averageRating}
+        reviewCount={reviewTotal}
+        totals={trends?.totals}
+        series={trends?.series}
+        loading={trendsQuery.isLoading}
+      />
+
+      <BpAttention awaiting={awaiting} />
+
+      <BpMonthly rows={monthly} loading={yearTrendsQuery.isLoading} />
+
+      <BpCompleteness items={profileCompleteness.items} percent={profileCompleteness.percent} />
+
+      <p className="m-0 text-xs text-text-faint" data-testid="bp-footnote">
+        Data from the Google Business Profile Performance API. The boxes cover {RANGE_LABELS[range]}; the change under each compares the second half of that range with the first half.
+      </p>
+
       <BusinessSummaryCard details={details} brandAsset={brandAsset} onOpenReviews={() => setReviewsOpen(true)} />
 
       <ReviewsDrawer open={reviewsOpen} onOpenChange={setReviewsOpen} projectId={projectId} />
 
+      {trendsNotSynced ? <p role="status" className="m-0 rounded-[12px] border border-info-border bg-info-surface px-4 py-3 text-[13px]" data-testid="bp-not-synced">No saved performance figures yet. Press <strong>Sync</strong> to collect them; after that, switching ranges reads the saved figures.</p> : null}
       <PerformanceKPIGrid kpis={kpis} />
 
       <PerformanceTrendsCard

@@ -1,9 +1,20 @@
 /* ═══════════════════════════════════════════════════════════════
    Odito Design System — Border Radius Tokens
-   
+
    USAGE:
-   border-radius: var(--radius-md);  → 10px
-   border-radius: var(--radius-pill); → 20px (for pills/badges)
+   border-radius: var(--radius-md);   → 10px
+   border-radius: var(--radius-pill); → 20px (legacy pills)
+
+   Design-reference steps (odito.ai dashboard). The same steps are
+   exposed to Tailwind in app/globals.css (@theme): rounded-chip,
+   rounded-control, rounded-tile, rounded-stat, rounded-section,
+   rounded-card, rounded-feature; 9px / 10px are rounded-[9px] /
+   rounded-md; pills are rounded-full.
+     7px  source chip            9px  sub-nav item, segment button
+     10px icon button            12px button / input / nav item / track
+     14px workspace card         16px inner tile
+     18px stat box               20px section card
+     22px generic card           24px feature section
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
@@ -15,6 +26,16 @@
   --radius-2xl: 24px;
   --radius-full: 9999px;
   --radius-pill: 20px;
+
+  /* ── Design reference ── */
+  --radius-chip: 7px;
+  --radius-subnav: 9px;
+  --radius-control: 12px;
+  --radius-tile: 16px;
+  --radius-stat: 18px;
+  --radius-section: 20px;
+  --radius-card: 22px;
+  --radius-feature: 24px;
 
   /* ── Legacy alias ── */
   --r: var(--radius-lg);

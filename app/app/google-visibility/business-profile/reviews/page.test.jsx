@@ -1,7 +1,8 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent, within } from '@testing-library/react'
+import { PageHeaderProvider, usePageHeaderConfig } from '@/components/layout/page-header-context'
 
 let mockQuery = 'view=list'
 const mockReplace = vi.fn()
@@ -15,6 +16,7 @@ vi.mock('@/contexts/ProjectContext', () => ({ useProject: () => ({ activeProject
 
 const hooks = vi.hoisted(() => ({
   useBusinessProfileStatus: vi.fn(),
+  useBusinessProfileDetails: vi.fn(),
   useBusinessProfileRating: vi.fn(),
   useBusinessProfileReviews: vi.fn(),
   useReplyToBusinessProfileReview: vi.fn(),
@@ -23,6 +25,21 @@ const hooks = vi.hoisted(() => ({
 vi.mock('@/hooks/useDashboardQueries', () => hooks)
 
 import ReviewsPage from './page'
+
+// The title, meta line and "Get review link" go to the shell through usePageHeader, so render the page inside a provider with a
+// tiny stand-in for the shell header.
+function ShellHeader() {
+  const cfg = usePageHeaderConfig()
+  if (!cfg) return null
+  return (
+    <header>
+      <h1>{cfg.title}</h1>
+      <div>{cfg.meta}</div>
+      <div>{cfg.actions}</div>
+    </header>
+  )
+}
+const render = (ui) => rtlRender(<PageHeaderProvider><ShellHeader />{ui}</PageHeaderProvider>)
 
 const connectedStatus = { data: { data: { connected: true, serviceEnabled: true } }, isLoading: false }
 const review = (over = {}) => ({
@@ -42,6 +59,7 @@ beforeEach(() => {
   hooks.useBusinessProfileReviewAnalytics.mockReturnValue({ data: undefined, isLoading: true, isError: false, isFetching: true })
   hooks.useReplyToBusinessProfileReview.mockReturnValue(replyMutation())
   hooks.useBusinessProfileStatus.mockReturnValue(connectedStatus)
+  hooks.useBusinessProfileDetails.mockReturnValue({ data: { data: { businessName: 'Odito Coffee Roasters' } }, isLoading: false })
   hooks.useBusinessProfileRating.mockReturnValue({
     isLoading: false,
     data: { data: { available: true, averageRating: 4.6, totalReviewCount: 128, repliedCount: 40, distribution: { 1: 1, 2: 2, 3: 5, 4: 38, 5: 82 } } },
@@ -55,13 +73,17 @@ describe('Business Profile Reviews page', () => {
       review({ google_review_id: 'r2', reviewer_name: 'Jane', reply: { comment: 'Thank you!', update_time: '2026-10-02T00:00:00Z' } }),
     ]))
     render(<ReviewsPage />)
-    expect(screen.getByText('128')).toBeInTheDocument()
-    expect(screen.getByText('4.6')).toBeInTheDocument()
-    expect(screen.getByText('82')).toBeInTheDocument()
+    const kpis = within(screen.getByTestId('rv-kpis'))
+    expect(kpis.getByText('128')).toBeInTheDocument()
+    expect(kpis.getByText('4.6')).toBeInTheDocument()
+    expect(within(screen.getByTestId('rv-distribution')).getByText('82')).toBeInTheDocument()
     expect(screen.getByText('John Doe')).toBeInTheDocument()
-    expect(screen.getByText('Not responded')).toBeInTheDocument()
+    expect(screen.getByText('Needs reply')).toBeInTheDocument()
+    expect(screen.getByText('Replied')).toBeInTheDocument()
+    // the reply is shown once its row is opened
+    fireEvent.click(screen.getByRole('button', { name: 'View reply to Jane' }))
     expect(screen.getByText('Thank you!')).toBeInTheDocument()
-    expect(screen.getByText(/Business response/)).toBeInTheDocument()
+    expect(screen.getByText(/Your reply/)).toBeInTheDocument()
   })
 
   it('does not request reviews until a location is selected', () => {
@@ -209,14 +231,23 @@ describe('Business Profile Reviews page', () => {
   })
 
   describe('Insights / Reviews views', () => {
-    it('defaults to Insights, and does NOT fetch the review list or rating summary (no duplicate calls)', () => {
+    it('defaults to the List (as in the reference) and runs the list + summary queries', () => {
       mockQuery = ''
+      hooks.useBusinessProfileReviews.mockReturnValue(reviewsResult([review()]))
+      render(<ReviewsPage />)
+      expect(hooks.useBusinessProfileReviews.mock.calls.at(-1)[0]).toBe('proj-1')
+      expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByLabelText('Search reviews')).toBeInTheDocument()
+    })
+
+    it('Insights (?view=insights) does NOT fetch the review list (no duplicate calls)', () => {
+      mockQuery = 'view=insights'
       hooks.useBusinessProfileReviews.mockReturnValue({ data: undefined, isLoading: false })
       render(<ReviewsPage />)
       expect(hooks.useBusinessProfileReviewAnalytics).toHaveBeenCalled()
       expect(hooks.useBusinessProfileReviews.mock.calls.at(-1)[0]).toBeNull()
-      expect(hooks.useBusinessProfileRating.mock.calls.at(-1)[0]).toBeNull()
-      expect(screen.getByRole('tab', { name: 'Insights' })).toHaveAttribute('aria-selected', 'true')
+      expect(hooks.useBusinessProfileReviewAnalytics.mock.calls.at(-1)[0]).toBe('proj-1')
+      expect(screen.getByRole('button', { name: 'Insights' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.queryByLabelText('Search reviews')).not.toBeInTheDocument()
     })
 
@@ -235,27 +266,25 @@ describe('Business Profile Reviews page', () => {
       expect(hooks.useBusinessProfileReviewAnalytics.mock.calls.at(-1)[1].range).toBe('90d')
     })
 
-    it('switching to List keeps the existing list (search/filters/reply) and persists the view in the URL', () => {
+    it('switching to Insights persists the view in the URL', () => {
       mockQuery = ''
       hooks.useBusinessProfileReviews.mockReturnValue(reviewsResult([review()]))
       render(<ReviewsPage />)
-      const tab = screen.getByRole('tab', { name: 'List' })
-      fireEvent.mouseDown(tab)
-      fireEvent.click(tab)
+      fireEvent.click(screen.getByRole('button', { name: 'Insights' }))
       expect(mockReplace).toHaveBeenCalledTimes(1)
-      expect(mockReplace.mock.calls[0][0]).toContain('view=list')
+      expect(mockReplace.mock.calls[0][0]).toContain('view=insights')
     })
 
     it('header: the "Reviews" title with the Google source, and the List | Insights segmented tabs', () => {
       mockQuery = ''
       render(<ReviewsPage />)
       expect(screen.getByRole('heading', { name: 'Reviews', level: 1 })).toBeInTheDocument()
-      expect(screen.getByLabelText('Data source: Google')).toBeInTheDocument()
-      expect(within(screen.getByRole('tablist', { name: 'Reviews view' })).getAllByRole('tab').map((t) => t.textContent)).toEqual(['List', 'Insights'])
+      expect(screen.getByTestId('rv-meta')).toHaveTextContent('Google reviews · Odito Coffee Roasters')
+      expect(within(screen.getByRole('group', { name: 'Reviews view' })).getAllByRole('button').map((t) => t.textContent)).toEqual(['List', 'Insights'])
     })
 
     it('the Filter menu changes the SAME shared range (URL), and only appears on Insights', () => {
-      mockQuery = 'range=30d'
+      mockQuery = 'view=insights&range=30d'
       const { unmount } = render(<ReviewsPage />)
       const filter = screen.getByRole('button', { name: 'Filter' })
       fireEvent.keyDown(filter, { key: 'Enter' })

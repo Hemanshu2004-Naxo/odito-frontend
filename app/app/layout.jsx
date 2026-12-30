@@ -1,8 +1,12 @@
 import { DashboardProviders } from "@/providers/dashboard-providers"
 import { DashboardThemeProvider } from "@/providers/DashboardThemeProvider"
+import { OditoAppScope } from "@/providers/OditoAppScope"
+import AppMain from "@/components/layout/AppMain"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { AuthGuard } from "@/components/guards/AuthGuard"
 import { ProjectAuditGuard } from "@/components/guards/ProjectAuditGuard"
+import ReportBar from "@/components/dashboard/reporting/ReportBar"
+import DesignJobsWatcher from "@/components/social-media/DesignJobsWatcher"
 
 // Every route under /app/* is an authenticated, per-user application screen
 // (dashboard, settings, project data, ...), never public marketing content —
@@ -25,17 +29,21 @@ export const metadata = {
  */
 export default function DashboardGroupLayout({ children }) {
   return (
-    <DashboardThemeProvider>
+    <DashboardThemeProvider defaultTheme="light">
+      <OditoAppScope />
       <AuthGuard>
         <DashboardProviders>
           <DashboardLayout>
             <div className="flex flex-1 flex-col">
-              <div className="@container/main flex flex-1 flex-col gap-2">
-                <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
-                  <div className="px-2 sm:px-4 lg:px-6">
-                    <ProjectAuditGuard>{children}</ProjectAuditGuard>
-                  </div>
-                </div>
+              <div className="@container/main flex flex-1 flex-col">
+                <AppMain>
+                  <ProjectAuditGuard>
+                    <ReportBar />
+                    {/* "your design is done" - a design job keeps running on the server when its page is left */}
+                    <DesignJobsWatcher />
+                    {children}
+                  </ProjectAuditGuard>
+                </AppMain>
               </div>
             </div>
           </DashboardLayout>

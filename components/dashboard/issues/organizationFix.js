@@ -166,7 +166,7 @@ export function describeFixError(error) {
     return { ...base, retry: false, title: "WordPress rejected the connection", message: "The saved WordPress credentials are no longer valid. Reconnect WordPress, then try again." }
   }
   if (code === "FIELD_NOT_WRITABLE" && (reason === "bridge_outdated" || reason === "bridge_not_installed")) {
-    return { ...base, retry: false, updatePlugin: true, tone: "warn", title: reason === "bridge_outdated" ? "Odito SEO Bridge needs updating" : "Odito SEO Bridge is not installed", message: error.message }
+    return { ...base, retry: false, updatePlugin: true, tone: "warn", title: reason === "bridge_outdated" ? "The Odito plugin needs updating" : "The Odito plugin is not installed", message: error.message }
   }
   if (code === "FIELD_NOT_WRITABLE") return { ...base, retry: false, tone: "warn", title: "Not supported on this site", message: error.message }
   if (code === "RECOMMENDATION_REQUIRED") return { ...base, retry: false, tone: "warn", title: "Recommendation required", message: error.message }

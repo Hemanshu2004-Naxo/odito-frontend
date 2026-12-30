@@ -1,25 +1,28 @@
 "use client"
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { useProject } from '@/contexts/ProjectContext'
 import {
   useBusinessProfileStatus,
+  useBusinessProfileDetails,
   useBusinessProfileRating,
   useBusinessProfileReviews,
+  useBusinessProfileReviewAnalytics,
   useReplyToBusinessProfileReview,
 } from '@/hooks/useDashboardQueries'
 import { Button } from '@/components/ui/button'
 import BusinessProfileLoadingState from '@/components/dashboard/google-visibility/business-profile/BusinessProfileLoadingState'
 import BusinessProfileEmptyState from '@/components/dashboard/google-visibility/business-profile/BusinessProfileEmptyState'
-import ReviewCard from '@/components/dashboard/google-visibility/business-profile/reviews/ReviewCard'
+import BusinessProfileTabs from '@/components/dashboard/google-visibility/business-profile/BusinessProfileTabs'
 import ReplyComposerDialog from '@/components/dashboard/google-visibility/business-profile/reviews/ReplyComposerDialog'
-import { PageTitle, ViewTabs, RangeFilterMenu } from '@/components/dashboard/google-visibility/business-profile/reviews/ReviewsHeader'
+import ReviewsHeader, { ViewTabs, RangeFilterMenu } from '@/components/dashboard/google-visibility/business-profile/reviews/ReviewsHeader'
 import ReviewAnalyticsView from '@/components/dashboard/google-visibility/business-profile/reviews/analytics/ReviewAnalyticsView'
-import { DEFAULT_RANGE, isRangeKey } from '@/components/dashboard/google-visibility/business-profile/reviews/analytics/analyticsFormat'
-import ReviewsSummary from '@/components/dashboard/google-visibility/business-profile/reviews/ReviewsSummary'
+import { DEFAULT_RANGE, isRangeKey, rangeLongLabel } from '@/components/dashboard/google-visibility/business-profile/reviews/analytics/analyticsFormat'
 import ReviewsToolbar from '@/components/dashboard/google-visibility/business-profile/reviews/ReviewsToolbar'
+import { RvKpis, RvDistribution, RvTopics, RvTable } from '@/components/dashboard/google-visibility/business-profile/reviews/ReviewsList'
+import { reviewBoxes, reviewsTotal, topicRows } from '@/components/dashboard/google-visibility/business-profile/reviews/reviewsView'
 import {
   ReviewsListSkeleton,
   ReviewsEmptyState,
@@ -29,10 +32,7 @@ import {
 } from '@/components/dashboard/google-visibility/business-profile/reviews/ReviewsStates'
 
 const PAGE_SIZE = 10
-
-function PageHeader() {
-  return <PageTitle />
-}
+const SORT_NOTE = { newest: 'Newest first', oldest: 'Oldest first', highest: 'Highest rating first', lowest: 'Lowest rating first' }
 
 /**
  * Business Profile -> Reviews. Reuses the existing review pipeline end to
@@ -40,6 +40,9 @@ function PageHeader() {
  * backend endpoints serving the synced MongoDB reviews); this page only adds
  * UI. Search / rating / response / sort are applied server-side and results
  * are paginated, so the DOM never holds more than one page of reviews.
+ *
+ * List (default) follows the design reference: five boxes, the rating bars, the topics panel and the review table. Insights keeps its own
+ * analytics view.
  */
 function ReviewsPageContent() {
   const { activeProjectId: projectId } = useProject()
@@ -48,7 +51,7 @@ function ReviewsPageContent() {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const view = searchParams.get('view') === 'list' ? 'list' : 'insights'
+  const view = searchParams.get('view') === 'insights' ? 'insights' : 'list'
   const analyticsRange = isRangeKey(searchParams.get('range')) ? searchParams.get('range') : DEFAULT_RANGE
   const updateUrl = useCallback((patch) => {
     const next = new URLSearchParams(searchParams.toString())
@@ -81,7 +84,10 @@ function ReviewsPageContent() {
 
   // Queries only run once a location is actually selected, so a not-yet-set-up
   // project never hits the reviews endpoints.
-  const ratingQuery = useBusinessProfileRating(selected && listActive ? projectId : null)
+  const detailsQuery = useBusinessProfileDetails(projectId, { enabled: selected })
+  const details = detailsQuery.data?.data
+  const ratingQuery = useBusinessProfileRating(selected ? projectId : null)
+  const ratingData = ratingQuery.data?.data
   const reviewsQuery = useBusinessProfileReviews(selected && listActive ? projectId : null, {
     page,
     limit: PAGE_SIZE,
@@ -90,6 +96,17 @@ function ReviewsPageContent() {
     replied: replied === 'all' ? '' : replied,
     sort: sort === 'newest' ? '' : sort, // server default is newest
   })
+
+  // Topics for the list view come from the same review analytics request the Insights view makes (same key, so it is shared).
+  const tz = useMemo(() => {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' } catch { return 'UTC' }
+  }, [])
+  const locationId = status?.businessLocationId || ''
+  const analyticsQuery = useBusinessProfileReviewAnalytics(selected && listActive ? projectId : null, { locationId, range: analyticsRange, tz })
+  const analytics = analyticsQuery.data?.data
+  const topics = useMemo(() => topicRows(analytics?.available === false ? null : analytics?.themes), [analytics])
+
+  const boxes = useMemo(() => reviewBoxes(ratingData?.available === false ? null : ratingData), [ratingData])
 
   // Reply flow: the page owns the mutation; the dialog is presentational.
   // A reply is only ever sent from an explicit "Post reply" click.
@@ -141,6 +158,8 @@ function ReviewsPageContent() {
     setPage(1)
   }
 
+  const header = <ReviewsHeader businessName={details?.businessName} syncedAt={status?.lastSyncAt} reviewLink={details?.newReviewUri} />
+
   if (statusQuery.isLoading) {
     return <div className="flex-1"><BusinessProfileLoadingState /></div>
   }
@@ -148,7 +167,7 @@ function ReviewsPageContent() {
   if (statusQuery.isError) {
     return (
       <div className="flex-1 space-y-6">
-        <PageHeader />
+        {header}
         <ReviewsErrorState onRetry={() => statusQuery.refetch()} retrying={statusQuery.isFetching} />
       </div>
     )
@@ -157,7 +176,7 @@ function ReviewsPageContent() {
   if (!selected) {
     return (
       <div className="flex-1 space-y-6">
-        <PageHeader />
+        {header}
         <BusinessProfileEmptyState variant={!connected ? (isReconnect ? 'reconnect' : 'connect') : 'select'} />
       </div>
     )
@@ -167,6 +186,14 @@ function ReviewsPageContent() {
   const reviews = data?.reviews || []
   const pagination = data?.pagination || { page: 1, pages: 0, total: 0, limit: PAGE_SIZE }
   const available = data?.available !== false
+  const ratingAvailable = ratingData?.available !== false
+
+  const tabTotal = ratingAvailable ? reviewsTotal(ratingData) : null
+  const tabBadges = { reviews: typeof tabTotal === 'number' ? tabTotal.toLocaleString('en-US') : null }
+
+  const tableTitle = replied === 'false' ? 'Waiting for your reply'
+    : rating !== 'all' ? `${rating}-star reviews`
+    : 'All reviews'
 
   let body
   if (reviewsQuery.isError && !data) {
@@ -182,16 +209,22 @@ function ReviewsPageContent() {
     const to = from + reviews.length - 1
     body = (
       <>
-        <div className={`space-y-3 transition-opacity ${reviewsQuery.isPlaceholderData ? 'opacity-60' : ''}`}>
-          {reviews.map((r) => <ReviewCard key={r.google_review_id} review={r} onReply={openReply} />)}
+        <div className={`transition-opacity ${reviewsQuery.isPlaceholderData ? 'opacity-60' : ''}`}>
+          <RvTable
+            reviews={reviews}
+            onReply={openReply}
+            title={`${tableTitle} · ${pagination.total.toLocaleString('en-US')}`}
+            note={`${SORT_NOTE[sort] || 'Newest first'} · click a review to read it in full`}
+            foot={`Showing ${from.toLocaleString()}–${to.toLocaleString()} of ${pagination.total.toLocaleString()}`}
+          />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-            {reviewsQuery.isFetching && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
-            Showing {from.toLocaleString()}–{to.toLocaleString()} of {pagination.total.toLocaleString()}
-          </span>
-          {pagination.pages > 1 && (
+        {pagination.pages > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="flex items-center gap-1.5 text-xs text-text-faint">
+              {reviewsQuery.isFetching && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
+              Page {pagination.page} of {pagination.pages}
+            </span>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
@@ -202,9 +235,6 @@ function ReviewsPageContent() {
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 Previous
               </Button>
-              <span className="text-xs text-muted-foreground">
-                Page {pagination.page} of {pagination.pages}
-              </span>
               <Button
                 variant="outline"
                 size="sm"
@@ -215,15 +245,17 @@ function ReviewsPageContent() {
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </>
     )
   }
 
   return (
-    <div className="flex-1 space-y-6 pb-10 min-w-0">
-      <PageHeader />
+    <div className="flex min-w-0 flex-1 flex-col gap-[18px] pb-10">
+      {header}
+
+      <BusinessProfileTabs current="reviews" badges={tabBadges} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ViewTabs view={view} onChange={(v) => updateUrl({ view: v })} />
@@ -233,15 +265,36 @@ function ReviewsPageContent() {
       {view === 'insights' ? (
         <ReviewAnalyticsView
           projectId={projectId}
-          locationId={status?.businessLocationId || ''}
+          locationId={locationId}
           range={analyticsRange}
           onRangeChange={(r) => updateUrl({ range: r })}
         />
       ) : (
         <>
-          <ReviewsSummary rating={ratingQuery.data?.data} loading={ratingQuery.isLoading} />
+          <RvKpis
+            boxes={boxes}
+            loading={ratingQuery.isLoading}
+            allActive={!hasActiveFilters && !searchInput}
+            waitingActive={replied === 'false'}
+            onShowAll={clearFilters}
+            onToggleWaiting={() => resetTo(setReplied)(replied === 'false' ? 'all' : 'false')}
+          />
 
-          <div ref={listTopRef} className="scroll-mt-4 space-y-4">
+          <div className="grid items-start gap-[18px]" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))' }}>
+            <RvDistribution
+              distribution={ratingAvailable ? ratingData?.distribution : null}
+              loading={ratingQuery.isLoading}
+              selected={rating}
+              onSelect={(v) => resetTo(setRating)(rating === v ? 'all' : v)}
+            />
+            <RvTopics
+              topics={topics}
+              loading={analyticsQuery.isLoading}
+              note={`Topics in reviews from ${rangeLongLabel(analyticsRange).toLowerCase()}`}
+            />
+          </div>
+
+          <div ref={listTopRef} className="scroll-mt-4 flex flex-col gap-4">
             {available && (
               <ReviewsToolbar
                 searchInput={searchInput}
@@ -258,6 +311,10 @@ function ReviewsPageContent() {
             )}
             {body}
           </div>
+
+          <p className="m-0 text-xs text-text-faint" data-testid="rv-footnote">
+            Data from the Google Business Profile API (reviews). The figures above cover every review stored in Odito; the table shows ten at a time. Low ratings are 1 to 3 stars.
+          </p>
         </>
       )}
 
