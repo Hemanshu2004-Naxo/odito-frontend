@@ -7,7 +7,7 @@ vi.mock("@/hooks/useGoogleAioVisibility", () => ({
   useGoogleAioRuns: (...a) => h.runs(...a),
 }))
 
-import AiVisibilitySummary, { changeText, countChange, platformFigures, previousRun, rateChange } from "./AiVisibilitySummary"
+import AiVisibilitySummary, { changeText, countChange, platformFigures, previousRun, rateChange, runLine } from "./AiVisibilitySummary"
 
 const OVERVIEW = {
   runId: "r2", status: "completed",
@@ -45,17 +45,17 @@ describe("helpers", () => {
 })
 
 describe("AiVisibilitySummary", () => {
-  it("shows appearance with its change, citations, mentions, and Google AI Overview as the only platform", () => {
+  it("shows appearance as a count (never a percentage), citations, mentions, and Google AI Overview as the only platform", () => {
     h.summary.mockReturnValue({ data: { data: { overview: OVERVIEW } }, isLoading: false, error: null })
     h.runs.mockReturnValue({ data: { data: RUNS } })
     render(<AiVisibilitySummary projectId="p1" />)
-    expect(screen.getByTestId("aiv-appearance").textContent).toBe("60%")
-    expect(screen.getByText("3 of 5 questions showed an AI Overview")).toBeTruthy()
+    expect(screen.getByTestId("aiv-appearance").textContent).toBe("3 of 5")
+    expect(screen.getByTestId("aiv-summary").textContent).not.toMatch(/\d%/)
     expect(screen.getByTestId("aiv-citations").textContent).toBe("41")
     expect(screen.getByTestId("aiv-citations").getAttribute("href")).toBe("/app/google-ai-overview/results?runId=r2")
     expect(screen.getByTestId("aiv-mentions").textContent).toBe("3")
     const changes = screen.getAllByTestId("aiv-change").map((c) => c.textContent)
-    expect(changes).toEqual(["+20 pts", "+50 pts"])
+    expect(changes).toEqual(["+50 pts"])
     const platforms = screen.getAllByTestId("aiv-platform")
     expect(platforms).toHaveLength(1)
     expect(platforms[0].textContent).toContain("Google AI Overview")
@@ -68,7 +68,7 @@ describe("AiVisibilitySummary", () => {
     h.runs.mockReturnValue({ data: { data: RUNS.slice(0, 1) } })
     render(<AiVisibilitySummary projectId="p1" />)
     expect(screen.queryByTestId("aiv-change")).toBeNull()
-    expect(screen.getByTestId("aiv-appearance").textContent).toBe("60%")
+    expect(screen.getByTestId("aiv-appearance").textContent).toBe("3 of 5")
   })
 
   it("shows dashes, not zeros, for figures the run could not work out", () => {
@@ -102,6 +102,39 @@ describe("AiVisibilitySummary", () => {
     h.runs.mockReturnValue({ data: undefined })
     render(<AiVisibilitySummary projectId="p1" />)
     expect(h.runs).toHaveBeenCalledWith(null, { page: 1, limit: 5 })
+  })
+})
+
+describe("details moved here from the removed second card", () => {
+  const show = (data) => {
+    h.summary.mockReturnValue({ data: { data }, isLoading: false, error: null })
+    h.runs.mockReturnValue({ data: undefined })
+    render(<AiVisibilitySummary projectId="p1" />)
+  }
+
+  it("shows the run line, a link to the page, and links to the website across both platforms", () => {
+    show({ overview: { ...OVERVIEW, questionSetVersion: 4, location: { name: "Nashik,Nashik,Maharashtra,India", device: "desktop" }, websiteCitation: { count: 1 }, claude: { websiteCitation: { count: 2 } } } })
+    expect(screen.getByTestId("aiv-run-line").textContent).toBe("Questions v4 · Nashik, Maharashtra, India · Desktop")
+    expect(screen.getByRole("link", { name: "Open AI Visibility" }).getAttribute("href")).toBe("/app/google-ai-overview")
+    expect(screen.getByTestId("aiv-links").textContent).toBe("3")
+    expect(screen.queryByTestId("aiv-partial")).toBeNull()
+  })
+
+  it("keeps an unknown link count a dash and notes a partial run", () => {
+    show({ overview: { ...OVERVIEW, partial: true } })
+    expect(screen.getByTestId("aiv-links").textContent).toBe("—")
+    expect(screen.getByTestId("aiv-partial").textContent).toContain("Only the searched questions are counted")
+  })
+
+  it("says a first run is in progress", () => {
+    show({ overview: null, active: { status: "running" } })
+    expect(screen.getByText("A Google AI Overview run is in progress.")).toBeTruthy()
+  })
+
+  it("has an empty run line when nothing is known", () => {
+    expect(runLine(null)).toBe("")
+    expect(runLine({ questionSetVersion: 2 })).toBe("Questions v2")
+    expect(runLine({ completedAt: "2026-11-12T11:59:00Z" })).toMatch(/^Last run /)
   })
 })
 

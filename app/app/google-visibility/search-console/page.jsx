@@ -29,6 +29,7 @@ import { ScKpis, ScTrendChart, ScPerformanceTable } from '@/components/dashboard
 import { RANGE_OPTIONS, buildTableRows, tableToCsv } from '@/components/dashboard/google-visibility/search-console/performanceView'
 import DimensionBreakdownList from '@/components/dashboard/google-visibility/search-console/DimensionBreakdownList'
 import SearchAppearanceEmptyState from '@/components/dashboard/google-visibility/search-console/SearchAppearanceEmptyState'
+import PageIndexingSection from '@/components/dashboard/google-visibility/search-console/PageIndexingSection'
 import SitemapsTable from '@/components/dashboard/google-visibility/search-console/SitemapsTable'
 import UrlInspectionCard from '@/components/dashboard/google-visibility/search-console/UrlInspectionCard'
 import RecentActivityCard from '@/components/dashboard/google-visibility/search-console/RecentActivityCard'
@@ -44,10 +45,10 @@ import RecentActivityCard from '@/components/dashboard/google-visibility/search-
  * in hooks/useDashboardQueries.js, calling searchConsoleController.
  *
  * Phase 1 scope is intentionally limited to what Google's Search Analytics,
- * Sitemaps and URL Inspection APIs actually expose. Index Coverage and Core
- * Search Health were removed entirely (not placeholdered) - Google has no
- * bulk coverage-report API, only per-URL inspection, which is what the URL
- * Inspection tool below already is.
+ * Sitemaps and URL Inspection APIs actually expose. Google has no API for
+ * the Page indexing report, so "Why pages aren't indexed"
+ * (PageIndexingSection) is built from single URL inspections that a
+ * background job makes after the owner starts a scan.
  */
 export default function SearchConsolePage() {
   const { activeProjectId: projectId } = useProject()
@@ -215,6 +216,9 @@ export default function SearchConsolePage() {
       <p className="m-0 text-xs text-text-faint" data-testid="sc-footnote">
         Data from the Google Search Console API. The change under each box compares the second half of the date range with the first half.
       </p>
+
+      {/* A new property starts with its own list, page and search. */}
+      <PageIndexingSection key={`${projectId}|${status?.search_console_site_url}`} projectId={projectId} />
 
       <PropertySummaryCard
         siteUrl={status?.search_console_site_url}

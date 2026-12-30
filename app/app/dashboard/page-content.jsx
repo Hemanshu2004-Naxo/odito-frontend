@@ -30,7 +30,6 @@ import { scoreTone } from "@/lib/score-tone"
 import { KeyHighlights, AreaSummary, AiSearchCards, AiReadSite } from "@/components/dashboard/home/TopSections"
 import { CardRow, KeywordPositionsCard, ReviewsCard, GscTopCard, GbpActionsCard, GbpViewsCard, SpeedCard, DevicesCard, AllTrafficCard } from "@/components/dashboard/home/GoogleSections"
 import { VisibilitySection } from "@/components/dashboard/home/VisibilitySection"
-import AiOverviewSection from "@/components/dashboard/home/AiOverviewSection"
 import AiVisibilitySummary from "@/components/dashboard/home/AiVisibilitySummary"
 import { HeroCard, StartHere, WeeklyVideo } from "@/components/dashboard/home/BottomSections"
 import { DashCard } from "@/components/dashboard/home/parts"
@@ -282,8 +281,6 @@ export default function DashboardPageContent() {
         <AiSearchCards cards={aiCards} />
         <AiReadSite bots={bots} />
       </section>
-
-      <AiOverviewSection projectId={projectId} />
 
       <CardRow>
         <KeywordPositionsCard rows={kwRows} />

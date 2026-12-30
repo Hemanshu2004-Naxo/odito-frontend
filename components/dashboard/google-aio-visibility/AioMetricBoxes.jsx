@@ -4,7 +4,7 @@ import { StatBox, StatGrid } from "@/components/ui/stat-box"
 import { QUESTIONS_PER_RUN, countOf, num, processedCount } from "./format"
 
 /**
- * The key numbers of a Google AI Overview run, as counts (one run is too small for a percentage). One component so the AI Visibility page and the Dashboard card show exactly the same boxes from the same stored
+ * The key numbers of a Google AI Overview run, as counts (one run is too small for a percentage). Shown on the AI Visibility page, from the stored
  * run summary (`overview`): a figure the run could not work out is a dash, never a 0.
  *
  * @param {{ overview: any, testId?: string, min?: number }} props

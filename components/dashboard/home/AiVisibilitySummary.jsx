@@ -2,19 +2,33 @@
 
 import Link from "next/link"
 import { useGoogleAioRuns, useGoogleAioSummary } from "@/hooks/useGoogleAioVisibility"
-import { PAGE_BASE } from "@/components/dashboard/google-aio-visibility/format"
-import { TONE_CLASSES, changeTextClass, scoreTone } from "@/lib/score-tone"
+import { DEVICES, PAGE_BASE, formatDateTime, isActiveStatus } from "@/components/dashboard/google-aio-visibility/format"
+import { changeTextClass } from "@/lib/score-tone"
 import { cn } from "@/lib/utils"
+import { HeaderLink } from "./parts"
 
 /**
- * Dashboard summary card for AI visibility: on the left how often Google shows an AI Overview for your questions (with the citations
- * count), on the right how many AI answers name your business, listed per AI platform. Google AI Overview is always there; Claude is
+ * The Dashboard's only card for the AI Visibility run: on the left how often Google shows an AI Overview for your questions (with the
+ * answers that link to your website and the citations count), on the right how many AI answers name your business, listed per AI platform. Google AI Overview is always there; Claude is
  * added for a run that also asked it. Every figure is from the stored runs (the last run, and the one before it for the change); nothing
  * is requested that costs anything, and a figure Odito could not work out is a dash.
  */
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v)
 const sum = (...values) => (values.some(isNum) ? values.filter(isNum).reduce((t, v) => t + v, 0) : null)
+
+/** The line under the card title: when the last run finished, which question set, and where it searched. "" when none of it is known. */
+export function runLine(overview) {
+  if (!overview) return ""
+  const place = [...new Set((overview.location?.name || "").split(",").map((x) => x.trim()).filter(Boolean))].join(", ")
+  const device = overview.location?.device
+  return [
+    overview.completedAt ? `Last run ${formatDateTime(overview.completedAt)}` : null,
+    overview.questionSetVersion != null ? `Questions v${overview.questionSetVersion}` : null,
+    place,
+    DEVICES[device] || device,
+  ].filter(Boolean).join(" · ")
+}
 
 /** The newest finished run that is not `currentRunId`, from the runs list (newest first). */
 export function previousRun(runs, currentRunId) {
@@ -44,37 +58,21 @@ export function changeText(change) {
 /**
  * Mentions and citations across the platforms the LAST run measured. `previous` is the run before it, used only when it measured the same
  * platforms, so a change is never "Claude was added" shown as growth.
- * @returns {{ platforms: {key:string,label:string,count:number|null,denominator:number|null,noun:string}[], mentions:number|null, citations:number|null, change:object|null }}
+ * @returns {{ platforms: {key:string,label:string,count:number|null,denominator:number|null,noun:string}[], mentions:number|null, links:number|null, citations:number|null, change:object|null }}
  */
 export function platformFigures(overview, previous) {
   const claude = overview?.claude || null
   const platforms = [{ key: "google", label: "Google AI Overview", count: overview?.brandMention?.count ?? null, denominator: overview?.brandMention?.denominator ?? null, noun: "overviews" }]
   if (claude) platforms.push({ key: "claude", label: "Claude", count: claude.brandMention?.count ?? null, denominator: claude.brandMention?.denominator ?? null, noun: "answers" })
   const mentions = sum(...platforms.map((p) => p.count))
+  const links = sum(overview?.websiteCitation?.count, claude?.websiteCitation?.count)
   const citations = sum(overview?.uniqueCitedPages?.citationOccurrences, claude?.uniqueCitedPages?.citationOccurrences)
 
   const pm = previous?.metrics
   let change
   if (!claude) change = rateChange(overview?.brandMention?.rate ?? null, pm?.brandMention?.rate)
   else change = pm?.claude ? countChange(mentions, sum(pm.brandMention?.count, pm.claude.brandMention?.count)) : null
-  return { platforms, mentions, citations, change }
-}
-
-const HALF = Math.PI * 28 // length of the 180° arc of a radius-28 gauge
-
-/** Half-circle gauge: grey track and an arc for `rate` (0–1), coloured by the score tone. */
-export function Gauge({ rate }) {
-  const tone = isNum(rate) ? scoreTone(rate * 100) : null
-  const fill = isNum(rate) ? Math.max(0, Math.min(1, rate)) * HALF : 0
-  return (
-    <svg width="64" height="36" viewBox="0 0 64 36" aria-hidden="true" className="flex-none" data-testid="aiv-gauge">
-      <path d="M4 32 A28 28 0 0 1 60 32" fill="none" stroke="var(--meter-track)" strokeWidth="9" strokeLinecap="butt" />
-      {fill > 0 ? (
-        <path d="M4 32 A28 28 0 0 1 60 32" fill="none" strokeWidth="9" strokeLinecap="butt" strokeDasharray={`${fill.toFixed(1)} ${HALF.toFixed(1)}`}
-          className={tone === "good" ? "stroke-good" : tone === "fair" ? "stroke-fair" : "stroke-poor"} />
-      ) : null}
-    </svg>
-  )
+  return { platforms, mentions, links, citations, change }
 }
 
 /** The Google "G" in its own colours (the platform row's icon). */
@@ -113,74 +111,89 @@ export default function AiVisibilitySummary({ projectId }) {
   const runs = useGoogleAioRuns(overview ? projectId : null, { page: 1, limit: 5 })
   const previous = overview ? previousRun(runs.data?.data, overview.runId) : null
 
-  const appearance = overview?.aiOverview?.rate ?? null
-  const appearanceChange = rateChange(appearance, previous?.metrics?.aiOverview?.rate)
-  const { platforms, mentions, citations, change: mentionChange } = platformFigures(overview, previous)
+  const { platforms, mentions, links, citations, change: mentionChange } = platformFigures(overview, previous)
   const resultsHref = overview?.runId ? `${PAGE_BASE}/results?runId=${overview.runId}` : PAGE_BASE
 
   const shell = "rounded-card border border-line bg-card p-[22px]"
 
   if (isLoading) return <div className={cn(shell, "h-[150px] skeleton-base skeleton-shimmer")} aria-busy="true" data-testid="aiv-loading" />
   if (error || !overview) {
+    const running = !error && isActiveStatus(data?.data?.active?.status)
     return (
       <section aria-labelledby="aiv-h" className={cn(shell, "flex flex-wrap items-center justify-between gap-3")} data-testid="aiv-empty">
         <div className="flex flex-col gap-0.5">
           <h3 id="aiv-h" className="m-0 text-[17px]">AI Visibility</h3>
-          <span className="text-[13px] text-text-soft">{error ? "Could not load the Google AI Overview results." : "No Google AI Overview run yet. Run your questions to see how Google's AI Overviews treat your business."}</span>
+          <span className="text-[13px] text-text-soft">{error ? "Could not load the Google AI Overview results." : running ? "A Google AI Overview run is in progress." : "No Google AI Overview run yet. Run your questions to see how Google's AI Overviews treat your business."}</span>
         </div>
-        <Link href={PAGE_BASE} className="text-[13px] font-bold text-indigo hover:text-indigo-hover">Open AI Visibility →</Link>
+        <Link href={PAGE_BASE} className="text-[13px] font-bold text-indigo hover:text-indigo-hover">{running ? "See the run" : "Open AI Visibility"} →</Link>
       </section>
     )
   }
 
-  const tone = isNum(appearance) ? scoreTone(appearance * 100) : null
+  const shown = overview.aiOverview // a count, never a percentage: "100%" here reads as the business's own score
+  const subtitle = runLine(overview)
+  const both = overview.claude ? " (Google + Claude)" : ""
   const detail = platforms.map((p) => (p.denominator ? `${p.count} of ${p.denominator} ${p.label === "Claude" ? "Claude " : "Google "}${p.noun}` : null)).filter(Boolean).join(" · ")
   return (
-    <section aria-label="AI Visibility summary" className={cn(shell, "grid gap-6 p-0")} style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))" }} data-testid="aiv-summary">
-      <div className="flex min-w-0 flex-col gap-3 p-[22px] sm:border-r sm:border-line">
-        <div className="flex flex-col gap-0.5">
-          <h3 className="m-0 text-[17px] leading-tight">AI Visibility</h3>
-          <span className="text-[12px] text-text-faint">How often Google shows an AI Overview for your questions</span>
+    <section aria-labelledby="aiv-h" className={cn(shell, "p-0")} data-testid="aiv-summary">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-[22px] py-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 id="aiv-h" className="m-0 text-[20px] leading-tight">AI Visibility</h2>
+          {subtitle ? <span className="text-[12px] text-text-faint" data-testid="aiv-run-line">{subtitle}</span> : null}
         </div>
-        <div className="flex items-center gap-3">
-          <Gauge rate={appearance} />
-          <span className={cn("text-[34px] font-extrabold leading-none tracking-[-0.03em] tabular-nums", tone ? TONE_CLASSES[tone].text : "")} data-testid="aiv-appearance">
-            {isNum(appearance) ? `${Math.round(appearance * 100)}%` : "—"}
+        <HeaderLink href={PAGE_BASE}>Open AI Visibility</HeaderLink>
+      </div>
+      <div className="grid gap-6" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))" }}>
+        <div className="flex min-w-0 flex-col gap-3 p-[22px] sm:border-r sm:border-line">
+          <div className="flex flex-col gap-0.5">
+            <h3 className="m-0 text-[17px] leading-tight">AI Overviews shown</h3>
+            <span className="text-[12px] text-text-faint">Questions where Google shows an AI answer, whether or not it names you</span>
+          </div>
+          <span className="text-[34px] font-extrabold leading-none tracking-[-0.03em] tabular-nums" data-testid="aiv-appearance">
+            {shown?.denominator && isNum(shown.count) ? `${shown.count} of ${shown.denominator}` : "—"}
           </span>
-          <Change change={appearanceChange} />
+          <span className="text-[12px] text-text-faint">{shown?.denominator ? "questions showed an AI Overview" : "No questions to measure yet"}</span>
+          <div className="mt-1 flex flex-col gap-2.5 border-t border-line-row pt-3 text-[14px]">
+            <div className="flex items-center justify-between gap-3">
+              <span>Answers that link to your website{both}</span>
+              <Link href={resultsHref} className="font-bold text-indigo hover:text-indigo-hover tabular-nums" data-testid="aiv-links">{isNum(links) ? links : "—"}</Link>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span>Citations{both}</span>
+              <Link href={resultsHref} className="font-bold text-indigo hover:text-indigo-hover tabular-nums" data-testid="aiv-citations">{isNum(citations) ? citations.toLocaleString("en-US") : "—"}</Link>
+            </div>
+          </div>
         </div>
-        <span className="text-[12px] text-text-faint">
-          {overview.aiOverview?.denominator ? `${overview.aiOverview.count} of ${overview.aiOverview.denominator} questions showed an AI Overview` : "No questions to measure yet"}
-        </span>
-        <div className="mt-1 flex items-center justify-between gap-3 border-t border-line-row pt-3 text-[14px]">
-          <span>Citations{overview.claude ? " (Google + Claude)" : ""}</span>
-          <Link href={resultsHref} className="font-bold text-indigo hover:text-indigo-hover" data-testid="aiv-citations">{isNum(citations) ? citations.toLocaleString("en-US") : "—"}</Link>
-        </div>
-      </div>
 
-      <div className="flex min-w-0 flex-col gap-3 p-[22px]">
-        <div className="flex flex-col gap-0.5">
-          <h3 className="m-0 text-[17px] leading-tight">Mentions</h3>
-          <span className="text-[12px] text-text-faint">AI answers that name your business</span>
+        <div className="flex min-w-0 flex-col gap-3 p-[22px]">
+          <div className="flex flex-col gap-0.5">
+            <h3 className="m-0 text-[17px] leading-tight">Mentions</h3>
+            <span className="text-[12px] text-text-faint">AI answers that name your business</span>
+          </div>
+          <div className="flex items-baseline gap-3">
+            <span className="text-[34px] font-extrabold leading-none tracking-[-0.03em] text-indigo tabular-nums" data-testid="aiv-mentions">{isNum(mentions) ? mentions : "—"}</span>
+            <Change change={mentionChange} />
+          </div>
+          <span className="text-[12px] text-text-faint" data-testid="aiv-mentions-detail">{detail || "No answers to measure yet"}</span>
+          <ul className="m-0 mt-1 flex list-none flex-col gap-2.5 border-t border-line-row p-0 pt-3 text-[14px]">
+            {platforms.map((p) => {
+              const Icon = ICONS[p.key]
+              return (
+                <li key={p.key} className="flex items-center gap-2.5" data-testid="aiv-platform">
+                  <Icon />
+                  <span className="flex-1">{p.label}</span>
+                  <Link href={p.key === "claude" ? resultsHref : PAGE_BASE} className="font-bold text-indigo hover:text-indigo-hover tabular-nums">{isNum(p.count) ? p.count : "—"}</Link>
+                </li>
+              )
+            })}
+          </ul>
         </div>
-        <div className="flex items-baseline gap-3">
-          <span className="text-[34px] font-extrabold leading-none tracking-[-0.03em] text-indigo tabular-nums" data-testid="aiv-mentions">{isNum(mentions) ? mentions : "—"}</span>
-          <Change change={mentionChange} />
-        </div>
-        <span className="text-[12px] text-text-faint" data-testid="aiv-mentions-detail">{detail || "No answers to measure yet"}</span>
-        <ul className="m-0 mt-1 flex list-none flex-col gap-2.5 border-t border-line-row p-0 pt-3 text-[14px]">
-          {platforms.map((p) => {
-            const Icon = ICONS[p.key]
-            return (
-              <li key={p.key} className="flex items-center gap-2.5" data-testid="aiv-platform">
-                <Icon />
-                <span className="flex-1">{p.label}</span>
-                <Link href={p.key === "claude" ? resultsHref : PAGE_BASE} className="font-bold text-indigo hover:text-indigo-hover tabular-nums">{isNum(p.count) ? p.count : "—"}</Link>
-              </li>
-            )
-          })}
-        </ul>
       </div>
+      {overview.partial ? (
+        <p className="m-0 border-t border-line px-[22px] py-3 text-[12px] text-text-soft" data-testid="aiv-partial">
+          Only the searched questions are counted; failed or unsent ones are not treated as &quot;no AI Overview&quot;.
+        </p>
+      ) : null}
     </section>
   )
 }
