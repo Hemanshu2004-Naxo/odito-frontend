@@ -22,6 +22,7 @@ import { buildRecentActivityFromSyncTimestamps } from '@/lib/businessProfileActi
 import { csvCell, downloadCsv } from '@/components/dashboard/referring-domains/exportCsv'
 import { awaitingReply, completeness, monthlyRows, monthlyToCsv, totalActions } from '@/components/dashboard/google-visibility/business-profile/profileView'
 
+import AnalyticsFilters from '@/components/dashboard/google-visibility/analytics/AnalyticsFilters'
 import BusinessProfileHeader from '@/components/dashboard/google-visibility/business-profile/BusinessProfileHeader'
 import BusinessProfileSetupPanel from '@/components/dashboard/google-visibility/business-profile/BusinessProfileSetupPanel'
 import ChangeLocationModal from '@/components/dashboard/google-visibility/business-profile/ChangeLocationModal'
@@ -140,7 +141,7 @@ export default function BusinessProfilePage() {
   const ratingQuery = useBusinessProfileRating(selected ? projectId : null)
   const rating = ratingQuery.data?.data?.available === false ? null : ratingQuery.data?.data
 
-  // The month-by-month table needs ~5 months of days: the 12-month range of the same trends endpoint (shared with the range switch below).
+  // The month-by-month table needs ~5 months of days: the 12-month range of the same trends endpoint (shared with the page's range switch).
   const yearTrendsQuery = useBusinessProfileTrends(projectId, '365', { enabled: selected })
   const monthly = useMemo(() => monthlyRows(yearTrendsQuery.data?.data?.series), [yearTrendsQuery.data])
 
@@ -254,6 +255,8 @@ export default function BusinessProfilePage() {
 
       <BusinessProfileTabs current="overview" badges={tabBadges} />
 
+      <AnalyticsFilters range={range} onRangeChange={setRange} />
+
       <BpKpis
         rating={rating?.averageRating ?? details?.averageRating}
         reviewCount={reviewTotal}
@@ -281,8 +284,6 @@ export default function BusinessProfilePage() {
 
       <PerformanceTrendsCard
         series={trends?.series || []}
-        range={range}
-        onRangeChange={setRange}
         loading={trendsQuery.isLoading}
       />
 

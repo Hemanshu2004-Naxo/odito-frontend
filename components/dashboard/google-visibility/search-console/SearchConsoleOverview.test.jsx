@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest"
+import AnalyticsFilters from "@/components/dashboard/google-visibility/analytics/AnalyticsFilters"
 import { render, screen, within, fireEvent } from "@testing-library/react"
 import { ScKpis, ScPerformanceTable, ScTrendChart } from "./SearchConsoleOverview"
 import SearchConsoleHeader from "./SearchConsoleHeader"
@@ -146,14 +147,14 @@ describe("ScPerformanceTable", () => {
 
 describe("ScTrendChart", () => {
   it("titles the chart after the pressed box and says so when there is no data", () => {
-    render(<ScTrendChart series={[]} metric="ctr" range="30" onRangeChange={() => {}} loading={false} />)
+    render(<ScTrendChart series={[]} metric="ctr" range="30" loading={false} />)
     expect(screen.getByRole("heading", { name: "Click-through rate per day" })).toBeTruthy()
     expect(screen.getByText(/No performance data for this range yet/i)).toBeTruthy()
   })
 
   it("changes the date range", () => {
     const onRange = vi.fn()
-    render(<ScTrendChart series={series} metric="clicks" range="30" onRangeChange={onRange} loading={false} />)
+    render(<AnalyticsFilters range="30" onRangeChange={onRange} />)
     fireEvent.click(screen.getByRole("button", { name: "90 days" }))
     expect(onRange).toHaveBeenCalledWith("90")
   })

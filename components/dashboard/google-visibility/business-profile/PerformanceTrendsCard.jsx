@@ -4,17 +4,9 @@ import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts'
 import { Card } from '@/components/ui/card'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BarChart3 } from 'lucide-react'
 import { trendSeriesConfig as defaultSeriesConfig } from '@/lib/businessProfileTrends'
-
-const RANGES = [
-  { value: '7', label: '7d' },
-  { value: '30', label: '30d' },
-  { value: '90', label: '90d' },
-  { value: '365', label: '12mo' },
-]
 
 function formatDateTick(dateStr) {
   if (!dateStr) return ''
@@ -48,43 +40,23 @@ function ChartTooltip({ active, payload, label, series }) {
 }
 
 /**
- * Multi-series performance trend chart with a range selector (7/30/90/365
- * days), backed by live day-by-day Google Business Profile Performance API
+ * Multi-series performance trend chart for the page's date range (the
+ * selector sits at the top of the page), backed by live day-by-day Google Business Profile Performance API
  * data (see hooks/useDashboardQueries.js useBusinessProfileTrends). Mirrors
  * the gradient-area + dashed-grid + custom-tooltip visual pattern used by
  * components/dashboard/overview/TrendChart.jsx.
  */
 export default function PerformanceTrendsCard({
   series = [],
-  range,
-  onRangeChange,
   loading = false,
   seriesConfig = defaultSeriesConfig,
 }) {
   return (
     <Card className="p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold">Performance Trends</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Search, maps &amp; engagement activity over time
-          </p>
-        </div>
-
-        <Tabs value={range} onValueChange={onRangeChange}>
-          <TabsList>
-            {RANGES.map((r) => (
-              <TabsTrigger
-                key={r.value}
-                value={r.value}
-                className="text-xs px-3 data-[state=active]:bg-primary! data-[state=active]:text-primary-foreground!"
-              >
-                {r.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
+      <h3 className="text-sm font-semibold">Performance Trends</h3>
+      <p className="text-xs text-muted-foreground mt-0.5">
+        Search, maps &amp; engagement activity over time
+      </p>
 
       <div className="h-80 mt-5 -mx-2">
         {loading ? (

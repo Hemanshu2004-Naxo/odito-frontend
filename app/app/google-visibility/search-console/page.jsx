@@ -19,6 +19,7 @@ import { buildRecentActivityFromSyncTimestamps } from '@/lib/searchConsoleActivi
 import { formatSearchAppearanceLabel } from '@/lib/searchConsoleFormatters'
 import { csvCell, downloadCsv } from '@/components/dashboard/referring-domains/exportCsv'
 
+import AnalyticsFilters from '@/components/dashboard/google-visibility/analytics/AnalyticsFilters'
 import SearchConsoleHeader from '@/components/dashboard/google-visibility/search-console/SearchConsoleHeader'
 import SearchConsoleEmptyState from '@/components/dashboard/google-visibility/search-console/SearchConsoleEmptyState'
 import SearchConsoleLoadingState from '@/components/dashboard/google-visibility/search-console/SearchConsoleLoadingState'
@@ -201,13 +202,14 @@ export default function SearchConsolePage() {
         selecting={selectMutation.isPending}
       />
 
+      <AnalyticsFilters range={range} onRangeChange={setRange} />
+
       <ScKpis kpis={kpis} metric={metric} onPick={setMetric} />
 
       <ScTrendChart
         series={trendsSeries}
         metric={metric}
         range={range}
-        onRangeChange={setRange}
         loading={trendsQuery.isLoading}
       />
 

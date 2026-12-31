@@ -8,10 +8,11 @@ import { cn } from "@/lib/utils"
 import { HeaderLink } from "./parts"
 
 /**
- * The Dashboard's only card for the AI Visibility run: on the left how often Google shows an AI Overview for your questions (with the
- * answers that link to your website and the citations count), on the right how many AI answers name your business, listed per AI platform. Google AI Overview is always there; Claude is
- * added for a run that also asked it. Every figure is from the stored runs (the last run, and the one before it for the change); nothing
- * is requested that costs anything, and a figure Odito could not work out is a dash.
+ * The Dashboard's only card for the AI Visibility run, in three blocks: how often Google shows an AI Overview for your questions, how many
+ * AI answers name your business (Mentions), and how many times AI answers link to your website (Citations). Mentions and Citations are
+ * listed per AI platform. Google AI Overview is always there; Claude is added for a run that also asked it. Every figure is from the
+ * stored runs (the last run, and the one before it for the change); nothing is requested that costs anything, and a figure Odito could
+ * not work out is a dash.
  */
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v)
@@ -58,21 +59,27 @@ export function changeText(change) {
 /**
  * Mentions and citations across the platforms the LAST run measured. `previous` is the run before it, used only when it measured the same
  * platforms, so a change is never "Claude was added" shown as growth.
- * @returns {{ platforms: {key:string,label:string,count:number|null,denominator:number|null,noun:string}[], mentions:number|null, links:number|null, citations:number|null, change:object|null }}
+ * A citation is one link to your website; `linked` of `linkable` is how many answers have at least one.
+ * @returns {{ platforms: {key:string,label:string,name:string,noun:string,count:number|null,denominator:number|null,citations:number|null,linked:number|null,linkable:number|null}[], mentions:number|null, citations:number|null, change:object|null, citationChange:object|null }}
  */
 export function platformFigures(overview, previous) {
   const claude = overview?.claude || null
-  const platforms = [{ key: "google", label: "Google AI Overview", count: overview?.brandMention?.count ?? null, denominator: overview?.brandMention?.denominator ?? null, noun: "overviews" }]
-  if (claude) platforms.push({ key: "claude", label: "Claude", count: claude.brandMention?.count ?? null, denominator: claude.brandMention?.denominator ?? null, noun: "answers" })
+  const figures = (m) => ({
+    count: m?.brandMention?.count ?? null, denominator: m?.brandMention?.denominator ?? null,
+    citations: m?.uniqueCitedPages?.citationOccurrences ?? null, linked: m?.websiteCitation?.count ?? null, linkable: m?.websiteCitation?.denominator ?? null,
+  })
+  const platforms = [{ key: "google", label: "Google AI Overview", name: "Google", noun: "overviews", ...figures(overview) }]
+  if (claude) platforms.push({ key: "claude", label: "Claude", name: "Claude", noun: "answers", ...figures(claude) })
   const mentions = sum(...platforms.map((p) => p.count))
-  const links = sum(overview?.websiteCitation?.count, claude?.websiteCitation?.count)
-  const citations = sum(overview?.uniqueCitedPages?.citationOccurrences, claude?.uniqueCitedPages?.citationOccurrences)
+  const citations = sum(...platforms.map((p) => p.citations))
 
   const pm = previous?.metrics
+  const comparable = Boolean(pm) && Boolean(pm.claude) === Boolean(claude)
   let change
   if (!claude) change = rateChange(overview?.brandMention?.rate ?? null, pm?.brandMention?.rate)
   else change = pm?.claude ? countChange(mentions, sum(pm.brandMention?.count, pm.claude.brandMention?.count)) : null
-  return { platforms, mentions, links, citations, change }
+  const citationChange = comparable ? countChange(citations, sum(pm.uniqueCitedPages?.citationOccurrences, pm.claude?.uniqueCitedPages?.citationOccurrences)) : null
+  return { platforms, mentions, citations, change, citationChange }
 }
 
 /** The Google "G" in its own colours (the platform row's icon). */
@@ -97,6 +104,9 @@ function ClaudeMark() {
   )
 }
 
+/** The line between two blocks: above when they are stacked, on the left when they are side by side. */
+const DIVIDER = "border-t border-line lg:border-l lg:border-t-0"
+
 const ICONS = { google: GoogleG, claude: ClaudeMark }
 
 function Change({ change, className }) {
@@ -105,13 +115,46 @@ function Change({ change, className }) {
   return <span className={cn("text-[15px] font-semibold", changeTextClass(change.good), className)} data-testid="aiv-change">{text}</span>
 }
 
+/** "1 of 6 Google overviews · 4 of 6 Claude answers"; "" when nothing was measured. */
+const perPlatform = (platforms, count, total) => platforms.map((p) => (p[total] && isNum(p[count]) ? `${p[count]} of ${p[total]} ${p.name} ${p.noun}` : null)).filter(Boolean).join(" · ")
+
+/** One figure across the AI platforms with a row for each of them (Mentions, Citations). */
+function PlatformBlock({ title, hint, value, change, detail, platforms, field, hrefOf, testId, className }) {
+  const show = (v) => (isNum(v) ? v.toLocaleString("en-US") : "—")
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-3 p-[22px]", className)} data-testid={`${testId}-block`}>
+      <div className="flex flex-col gap-0.5">
+        <h3 className="m-0 text-[17px] leading-tight">{title}</h3>
+        <span className="text-[12px] text-text-faint">{hint}</span>
+      </div>
+      <div className="flex items-baseline gap-3">
+        <span className="text-[34px] font-extrabold leading-none tracking-[-0.03em] text-indigo tabular-nums" data-testid={testId}>{show(value)}</span>
+        <Change change={change} />
+      </div>
+      <span className="text-[12px] text-text-faint" data-testid={`${testId}-detail`}>{detail || "No answers to measure yet"}</span>
+      <ul className="m-0 mt-1 flex list-none flex-col gap-2.5 border-t border-line-row p-0 pt-3 text-[14px]">
+        {platforms.map((p) => {
+          const Icon = ICONS[p.key]
+          return (
+            <li key={p.key} className="flex items-center gap-2.5" data-testid={`${testId}-platform`}>
+              <Icon />
+              <span className="flex-1">{p.label}</span>
+              <Link href={hrefOf(p)} aria-label={`${title}, ${p.label}: ${show(p[field])}`} className="font-bold text-indigo hover:text-indigo-hover tabular-nums">{show(p[field])}</Link>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 export default function AiVisibilitySummary({ projectId }) {
   const { data, isLoading, error } = useGoogleAioSummary(projectId)
   const overview = data?.data?.overview || null
   const runs = useGoogleAioRuns(overview ? projectId : null, { page: 1, limit: 5 })
   const previous = overview ? previousRun(runs.data?.data, overview.runId) : null
 
-  const { platforms, mentions, links, citations, change: mentionChange } = platformFigures(overview, previous)
+  const { platforms, mentions, citations, change: mentionChange, citationChange } = platformFigures(overview, previous)
   const resultsHref = overview?.runId ? `${PAGE_BASE}/results?runId=${overview.runId}` : PAGE_BASE
 
   const shell = "rounded-card border border-line bg-card p-[22px]"
@@ -132,8 +175,7 @@ export default function AiVisibilitySummary({ projectId }) {
 
   const shown = overview.aiOverview // a count, never a percentage: "100%" here reads as the business's own score
   const subtitle = runLine(overview)
-  const both = overview.claude ? " (Google + Claude)" : ""
-  const detail = platforms.map((p) => (p.denominator ? `${p.count} of ${p.denominator} ${p.label === "Claude" ? "Claude " : "Google "}${p.noun}` : null)).filter(Boolean).join(" · ")
+  const linked = perPlatform(platforms, "linked", "linkable")
   return (
     <section aria-labelledby="aiv-h" className={cn(shell, "p-0")} data-testid="aiv-summary">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-[22px] py-4">
@@ -143,8 +185,8 @@ export default function AiVisibilitySummary({ projectId }) {
         </div>
         <HeaderLink href={PAGE_BASE}>Open AI Visibility</HeaderLink>
       </div>
-      <div className="grid gap-6" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))" }}>
-        <div className="flex min-w-0 flex-col gap-3 p-[22px] sm:border-r sm:border-line">
+      <div className="grid grid-cols-1 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-3 p-[22px]">
           <div className="flex flex-col gap-0.5">
             <h3 className="m-0 text-[17px] leading-tight">AI Overviews shown</h3>
             <span className="text-[12px] text-text-faint">Questions where Google shows an AI answer, whether or not it names you</span>
@@ -153,41 +195,18 @@ export default function AiVisibilitySummary({ projectId }) {
             {shown?.denominator && isNum(shown.count) ? `${shown.count} of ${shown.denominator}` : "—"}
           </span>
           <span className="text-[12px] text-text-faint">{shown?.denominator ? "questions showed an AI Overview" : "No questions to measure yet"}</span>
-          <div className="mt-1 flex flex-col gap-2.5 border-t border-line-row pt-3 text-[14px]">
-            <div className="flex items-center justify-between gap-3">
-              <span>Answers that link to your website{both}</span>
-              <Link href={resultsHref} className="font-bold text-indigo hover:text-indigo-hover tabular-nums" data-testid="aiv-links">{isNum(links) ? links : "—"}</Link>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span>Citations{both}</span>
-              <Link href={resultsHref} className="font-bold text-indigo hover:text-indigo-hover tabular-nums" data-testid="aiv-citations">{isNum(citations) ? citations.toLocaleString("en-US") : "—"}</Link>
-            </div>
-          </div>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3 p-[22px]">
-          <div className="flex flex-col gap-0.5">
-            <h3 className="m-0 text-[17px] leading-tight">Mentions</h3>
-            <span className="text-[12px] text-text-faint">AI answers that name your business</span>
-          </div>
-          <div className="flex items-baseline gap-3">
-            <span className="text-[34px] font-extrabold leading-none tracking-[-0.03em] text-indigo tabular-nums" data-testid="aiv-mentions">{isNum(mentions) ? mentions : "—"}</span>
-            <Change change={mentionChange} />
-          </div>
-          <span className="text-[12px] text-text-faint" data-testid="aiv-mentions-detail">{detail || "No answers to measure yet"}</span>
-          <ul className="m-0 mt-1 flex list-none flex-col gap-2.5 border-t border-line-row p-0 pt-3 text-[14px]">
-            {platforms.map((p) => {
-              const Icon = ICONS[p.key]
-              return (
-                <li key={p.key} className="flex items-center gap-2.5" data-testid="aiv-platform">
-                  <Icon />
-                  <span className="flex-1">{p.label}</span>
-                  <Link href={p.key === "claude" ? resultsHref : PAGE_BASE} className="font-bold text-indigo hover:text-indigo-hover tabular-nums">{isNum(p.count) ? p.count : "—"}</Link>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+        <PlatformBlock
+          title="Mentions" hint="AI answers that name your business" testId="aiv-mentions" field="count" className={DIVIDER}
+          value={mentions} change={mentionChange} detail={perPlatform(platforms, "count", "denominator")}
+          platforms={platforms} hrefOf={(p) => (p.key === "claude" ? resultsHref : PAGE_BASE)}
+        />
+        <PlatformBlock
+          title="Citations" hint="Links to your website in AI answers" testId="aiv-citations" field="citations" className={DIVIDER}
+          value={citations} change={citationChange} detail={linked ? `In ${linked}` : ""}
+          platforms={platforms} hrefOf={() => resultsHref}
+        />
       </div>
       {overview.partial ? (
         <p className="m-0 border-t border-line px-[22px] py-3 text-[12px] text-text-soft" data-testid="aiv-partial">

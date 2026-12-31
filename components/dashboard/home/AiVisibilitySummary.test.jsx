@@ -52,11 +52,13 @@ describe("AiVisibilitySummary", () => {
     expect(screen.getByTestId("aiv-appearance").textContent).toBe("3 of 5")
     expect(screen.getByTestId("aiv-summary").textContent).not.toMatch(/\d%/)
     expect(screen.getByTestId("aiv-citations").textContent).toBe("41")
-    expect(screen.getByTestId("aiv-citations").getAttribute("href")).toBe("/app/google-ai-overview/results?runId=r2")
+    const cited = screen.getAllByTestId("aiv-citations-platform")
+    expect(cited).toHaveLength(1)
+    expect(cited[0].querySelector("a").getAttribute("href")).toBe("/app/google-ai-overview/results?runId=r2")
     expect(screen.getByTestId("aiv-mentions").textContent).toBe("3")
     const changes = screen.getAllByTestId("aiv-change").map((c) => c.textContent)
     expect(changes).toEqual(["+50 pts"])
-    const platforms = screen.getAllByTestId("aiv-platform")
+    const platforms = screen.getAllByTestId("aiv-mentions-platform")
     expect(platforms).toHaveLength(1)
     expect(platforms[0].textContent).toContain("Google AI Overview")
     expect(platforms[0].textContent).toContain("3")
@@ -112,17 +114,20 @@ describe("details moved here from the removed second card", () => {
     render(<AiVisibilitySummary projectId="p1" />)
   }
 
-  it("shows the run line, a link to the page, and links to the website across both platforms", () => {
-    show({ overview: { ...OVERVIEW, questionSetVersion: 4, location: { name: "Nashik,Nashik,Maharashtra,India", device: "desktop" }, websiteCitation: { count: 1 }, claude: { websiteCitation: { count: 2 } } } })
+  it("shows the run line, a link to the page, and the citations block in place of the old rows", () => {
+    show({ overview: { ...OVERVIEW, questionSetVersion: 4, location: { name: "Nashik,Nashik,Maharashtra,India", device: "desktop" }, websiteCitation: { count: 1, denominator: 6 }, claude: { websiteCitation: { count: 4, denominator: 6 }, uniqueCitedPages: { citationOccurrences: 4 } } } })
     expect(screen.getByTestId("aiv-run-line").textContent).toBe("Questions v4 · Nashik, Maharashtra, India · Desktop")
     expect(screen.getByRole("link", { name: "Open AI Visibility" }).getAttribute("href")).toBe("/app/google-ai-overview")
-    expect(screen.getByTestId("aiv-links").textContent).toBe("3")
+    expect(screen.getByTestId("aiv-citations").textContent).toBe("45")
+    expect(screen.getByTestId("aiv-citations-detail").textContent).toBe("In 1 of 6 Google overviews · 4 of 6 Claude answers")
+    expect(screen.getAllByTestId("aiv-citations-platform").map((p) => p.textContent)).toEqual(["Google AI Overview41", "Claude4"])
+    expect(screen.queryByText(/Answers that link to your website/)).toBeNull()
     expect(screen.queryByTestId("aiv-partial")).toBeNull()
   })
 
-  it("keeps an unknown link count a dash and notes a partial run", () => {
+  it("says nothing about links it could not measure and notes a partial run", () => {
     show({ overview: { ...OVERVIEW, partial: true } })
-    expect(screen.getByTestId("aiv-links").textContent).toBe("—")
+    expect(screen.getByTestId("aiv-citations-detail").textContent).toBe("No answers to measure yet")
     expect(screen.getByTestId("aiv-partial").textContent).toContain("Only the searched questions are counted")
   })
 
@@ -149,7 +154,7 @@ describe("with Claude", () => {
     expect(screen.getByTestId("aiv-mentions").textContent).toBe("7")
     expect(screen.getByTestId("aiv-citations").textContent).toBe("50")
     expect(screen.getByTestId("aiv-mentions-detail").textContent).toBe("3 of 3 Google overviews · 4 of 5 Claude answers")
-    const platforms = screen.getAllByTestId("aiv-platform").map((p) => p.textContent)
+    const platforms = screen.getAllByTestId("aiv-mentions-platform").map((p) => p.textContent)
     expect(platforms).toHaveLength(2)
     expect(platforms[0]).toContain("Google AI Overview")
     expect(platforms[0]).toContain("3")
@@ -162,6 +167,13 @@ describe("with Claude", () => {
     const f = platformFigures(WITH_CLAUDE, { metrics: { brandMention: { count: 1, rate: 0.3 } } })
     expect(f.change).toBeNull()
     expect(f.mentions).toBe(7)
+  })
+
+  it("compares citations only with a run that measured the same platforms", () => {
+    const prev = { brandMention: { count: 1 }, uniqueCitedPages: { citationOccurrences: 40 } }
+    expect(platformFigures(WITH_CLAUDE, { metrics: prev }).citationChange).toBeNull()
+    expect(platformFigures(WITH_CLAUDE, { metrics: { ...prev, claude: { uniqueCitedPages: { citationOccurrences: 5 } } } }).citationChange).toEqual({ points: 5, unit: "", good: true })
+    expect(platformFigures(OVERVIEW, { metrics: prev }).citationChange.points).toBe(1)
   })
 
   it("keeps the points change for a Google-only run, and counts a count change in whole numbers", () => {

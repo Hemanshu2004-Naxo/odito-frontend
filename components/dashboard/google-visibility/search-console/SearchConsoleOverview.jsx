@@ -9,7 +9,7 @@ import OverviewCard from "@/components/dashboard/domain-overview/OverviewCard"
 import { TONE_CLASSES, changeTextClass } from "@/lib/score-tone"
 import { cn } from "@/lib/utils"
 import {
-  METRICS, METRIC_ORDER, RANGE_OPTIONS, TABS,
+  METRICS, METRIC_ORDER, TABS,
   MISSING, compact, ctrTone, deltaFor, formatMetric, positionClass,
 } from "./performanceView"
 
@@ -68,8 +68,8 @@ function ChartTip({ active, payload, label, metric }) {
   )
 }
 
-/** One metric per day (the box that is pressed), with the range switch. */
-export function ScTrendChart({ series = [], metric, range, onRangeChange, loading }) {
+/** One metric per day (the box that is pressed) for the page's date range. */
+export function ScTrendChart({ series = [], metric, range, loading }) {
   const m = METRICS[metric]
   const gradientId = `sc-area-${metric}`
   const hasData = series.length > 0
@@ -78,7 +78,6 @@ export function ScTrendChart({ series = [], metric, range, onRangeChange, loadin
       testId="sc-trend"
       title={m.chartTitle}
       description="Click a box above to change the chart"
-      action={<SegmentedControl label="Date range" options={RANGE_OPTIONS} value={range} onChange={onRangeChange} />}
     >
       <div className="h-[220px]" data-testid="sc-chart">
         {loading ? (
