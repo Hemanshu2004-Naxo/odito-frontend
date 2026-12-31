@@ -63,10 +63,8 @@ const nextConfig = {
   //     (mostly unescaped quotes) were never enforced. Run `npx next lint` and remove this once they are fixed.
   eslint: { ignoreDuringBuilds: true },
 
-  // 7. Disable Next.js 15 ISR/Static dev indicator (lightning bolt icon in dev mode).
-  devIndicators: {
-    appIsrStatus: false,
-  },
+  // 7. Hide the Next.js indicator in dev mode.
+  devIndicators: false,
 
   // 8. Temporary redirects for the /app prefix migration — every authenticated
   //    route moved from its old unprefixed path to /app/<same path>. Not

@@ -1,5 +1,4 @@
 import localFont from "next/font/local";
-import { Manrope } from "next/font/google";
 
 import "./globals.css";
 
@@ -70,11 +69,33 @@ const dmSans = localFont({
 // Dashboard typeface from the odito.ai design reference (Manrope 400–800).
 // Only exposed as a variable here; styles/tokens/typography.css applies it
 // inside .odito-app so the marketing pages keep Inter / DM Sans.
-const manrope = Manrope({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+// The files are in the repo, not loaded with next/font/google: that downloads
+// them during `next build`, so a changed answer from Google breaks the build.
+const manrope = localFont({
+  src: "../public/fonts/Manrope/Manrope-Variable-latin.woff2",
+  weight: "400 800",
+  style: "normal",
   variable: "--font-manrope",
   display: "swap",
+});
+
+// Accented letters and currency signs such as ₹. The browser fetches it only
+// for a page that uses one of these characters.
+const manropeExt = localFont({
+  src: "../public/fonts/Manrope/Manrope-Variable-latin-ext.woff2",
+  weight: "400 800",
+  style: "normal",
+  variable: "--font-manrope-ext",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [
+    {
+      prop: "unicode-range",
+      value:
+        "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+    },
+  ],
 });
 
 export const metadata = {
@@ -109,7 +130,7 @@ export default function RootLayout({ children }) {
         
       </head>
 
-      <body className={`${inter.variable} ${dmSans.variable} ${manrope.variable} antialiased`}>
+      <body className={`${inter.variable} ${dmSans.variable} ${manrope.variable} ${manropeExt.variable} antialiased`}>
         <WebVitals />
 
         <QueryProvider>

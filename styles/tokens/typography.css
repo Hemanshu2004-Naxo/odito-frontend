@@ -66,9 +66,10 @@
    portals) so the marketing site keeps its own type. These names
    also back Tailwind's text-* utilities, so text-sm etc. follow. */
 .odito-app {
-  --font-display: var(--font-manrope), system-ui, sans-serif;
-  --font-metric: var(--font-manrope), system-ui, sans-serif;
-  --font-body: var(--font-manrope), system-ui, sans-serif;
+  /* -ext first: it covers only its own characters (₹, accents), and --font-manrope ends in an Arial fallback that would catch them. */
+  --font-display: var(--font-manrope-ext), var(--font-manrope), system-ui, sans-serif;
+  --font-metric: var(--font-manrope-ext), var(--font-manrope), system-ui, sans-serif;
+  --font-body: var(--font-manrope-ext), var(--font-manrope), system-ui, sans-serif;
   --fd: var(--font-display);
   --fb: var(--font-body);
 
