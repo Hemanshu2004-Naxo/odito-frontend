@@ -351,7 +351,6 @@ export default function IssueDetailView({
       "Meta descriptions missing / empty": "missing_meta_description",
       "H1 missing or empty": "missing_h1",
       "Schema markup missing / invalid": "missing_schema",
-      "Broken links (404)": "broken_links",
       "Noindex on key pages": "noindex_key_pages",
       "Canonical misconfigurations": "canonical_issues",
       "Multiple title tags": "multiple_titles"

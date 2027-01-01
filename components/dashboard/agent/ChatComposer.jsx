@@ -1,7 +1,7 @@
 "use client"
 
 import { forwardRef, useId } from 'react'
-import { ArrowUp, Loader2 } from 'lucide-react'
+import { ArrowUp, Loader2, Square } from 'lucide-react'
 
 export const CUSTOM_MAX = 1000
 export const FIX_TEXT = 'Fix my most important SEO issues'
@@ -9,11 +9,12 @@ export const FIX_TEXT = 'Fix my most important SEO issues'
 /**
  * The message box (design: home = large card with toolbar; chat = slim sticky box). Text typed here becomes a custom
  * run; the "Fix my most important SEO issues" suggestion (exact text) starts the server-written fix task instead.
+ * While the agent works (`working`) Send is a Stop button; the next message can be typed meanwhile.
  * Enter sends, Shift+Enter is a new line. Attach is not offered (the agent cannot read files).
  */
 const ChatComposer = forwardRef(function ChatComposer({
   variant = 'home', value, onChange, onSend, sending = false, disabledReason = null, error = null,
-  maxProposals, onMaxProposals, uses = [],
+  maxProposals, onMaxProposals, uses = [], working = false, onStop = null, stopping = false,
 }, ref) {
   const id = useId()
   const trimmed = value.trim()
@@ -26,7 +27,14 @@ const ChatComposer = forwardRef(function ChatComposer({
   const onKeyDown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) send(e) }
   const nearLimit = value.length > CUSTOM_MAX - 150
 
-  const sendBtn = (size) => (
+  const sendBtn = (size) => (working ? (
+    <button
+      type="button" aria-label="Stop" title="Stop" onClick={() => onStop?.()} disabled={!onStop || stopping}
+      className={`flex flex-none items-center justify-center rounded-full bg-ink text-on-ink transition-opacity focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-indigo/40 disabled:opacity-50 ${size}`}
+    >
+      <Square className="size-[13px] fill-current" aria-hidden="true" />
+    </button>
+  ) : (
     <button
       type="submit"
       aria-label={sending ? 'Starting' : 'Send'}
@@ -35,11 +43,11 @@ const ChatComposer = forwardRef(function ChatComposer({
     >
       {sending ? <Loader2 className="size-[17px] animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ArrowUp className="size-[18px]" strokeWidth={2.6} aria-hidden="true" />}
     </button>
-  )
+  ))
   const notes = (
     <>
       {nearLimit && <span id={`${id}-count`} aria-live="polite" className={`text-[12px] tabular-nums ${tooLong ? 'font-bold text-poor-ink' : 'text-text-faint'}`}>{value.length} / {CUSTOM_MAX}{tooLong ? ' — too long' : ''}</span>}
-      {(error || disabledReason) && <span role={error ? 'alert' : 'status'} className={error ? 'text-[13px] font-bold text-poor-ink' : 'text-[12.5px] text-text-soft'}>{error || disabledReason}</span>}
+      {(error || disabledReason) && <span role={error ? 'alert' : 'status'} className={error ? 'text-[13px] font-bold text-poor-ink' : working ? 'sr-only' : 'text-[12.5px] text-text-soft'}>{error || disabledReason}</span>}
     </>
   )
 
@@ -50,7 +58,7 @@ const ChatComposer = forwardRef(function ChatComposer({
           <label htmlFor={id} className="sr-only">Message odito</label>
           <textarea
             ref={ref} id={id} rows={1} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown}
-            placeholder="Ask a follow-up, or tell odito what to change…"
+            placeholder="Reply to odito…"
             aria-invalid={tooLong || undefined}
             className="max-h-40 min-h-[36px] flex-1 resize-none border-0 bg-transparent py-1.5 text-[15px] leading-[1.5] text-foreground outline-none placeholder:text-text-faint"
           />

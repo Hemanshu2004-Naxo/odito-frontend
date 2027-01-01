@@ -351,7 +351,7 @@ describe('Chat page', () => {
     expect(api.startRun).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(api.startRun).toHaveBeenCalledWith('p1', expect.objectContaining({ kind: 'custom', text: expect.stringMatching(/indexed/) })))
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/app/agent?run=r5'))
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(expect.stringMatching(/^\/app\/agent\?chat=.+-r5$/)))
     fireEvent.click(screen.getByRole('tab', { name: /Fix issues/ }))
     fireEvent.click(screen.getByRole('button', { name: new RegExp(FIX_TEXT) }))
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Message odito' }), { key: 'Enter' })
@@ -387,7 +387,7 @@ describe('Chat page', () => {
     fireEvent.change(within(rail).getByRole('searchbox'), { target: { value: 'homepage' } })
     expect(rail.textContent).not.toContain('Fix my most important SEO issues')
     fireEvent.click(within(rail).getByRole('button', { name: /Fix the homepage title/ }))
-    expect(nav.push).toHaveBeenCalledWith('/app/agent?run=r1')
+    expect(nav.push).toHaveBeenCalledWith(expect.stringMatching(/^\/app\/agent\?chat=.+-r1$/))
   })
 
   const turn = (id, text, status = 'completed', finalSummary = `Answer to ${text}`) => ({ id, conversationId: 'r1', status, task: { kind: 'custom', text }, counters: {}, finalSummary })
@@ -417,17 +417,69 @@ describe('Chat page', () => {
     expect(nav.push).toHaveBeenCalledWith('/app/agent')
   })
 
-  it('while the newest message is still working, sending is blocked with a reason', async () => {
+  it('an old ?run= link becomes the readable address once the chat is loaded', async () => {
+    openChat([turn('r1', 'How many open issues do I have?')])
+    wrap(<AgentChatPage />)
+    await screen.findByText('Answer to How many open issues do I have?')
+    await waitFor(() => expect(window.location.search).toBe('?chat=how-many-open-issues-do-i-have-r1'))
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('a sent message shows at once, before the server answers, and never turns into grey bars', async () => {
+    openChat([turn('r1', 'How many open issues do I have?')])
+    let answer
+    api.startRun.mockReturnValue(new Promise((r) => { answer = r }))
+    wrap(<AgentChatPage />)
+    await screen.findByText('Answer to How many open issues do I have?')
+    const box = screen.getByRole('textbox', { name: 'Message odito' })
+    fireEvent.change(box, { target: { value: 'What first?' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(box.value).toBe('')
+    expect(screen.getByRole('region', { name: 'Message: What first?' }).textContent).toContain('Thinking…')
+    // The reloads never finish: the turn must stand on the start answer alone, and the slow tools check is not repeated.
+    api.getConversation.mockReturnValue(new Promise(() => {})); api.getRun.mockReturnValue(new Promise(() => {}))
+    const toolCalls = api.getTools.mock.calls.length
+    await act(async () => { answer({ data: { runId: 'r2', run: { ...turn('r2', 'What first?', 'queued', null) } } }) })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy())
+    expect(screen.getAllByText('What first?').length).toBe(1)
+    expect(screen.queryByText(/^Loading this/)).toBe(null)
+    expect(api.getTools.mock.calls.length).toBe(toolCalls)
+    // Finished, saved answer still loading: no empty "Thought it through".
+    act(() => { sock.handlers.get('agent:run:status')({ projectId: 'p1', runId: 'r2', status: 'completed' }) })
+    expect(within(screen.getByRole('region', { name: 'Message: What first?' })).getByText('Thinking…')).toBeTruthy()
+  })
+
+  it('home: the sent message replaces the home screen at once; a refusal puts the text back with the reason', async () => {
+    let refuse
+    api.startRun.mockReturnValue(new Promise((_, r) => { refuse = r }))
+    wrap(<AgentChatPage />)
+    const box = await screen.findByRole('textbox', { name: 'Message odito' })
+    fireEvent.change(box, { target: { value: 'Hi there' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(screen.getByRole('region', { name: 'Message: Hi there' }).textContent).toContain('Thinking…')
+    expect(screen.queryByText(/What should we work on\?/)).toBe(null)
+    await act(async () => { refuse(Object.assign(new Error('x'), { status: 500 })) })
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Message odito' }).value).toBe('Hi there'))
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Message: Hi there' })).toBe(null)
+  })
+
+  it('while the newest message is still working, Send is Stop; the next message can be typed but not sent', async () => {
     openChat([turn('r1', 'How many open issues do I have?'), turn('r1b', 'Which matter most?', 'running', null)])
     wrap(<AgentChatPage />)
     expect(await screen.findByText(/odito is still answering/)).toBeTruthy()
     fireEvent.change(screen.getByRole('textbox', { name: 'Message odito' }), { target: { value: 'Another question here' } })
-    expect(screen.getByRole('button', { name: 'Send' }).disabled).toBe(true)
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Message odito' }), { key: 'Enter' })
+    expect(api.startRun).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox', { name: 'Message odito' }).value).toBe('Another question here')
+    expect(screen.queryByRole('button', { name: 'Send' })).toBe(null)
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    await waitFor(() => expect(api.cancelRun).toHaveBeenCalled())
   })
 
   it('a chat that no longer exists says so and offers a new chat', async () => {
     nav.params = new URLSearchParams('run=gone')
-    api.getConversation.mockRejectedValue(Object.assign(new Error('Not found'), { response: { status: 404 } }))
+    api.getConversation.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
     wrap(<AgentChatPage />)
     expect(await screen.findByText('Chat not found')).toBeTruthy()
   })
@@ -468,7 +520,6 @@ describe('live socket updates', () => {
     // ChatGPT/Claude style: one word for what it is doing now, no tool names, no step boxes.
     expect(await screen.findByText('Thinking…')).toBeTruthy()
     expect(screen.queryByText(/read_issues|Read SEO issues/)).toBe(null)
-    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy()
     expect(sock.joinProject).toHaveBeenCalledWith('p1')
     act(() => { sock.handlers.get('agent:run:step')({ projectId: 'p1', runId: 'r1', index: 1, type: 'tool_use', toolName: 'read_page_seo' }) })
     expect(await screen.findByText('Checking…')).toBeTruthy()
@@ -486,6 +537,43 @@ describe('live socket updates', () => {
     api.getRun.mockResolvedValue(run('cancelled', { stopReason: 'cancelled' }))
     act(() => { sock.handlers.get('agent:run:status')({ projectId: 'p1', runId: 'r1', status: 'cancelled' }) })
     expect(await screen.findByText('Run stopped')).toBeTruthy()
+  })
+
+  it('shows the answer while it is written, and keeps it until the saved answer is loaded', async () => {
+    const run = (status, extra = {}) => ({ data: { run: { id: 'r1', projectId: 'p1', status, task: { kind: 'custom', text: 'What are you?' }, counters: {}, ...extra }, steps: [], proposals: [] } })
+    api.getRun.mockResolvedValue(run('running'))
+    wrap(<Live runId="r1" />)
+    await screen.findByText('Thinking…')
+    const say = (p) => act(() => { sock.handlers.get('agent:run:text')({ projectId: 'p1', runId: 'r1', ...p }) })
+    say({ turn: 1, offset: 0, text: 'Let me check' })
+    await waitFor(() => expect(screen.getByTestId('agent-answer').textContent).toBe('Let me check'))
+    expect(screen.queryByText(/…$/)).toBe(null) // the text itself shows it is writing
+    act(() => { sock.handlers.get('agent:run:step')({ projectId: 'p1', runId: 'r1', index: 1, type: 'tool_use', toolName: 'read_page_seo' }) })
+    expect(await screen.findByText('Checking…')).toBeTruthy()
+    say({ turn: 2, offset: 0, text: 'I am ' })
+    say({ turn: 2, offset: 5, text: 'the **agent**' })
+    say({ projectId: 'other', turn: 2, offset: 0, text: 'Not mine' })
+    await waitFor(() => expect(screen.getByTestId('agent-answer').textContent).toBe('I am the agent'))
+    expect(document.querySelectorAll('.agent-word').length).toBe(4) // each word fades in
+    expect(screen.queryByRole('button', { name: 'Copy answer' })).toBe(null)
+    // Finished, but the saved answer is not here yet: the text stays.
+    let land
+    api.getRun.mockReturnValue(new Promise((r) => { land = r }))
+    act(() => { sock.handlers.get('agent:run:status')({ projectId: 'p1', runId: 'r1', status: 'completed' }) })
+    expect(screen.getByTestId('agent-answer').textContent).toBe('I am the agent')
+    await act(async () => { land(run('completed', { finalSummary: 'I am the agent for your site.' })) })
+    await waitFor(() => expect(screen.getByTestId('agent-answer').textContent).toBe('I am the agent for your site.'))
+    expect(await screen.findByRole('button', { name: 'Copy answer' })).toBeTruthy()
+    await waitFor(() => expect(document.querySelectorAll('[data-testid="agent-answer"] .agent-word').length).toBe(0)) // plain text once it is all in
+  })
+
+  it('an answer stopped half way stays, with a quiet note instead of the big card', async () => {
+    api.getRun.mockResolvedValue({ data: { run: { id: 'r4', status: 'cancelled', stopReason: 'cancelled', finalSummary: 'The first half of **the pl', task: { kind: 'custom', text: 'Plan?' }, counters: {} }, steps: [], proposals: [] } })
+    wrap(<RunTurn projectId="p1" runId="r4" onRetry={vi.fn()} />)
+    expect((await screen.findByTestId('agent-answer')).textContent).toBe('The first half of the pl')
+    expect(screen.getByText(/You stopped this answer/)).toBeTruthy()
+    expect(screen.queryByText('Run stopped')).toBe(null)
+    expect(screen.getByRole('button', { name: 'Ask again' })).toBeTruthy()
   })
 
   it('a failed run says no change was made and offers Try again', async () => {

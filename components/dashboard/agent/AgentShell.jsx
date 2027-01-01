@@ -32,6 +32,7 @@ export function wordpressPill(tools) {
 const PILL = { good: 'bg-good-surface text-good-ink', fair: 'bg-fair-surface text-fair-ink', muted: 'bg-track text-text-soft' }
 
 /**
+ * An open chat ([data-chat-open] inside) takes the rest of the window, with less empty space around it.
  * The shell shared by the four agent pages (design frames 1-4): the page header (crumb "Dashboard / odito Agent /
  * <section>", title, site chip + WordPress pill on Chat, a two-line description on the others, and the section's
  * action) and the section tabs with the Approvals / Change log counts.
@@ -84,7 +85,7 @@ export default function AgentShell({ section, description = null, action = null,
 
   const badge = { approvals: counts.proposed, changes: counts.all }
   return (
-    <main className="mx-auto flex w-full max-w-[1280px] flex-col gap-[18px] px-4 pb-12 pt-6 sm:px-7">
+    <main className="mx-auto flex w-full max-w-[1280px] flex-col gap-[18px] px-4 pb-12 pt-6 has-[[data-chat-open]]:-mb-12 has-[[data-chat-open]]:-mt-2 has-[[data-chat-open]]:pb-4 has-[[data-chat-open]]:pt-0 sm:px-7">
       <nav aria-label="odito Agent sections" className="flex flex-wrap gap-1.5 self-start rounded-[14px] border border-line bg-card p-1">
         {AGENT_SECTIONS.map((s) => {
           const on = s.key === section

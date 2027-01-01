@@ -161,28 +161,33 @@ export function StateCard({ tone: t = 'info', icon: Icon = AlertCircle, title, c
   )
 }
 
+/** Each word in its own element, keyed by its place in the text: only words that are new fade in. */
+const fadeWords = (text, key) => text.split(/(\s+)/).map((w, i) => (w && !/^\s/.test(w) ? <span key={`${key}-${i}`} className="agent-word">{w}</span> : w))
+
 /** Inline **bold** and `code` as React nodes (never HTML). */
-function inline(text, keyBase) {
+function inline(text, keyBase, fade = false) {
+  const words = (t, at) => (fade ? fadeWords(t, `${keyBase}-w${at}`) : [t])
   const out = []
   const re = /(\*\*[^*]+\*\*|`[^`]+`)/g
-  let last = 0; let m; let i = 0
+  let last = 0; let m
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index))
+    if (m.index > last) out.push(...words(text.slice(last, m.index), last))
     const tok = m[0]
     out.push(tok.startsWith('**')
-      ? <strong key={`${keyBase}-${i}`}>{tok.slice(2, -2)}</strong>
-      : <code key={`${keyBase}-${i}`} className="rounded bg-track px-1 font-mono text-[0.9em]">{tok.slice(1, -1)}</code>)
-    last = m.index + tok.length; i += 1
+      ? <strong key={`${keyBase}-${m.index}`}>{words(tok.slice(2, -2), m.index)}</strong>
+      : <code key={`${keyBase}-${m.index}`} className="rounded bg-track px-1 font-mono text-[0.9em]">{tok.slice(1, -1)}</code>)
+    last = m.index + tok.length
   }
-  if (last < text.length) out.push(text.slice(last))
+  if (last < text.length) out.push(...words(text.slice(last), last))
   return out
 }
 
 /**
  * The agent's answer text. The model writes light Markdown; this renders headings, rules, bullet / numbered lists,
  * paragraphs, **bold** and `code` as React elements only (no innerHTML, no links), so site text can't inject markup.
+ * `fade`: the answer is being written; each new word fades in.
  */
-export function AgentMarkdown({ text }) {
+export function AgentMarkdown({ text, fade = false }) {
   const blocks = []
   let list = null
   const flush = () => { if (list) { blocks.push(list); list = null } }
@@ -226,12 +231,12 @@ export function AgentMarkdown({ text }) {
             <div key={bl.key} className="overflow-x-auto rounded-[12px] border border-line">
               <table className="w-full border-collapse text-[14px]">
                 <thead className="bg-surface-subtle">
-                  <tr>{bl.head.map((c, i) => <th key={i} scope="col" className="px-3 py-2 text-left font-extrabold">{inline(c, `${bl.key}-h${i}`)}</th>)}</tr>
+                  <tr>{bl.head.map((c, i) => <th key={i} scope="col" className="px-3 py-2 text-left font-extrabold">{inline(c, `${bl.key}-h${i}`, fade)}</th>)}</tr>
                 </thead>
                 <tbody>
                   {bl.rows.map((r, ri) => (
                     <tr key={ri} className="border-t border-line-subtle">
-                      {bl.head.map((_, ci) => <td key={ci} className="px-3 py-2 align-top">{inline(r[ci] || '', `${bl.key}-${ri}-${ci}`)}</td>)}
+                      {bl.head.map((_, ci) => <td key={ci} className="px-3 py-2 align-top">{inline(r[ci] || '', `${bl.key}-${ri}-${ci}`, fade)}</td>)}
                     </tr>
                   ))}
                 </tbody>
@@ -239,16 +244,16 @@ export function AgentMarkdown({ text }) {
             </div>
           )
         }
-        if (bl.type === 'h') return <h3 key={bl.key} className="m-0 pt-1 text-[16px] font-extrabold">{inline(bl.text.replace(/^\*\*|\*\*$/g, ''), bl.key)}</h3>
+        if (bl.type === 'h') return <h3 key={bl.key} className="m-0 pt-1 text-[16px] font-extrabold">{inline(bl.text.replace(/^\*\*|\*\*$/g, ''), bl.key, fade)}</h3>
         if (bl.type === 'ul' || bl.type === 'ol') {
           const Tag = bl.type
           return (
             <Tag key={bl.key} className={`m-0 flex flex-col gap-1 pl-5 ${bl.type === 'ul' ? 'list-disc' : 'list-decimal'}`}>
-              {bl.items.map((it, i) => <li key={i} className={it.nested ? 'ml-4' : ''}>{inline(it.text, `${bl.key}-${i}`)}</li>)}
+              {bl.items.map((it, i) => <li key={i} className={it.nested ? 'ml-4' : ''}>{inline(it.text, `${bl.key}-${i}`, fade)}</li>)}
             </Tag>
           )
         }
-        return <p key={bl.key} className="m-0 whitespace-pre-wrap">{inline(bl.text, bl.key)}</p>
+        return <p key={bl.key} className="m-0 whitespace-pre-wrap">{inline(bl.text, bl.key, fade)}</p>
       })}
     </div>
   )

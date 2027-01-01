@@ -6,6 +6,7 @@ import agentService from '@/services/agentService'
 import socketService, { ConnectionState } from '@/lib/socketService'
 import { staleTimes } from '@/lib/query/stale-times'
 import { ACTIVE_RUN } from '@/lib/agent/agentView'
+import { applyAnswerText } from '@/lib/agent/liveAnswer'
 import { useOptimisticMutation } from '@/lib/optimistic/optimistic'
 
 /** Query keys (own namespace; nothing else shares them). */
@@ -55,6 +56,7 @@ export function useAgentConversation(projectId, id) {
   return useQuery({
     queryKey: agentKeys.conversation(projectId, id),
     queryFn: () => agentService.getConversation(projectId, id),
+    retry: (count, error) => error?.status !== 404 && count < 2, // a deleted chat stays deleted
     enabled: !!projectId && !!id,
     staleTime: staleTimes.DYNAMIC,
     placeholderData: (prev) => (prev?.data?.runs?.some((r) => r.id === id) || prev?.data?.conversation?.id === id ? prev : undefined),
@@ -149,7 +151,22 @@ export function useAgentReviewDrafts(projectId, status = 'draft') {
   })
 }
 
-const invalidateAgent = (qc, projectId) => qc.invalidateQueries({ queryKey: agentKeys.all(projectId) })
+// What a run or a change can never alter. Left alone after an action: the tools list asks the live WordPress site, which takes seconds.
+const SETTINGS_KEYS = ['tools', 'capabilities', 'policies']
+const invalidateAgent = (qc, projectId) => qc.invalidateQueries({ queryKey: agentKeys.all(projectId), predicate: (q) => !SETTINGS_KEYS.includes(q.queryKey[2]) })
+
+/** Puts a just-started run into its chat at once, so the chat shows it without waiting for a reload. */
+function addRunToChat(qc, projectId, run) {
+  if (!run?.id || !run.status) return
+  const chatId = run.conversationId || run.id
+  const add = (old) => {
+    const runs = old?.data?.runs || []
+    return runs.some((r) => r.id === run.id) ? old : { ...old, data: { ...old?.data, conversation: old?.data?.conversation || { id: chatId, runCount: 1 }, runs: [...runs, run] } }
+  }
+  // The open chat may be cached under the id of any of its runs.
+  qc.setQueriesData({ queryKey: [...agentKeys.all(projectId), 'conversation'], predicate: (q) => q.state.data?.data?.conversation?.id === chatId }, add)
+  if (chatId === run.id) qc.setQueryData(agentKeys.conversation(projectId, chatId), add)
+}
 
 /** A mutation that ignores a second call while one is in flight (double click guard). */
 function useGuardedMutation(options) {
@@ -164,11 +181,15 @@ function useGuardedMutation(options) {
 
 export function useStartAgentRun(projectId) {
   const qc = useQueryClient()
-  return useGuardedMutation({ mutationFn: (task) => agentService.startRun(projectId, task), onSuccess: () => invalidateAgent(qc, projectId) })
+  return useGuardedMutation({
+    mutationFn: (task) => agentService.startRun(projectId, task),
+    // Not returned: the message counts as sent once the server has it, not after every list is loaded again.
+    onSuccess: (res) => { addRunToChat(qc, projectId, res?.data?.run); invalidateAgent(qc, projectId) },
+  })
 }
 export function useCancelAgentRun(projectId) {
   const qc = useQueryClient()
-  return useGuardedMutation({ mutationFn: (runId) => agentService.cancelRun(projectId, runId), onSuccess: () => invalidateAgent(qc, projectId) })
+  return useGuardedMutation({ mutationFn: (runId) => agentService.cancelRun(projectId, runId), onSuccess: () => { invalidateAgent(qc, projectId) } })
 }
 export function useApproveChange(projectId) {
   const qc = useQueryClient()
@@ -244,15 +265,16 @@ export function useDiscardReviewDraft(projectId) {
   })
 }
 
-export const AGENT_EVENTS = Object.freeze({ status: 'agent:run:status', step: 'agent:run:step', proposal: 'agent:run:proposal' })
+export const AGENT_EVENTS = Object.freeze({ status: 'agent:run:status', step: 'agent:run:step', proposal: 'agent:run:proposal', text: 'agent:run:text' })
 const MAX_LIVE_STEPS = 60
 
 /**
  * Live updates for the project's agent runs. Joins the project room through the server's ownership-checked
- * `join-project`. Event payloads carry only ids, codes and counters and are NEVER trusted for data: each event
- * refetches the affected run (and the lists) from the authenticated API; a reconnect refetches everything.
- * Returns { byRun: { [runId]: { status, steps: [{index,type,toolName,code,isError}] } }, connection } for the
- * live work log between refetches.
+ * `join-project`. Status, step and proposal events carry only ids, codes and counters: each one refetches the affected
+ * run (and the lists) from the authenticated API; a reconnect refetches everything. Text events carry the answer while
+ * it is written; it is only shown until the saved answer is loaded.
+ * Returns { byRun: { [runId]: { status, steps: [{index,type,toolName,code,isError}], answer: {turn,text,note} } }, connection }
+ * for the live view between refetches.
  */
 export function useAgentLive(projectId) {
   const qc = useQueryClient()
@@ -280,9 +302,18 @@ export function useAgentLive(projectId) {
         const cur = prev[p.runId] || { steps: [] }
         if (cur.steps.some((s) => s.index === p.index)) return prev
         const steps = [...cur.steps, { index: p.index, type: p.type, toolName: p.toolName, resultCode: p.code, isError: p.isError }].slice(-MAX_LIVE_STEPS)
-        return { ...prev, [p.runId]: { ...cur, steps } }
+        const answer = p.type === 'tool_use' && cur.answer ? { ...cur.answer, note: true } : cur.answer
+        return { ...prev, [p.runId]: { ...cur, steps, answer } }
       })
       if (p.type === 'tool_result' || p.type === 'model_text') refetchRun(p.runId)
+    }
+    const onText = (p) => {
+      if (!p || p.projectId !== projectId) return
+      setByRun((prev) => {
+        const cur = prev[p.runId] || { steps: [] }
+        const answer = applyAnswerText(cur.answer, p)
+        return answer === cur.answer ? prev : { ...prev, [p.runId]: { ...cur, answer } }
+      })
     }
     const onProposal = (p) => {
       if (!p || p.projectId !== projectId) return
@@ -292,6 +323,7 @@ export function useAgentLive(projectId) {
     socketService.addEventListener(AGENT_EVENTS.status, onStatus)
     socketService.addEventListener(AGENT_EVENTS.step, onStep)
     socketService.addEventListener(AGENT_EVENTS.proposal, onProposal)
+    socketService.addEventListener(AGENT_EVENTS.text, onText)
     socketService.joinProject(projectId)
     const offState = socketService.onConnectionStateChange?.((next, prev) => {
       setConnection(next)
@@ -305,6 +337,7 @@ export function useAgentLive(projectId) {
       socketService.removeEventListener(AGENT_EVENTS.status, onStatus)
       socketService.removeEventListener(AGENT_EVENTS.step, onStep)
       socketService.removeEventListener(AGENT_EVENTS.proposal, onProposal)
+      socketService.removeEventListener(AGENT_EVENTS.text, onText)
       offState?.()
     }
   }, [projectId, qc])
